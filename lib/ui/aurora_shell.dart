@@ -1,100 +1,54 @@
-import '../../core/feature_flags.dart';
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'aurora_states.dart';
-import '../theme/aurora_tokens.dart';
-import 'shell/panel_visibility.dart';
-import 'shell/shell_chrome.dart';
-import 'shell/shell_nav.dart';
-import '../theme/brasa_theme.dart';
-import '../theme/slush_theme.dart';
-import '../theme/slush_widgets.dart';
-import '../theme/modern_theme.dart';
-import '../theme/modern_widgets.dart';
 import 'package:flutter/services.dart';
-import 'package:path/path.dart' as p;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 
 import '../app_controller.dart';
 import '../core/audio_backend.dart';
-import '../core/models.dart';
-import '../core/source_backend.dart';
 import '../core/desktop_shell.dart';
 import '../core/duvet_presence.dart';
 import '../core/linux_memory.dart';
+import '../core/models.dart';
+import '../core/source_backend.dart';
 import '../core/window_controls.dart';
-import '../discord/discord_presence.dart';
-import '../jam/jam_protocol.dart';
-import '../account/account_settings.dart';
-import '../profile/profile_settings.dart';
-import 'desktop_settings_tiles.dart';
-import 'profile_menu.dart';
-import 'about_settings.dart';
-import '../online/online_settings.dart';
-import 'playlist_views/playlist_view_mode_tile.dart';
-import 'lastfm_settings_panel.dart';
-import '../jam/jam_controller.dart';
-import '../remote/aurora_remote_actions.dart';
-import '../remote/remote_control_service.dart';
-import '../remote/remote_control_settings.dart';
-import '../lyrics/lyrics_auto_sync.dart';
-import '../lyrics/lyrics_service.dart';
-import '../voice/voice_command_service.dart';
-import '../voice/voice_settings.dart';
-import 'studio/equalizer_panel.dart';
-import 'slush/slush_pages.dart';
-import 'slush/slush_decor.dart';
-import 'mini_player/mini_player_host.dart';
-import 'studio/downloads_studio_page.dart';
-import '../shortcuts/shortcut_host.dart';
-import '../shortcuts/shortcut_service.dart';
-import 'artist_mode.dart';
-import 'mini_window.dart';
-import 'shortcuts_settings_panel.dart';
-import 'artwork.dart';
-import 'dj_discovery_page.dart';
-import 'home_music_page.dart';
-import 'jam/jam_flows.dart';
-import 'jam/jam_page.dart';
-import 'playlist_shelf.dart';
-import 'playlist_views/playlist_cover.dart';
-import 'playlist_views/playlist_photo_menu.dart';
-import 'playlist_views/playlist_view_mode.dart';
-import 'playlist_detail_tools.dart';
-import 'profile_page.dart';
-import '../dj/ai_dj.dart';
-import '../import/spotify_import.dart';
-import '../metadata/spotify/spotify_metadata_provider.dart';
-import '../metadata/spotify_recs.dart';
-import 'spotify_auto_add.dart';
-import 'spotify_browser_panel.dart';
-import '../metadata/youtube_match.dart';
-import '../sources/innertube_source.dart';
-import '../sources/stream/stream_orchestrator.dart' show AudioQuality;
-export 'artwork.dart';
-import 'lan_sync_panel.dart';
-import 'spotify_import_dialog.dart';
-import 'spotify_match_dialog.dart';
-import 'vinyl_player.dart';
-import 'queue_panel.dart';
-import 'settings_layout.dart';
-import 'offline_settings_panel.dart';
-import 'video_downloads_page.dart';
-import 'artists_page.dart';
-import 'follow_widgets.dart';
 import '../follow/follow_providers.dart';
-import 'track_actions.dart';
-import 'friends_page.dart';
 import '../friends/friends_providers.dart';
 import '../friends/friends_service.dart';
+import '../jam/jam_controller.dart';
+import '../jam/jam_protocol.dart';
+import '../lyrics/lyrics_auto_sync.dart';
+import '../lyrics/lyrics_service.dart';
 import '../notifications/system_notifier.dart';
-import 'undo_snackbar.dart';
+import '../remote/aurora_remote_actions.dart';
+import '../remote/remote_control_service.dart';
+import '../shortcuts/shortcut_host.dart';
+import '../shortcuts/shortcut_service.dart';
 import '../updater/update_controller.dart';
-import '../updater/update_ui.dart';
+import '../voice/voice_command_service.dart';
+import 'artist_mode.dart';
+import 'jam/jam_flows.dart';
+import 'mini_player/mini_player_host.dart';
+import 'mini_window.dart';
+import 'profile_menu.dart';
+import 'shell/panel_visibility.dart';
+import 'shell/shell_chrome.dart';
+import 'shell/shell_nav.dart';
+import 'shell_pages/jam_spotify_helpers.dart';
+import 'shell_pages/shell_frame.dart';
+import 'shell_pages/shell_mini_player.dart';
+import 'shell_pages/shell_page_host.dart';
+import 'shell_pages/shell_shortcuts.dart';
+import 'shell_pages/settings/settings_page.dart';
+import 'shell_pages/shell_sheets.dart';
+import 'spotify_auto_add.dart';
+import 'studio/equalizer_panel.dart';
+import 'track_actions.dart';
+import 'undo_snackbar.dart';
+export 'artwork.dart';
+export 'shell_pages/spectrum_view.dart';
 
 class AuroraShell extends ConsumerStatefulWidget {
   const AuroraShell({super.key});
@@ -106,14 +60,14 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
     with WidgetsBindingObserver {
   int _section = 0;
 
-  /// Paneles laterales plegados u ocultos por el usuario (se recuerda).
+  /// Side panels collapsed or hidden by the user (remembered).
   late final ShellPanels _panels;
   void _panelsChanged() {
     if (mounted) setState(() {});
   }
 
-  /// Chrome y alcance de la última disposición: los fija el `LayoutBuilder` de
-  /// `build` y los leen `_content`/`_page` dentro de ese mismo build.
+  /// Chrome and scope of the last layout: the `LayoutBuilder` in `build` sets
+  /// them and `_content`/`_page` read them within that same build.
   late ShellChrome _chrome;
   late ShellScope _scope;
   bool _jamVisited = false;
@@ -121,23 +75,24 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
   bool _navigationPending = false;
   JamController? _jam;
 
-  /// Amigo con el chat abierto en Amigos (`null`: la lista). Lo comparten
-  /// los avisos y «atrás».
+  /// Friend whose chat is open in Friends (`null`: the list). Shared by the
+  /// notices and «back».
   final _friendsChat = ValueNotifier<String?>(null);
 
-  /// Modo mini (ventana compacta, solo Windows): `MiniWindowView` sustituye al
-  /// shell mientras está activo.
+  /// Mini mode (compact window, Windows only): `MiniWindowView` replaces the
+  /// shell while it is active.
   bool _miniWindow = false;
 
   Future<void> _setMiniWindow(bool on) async {
     if (_miniWindow == on) return;
     final done = await WindowControls.setMiniWindow(on);
-    // Al salir se vuelve aunque falle la ventana nativa: no atrapa al usuario.
+    // Leaving always returns even if the native window fails: it must not trap
+    // the user.
     if (!mounted || (on && !done)) return;
     setState(() => _miniWindow = on);
   }
 
-  /// Un único controlador de Jam para chip, barra inferior, panel y página.
+  /// A single Jam controller for chip, bottom bar, panel and page.
   JamController _ensureJam() {
     _jam ??= JamController(app: ref.read(controllerProvider))
       ..addListener(_jamChanged);
@@ -150,57 +105,21 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
   bool _spotifySearch = false;
   SpotifyAutoAdder? _spotifyAdderCache;
 
-  /// Spotify → YouTube automático; sin InnerTube cae al diálogo manual.
-  SpotifyAutoAdder get _spotifyAdder => _spotifyAdderCache ??= () {
-    AppController app() => ref.read(controllerProvider);
-    final source = app().source;
-    return SpotifyAutoAdder(
-      matcher: source is InnerTubeSource
-          ? YoutubeMatcher(
-              search: (q, k) => source.searchPage(q, k).then((p) => p.tracks),
-            )
-          : null,
-      save: (spotify, match, {next = false}) =>
-          app().importSpotifyMetadataMatch(spotify, match, next: next),
-      playSeed: (spotify, match, {context, extras}) => app().playSpotifySeed(
-        spotify,
-        match,
-        context: context,
-        extras: extras,
-      ),
-      moreFromArtist: source is InnerTubeSource
-          ? (seed) => ProviderSpotifyCatalog(
-              SpotifyMetadataProvider(),
-            ).artistTopTracks(djPrimaryArtist(seed))
-          : null,
-      queueLength: () => app().queue.length,
-      unqueue: (id) {
-        final i = app().queue.lastIndexWhere((q) => q.id == id);
-        if (i >= 0) app().removeFromQueue(i);
-      },
-      manual: (track, {replacing}) => _spotifyManual(track, replacing),
-      messenger: () => mounted ? ScaffoldMessenger.maybeOf(context) : null,
-      jam: () => _jam,
-    );
-  }();
-
-  Future<void> _spotifyManual(Track track, Track? replacing) {
-    final c = ref.read(controllerProvider);
-    return SpotifyMatchDialog.show(
-      context,
-      track: track,
-      saveLabel: 'Añadir a la cola',
-      playLabel: 'Reproducir',
-      onSearch: () => c.findSpotifyMatches(track),
-      onSave: (match, {required play}) async {
-        final ok = await c.importSpotifyMetadataMatch(track, match, play: play);
-        if (ok && replacing != null && replacing.id != match.id) {
-          _spotifyAdder.unqueue(replacing.id);
-        }
-        return ok;
-      },
-    );
-  }
+  /// Spotify → YouTube automatic matcher; without InnerTube it falls back to
+  /// the manual dialog.
+  SpotifyAutoAdder get _spotifyAdder =>
+      _spotifyAdderCache ??= buildSpotifyAutoAdder(
+        app: () => ref.read(controllerProvider),
+        messenger: () => mounted ? ScaffoldMessenger.maybeOf(context) : null,
+        jam: () => _jam,
+        showManual: (track, replacing) => showSpotifyManualMatch(
+          context,
+          ref.read(controllerProvider),
+          _spotifyAdderCache!,
+          track,
+          replacing,
+        ),
+      );
 
   MusicPlaylist? _playlist;
   bool _likesSelected = false;
@@ -215,7 +134,7 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
   late final VoiceCommandService _voice;
   late final LyricsService _lyricsSyncService;
   late final AppController _syncOwner;
-  // Hay un consumidor visible del espectro: Vinilo, EQ o la hoja del EQ.
+  // There is a visible consumer of the spectrum: Vinyl, EQ or the EQ sheet.
   bool get _playerOpen =>
       _section == 4 || _section == 13 || equalizerSheetsOpen.value > 0;
   bool _foreground = true;
@@ -277,7 +196,7 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
 
   StreamSubscription<FriendsNotice>? _friendsSub;
 
-  /// Solicitudes + canciones sin ver, para la insignia de «Amigos».
+  /// Requests + unheard songs, for the «Friends» badge.
   int get _friendsBadge {
     final f = ref.watch(friendsServiceProvider);
     return f.unseenCount + f.incoming.length;
@@ -285,7 +204,7 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
 
   final _notifier = SystemNotifier();
 
-  /// Empareja con YouTube las canciones de Spotify que sigan pendientes.
+  /// Matches pending Spotify songs with YouTube.
   AppController? _spotifyMatchController;
 
   void _startSpotifyMatching() {
@@ -314,7 +233,8 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
 
   Future<void> _friendsNotice(FriendsNotice n) async {
     if (!mounted) return;
-    // Con la app a la vista basta la barra interna; si no, notificación del sistema.
+    // With the app in view the internal bar is enough; otherwise, system
+    // notification.
     if (!_foreground && await _notifier.showFriend(n)) return;
     if (!mounted) return;
     showUndoSnackBar(
@@ -325,10 +245,10 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
     );
   }
 
-  /// Carga los artistas seguidos y busca novedades (como mucho cada ~12 h).
+  /// Loads followed artists and looks for news (at most every ~12 h).
   void _startFollow() {
     final follow = ref.read(followServiceProvider);
-    // Enganche del DJ: refuerzo suave a pistas de artistas seguidos.
+    // DJ hook: a soft boost towards tracks by followed artists.
     final controller = ref.read(controllerProvider);
     controller.followedArtistKeys = () => follow.followedArtistKeys;
     controller.artistNavigator = (name) async {
@@ -348,8 +268,8 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
     if (mounted) ref.read(controllerProvider).openSearchEntry(entry);
   }
 
-  // aurora://jam/CODIGO: argumentos de Windows (arranque o 2.ª instancia) o
-  // intent de Android (canal aurora/link).
+  // aurora://jam/CODE: Windows arguments (launch or second instance) or
+  // Android intent (aurora/link channel).
   void _listenForJamLinks() {
     void open(String raw) {
       final link = RegExp(r'aurora://[^\s"]+').firstMatch(raw)?.group(0);
@@ -477,7 +397,7 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
   }
 
   bool _handleBack(AppController c) {
-    // «Atrás» en un chat abierto vuelve a la lista sin salir de Amigos.
+    // «Back» in an open chat returns to the list without leaving Friends.
     if (_section == 14 && _friendsChat.value != null) {
       _friendsChat.value = null;
       return true;
@@ -506,8 +426,9 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
 
   final _mute = MuteMemory();
 
-  // Con Jam activa el controlador decide (host alterna, invitado con permiso
-  // enruta al host); sin permiso muestra su mensaje en vez de silencio.
+  // With Jam active the controller decides (host alternates, guest with
+  // permission routes to the host); without permission it shows its message
+  // instead of silence.
   Future<void> _togglePlay(AppController c) async {
     final jam = _jam;
     if (!c.jamPlaybackActive || jam == null) {
@@ -521,74 +442,17 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
     }
   }
 
-  void _runShortcut(AppController c, ShortcutId id) {
-    final seek = const Duration(seconds: 5);
-    switch (id) {
-      case ShortcutId.playPause:
-        _togglePlay(c);
-      case ShortcutId.next:
-        c.next();
-      case ShortcutId.previous:
-        c.previous();
-      case ShortcutId.shuffle:
-        c.setShuffle(!c.shuffle);
-      case ShortcutId.repeat:
-        c.cycleRepeat();
-      case ShortcutId.mute:
-        _mute.toggle(c);
-      case ShortcutId.volumeUp:
-        c.setVolume(c.audio.volume + 0.05);
-      case ShortcutId.volumeDown:
-        c.setVolume(c.audio.volume - 0.05);
-      case ShortcutId.seekForward:
-      case ShortcutId.seekBack:
-        final target =
-            c.audio.position + (id == ShortcutId.seekForward ? seek : -seek);
-        final max = c.audio.duration;
-        c.seek(
-          target < Duration.zero
-              ? Duration.zero
-              : (max > Duration.zero && target > max ? max : target),
-        );
-      case ShortcutId.favorite:
-        final track = c.currentTrack;
-        if (track != null) c.toggleFavorite(track);
-      case ShortcutId.jam:
-        _navigate(9);
-      case ShortcutId.queue:
-        _navigate(5);
-      case ShortcutId.home:
-        _navigate(0);
-      case ShortcutId.search:
-        _navigate(1);
-      case ShortcutId.library:
-        _navigate(2);
-      case ShortcutId.downloads:
-        _navigate(3);
-      case ShortcutId.searchFocus:
-        _navigate(1);
-        WidgetsBinding.instance.addPostFrameCallback(
-          (_) => _searchFocus.requestFocus(),
-        );
-      case ShortcutId.vinyl:
-        _navigate(4);
-      case ShortcutId.lyrics:
-        _navigate(6);
-      case ShortcutId.equalizer:
-        showEqualizerSheet(context, c);
-      case ShortcutId.sleep:
-        c.setSleepTimer(
-          c.sleepRemaining == null ? const Duration(minutes: 30) : null,
-        );
-      case ShortcutId.addToQueue:
-      case ShortcutId.addToJam:
-        break; // las atiende la fila enfocada (TrackActionsRegion)
-      case ShortcutId.toggleSidebar:
-        _panels.toggle(PanelSide.left);
-      case ShortcutId.toggleAside:
-        _panels.toggle(PanelSide.right);
-    }
-  }
+  void _runShortcut(AppController c, ShortcutId id) => runShellShortcut(
+    context,
+    c,
+    id,
+    togglePlay: () => _togglePlay(c),
+    navigate: _navigate,
+    searchFocus: _searchFocus,
+    mute: _mute,
+    toggleSidebar: () => _panels.toggle(PanelSide.left),
+    toggleAside: () => _panels.toggle(PanelSide.right),
+  );
 
   Future<void> _openLibrary({
     MusicPlaylist? playlist,
@@ -631,138 +495,54 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
         },
         child: Focus(
           autofocus: true,
-          child: LayoutBuilder(
-            builder: (context, size) {
-              final wide = size.maxWidth >= 900;
-              final desktop = size.maxWidth >= 1200;
-              final rail = size.maxWidth >= 600;
-              final chrome = _chrome = shellChromeFor(themeKindOf(context));
-              final scope = _scope = ShellScope(
-                controller: c,
-                section: _section,
-                rail: rail,
-                wide: wide,
-                desktop: desktop,
-                jam: _jam,
-                jamOn:
-                    _jam?.service.connected == true ||
-                    _jam?.service.reconnecting == true,
-                friendsBadge: _friendsBadge,
-                playlist: _playlist,
-                likesSelected: _likesSelected,
-                spotifySearch: _spotifySearch,
-                settingsTabLabel: _settingsTabs[_settingsTab],
-                shortcuts: ref.watch(shortcutServiceProvider),
-                searchController: _search,
-                searchFocus: _searchFocus,
-                onNavigate: _navigate,
-                onProfile: (ctx) => _showProfileMenu(ctx, c),
-                onSearch: (q) {
-                  _spotifySearch = false;
-                  _navigate(1);
-                  _submitSearch(c, q);
-                },
-                onSearchChanged: (_) => setState(() {}),
-                onStartJam: _startJam,
-                onOpenJamPanel: _openJamPanel,
-                onCreatePlaylist: () => _createPlaylist(c),
-                onOpenLibrary: (playlist) => _openLibrary(playlist: playlist),
-                miniPlayer: (placement) => _miniPlayer(c, rail, placement),
-                sidebarCollapsed: _panels.sidebarCollapsed,
-              );
-              final topBar = chrome.topBar(context, scope);
-              final sidebar = rail ? chrome.sidebar(context, scope) : null;
-              final header = chrome.header(context, scope);
-              final aside = chrome.aside(context, scope);
-              final sidebarSeam =
-                  sidebar != null && chrome.sidebarCollapsible(scope);
-              final motion = c.reducedMotion
-                  ? Duration.zero
-                  : const Duration(milliseconds: 220);
-              return Scaffold(
-                body: chrome.backdrop(
-                  context,
-                  scope,
-                  SafeArea(
-                    child: Column(
-                      children: [
-                        ?topBar,
-                        Expanded(
-                          child: Row(
-                            children: [
-                              if (sidebar != null)
-                                AnimatedSize(
-                                  duration: motion,
-                                  curve: Curves.easeOutCubic,
-                                  alignment: Alignment.centerLeft,
-                                  child: sidebar,
-                                ),
-                              if (sidebarSeam)
-                                PanelSeam(
-                                  side: PanelSide.left,
-                                  open: !_panels.sidebarCollapsed,
-                                  shortcutLabel: scope.shortcuts.labelOf(
-                                    ShortcutId.toggleSidebar,
-                                  ),
-                                  onToggle: () =>
-                                      _panels.toggle(PanelSide.left),
-                                ),
-                              Expanded(
-                                child: Column(
-                                  children: [
-                                    ?header,
-                                    if (!c.ready || c.busy)
-                                      const LinearProgressIndicator(
-                                        minHeight: 2,
-                                      ),
-                                    if (c.error != null)
-                                      chrome.errorBanner(context, scope),
-                                    UpdateBanner(
-                                      controller: _updates,
-                                      isPlaying: () => c.audio.isPlaying,
-                                    ),
-                                    Expanded(
-                                      child: chrome.contentFrame(
-                                        context,
-                                        scope,
-                                        _content(c),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              if (aside != null) ...[
-                                PanelSeam(
-                                  side: PanelSide.right,
-                                  open: !_panels.asideHidden,
-                                  shortcutLabel: scope.shortcuts.labelOf(
-                                    ShortcutId.toggleAside,
-                                  ),
-                                  onToggle: () =>
-                                      _panels.toggle(PanelSide.right),
-                                ),
-                                AnimatedSize(
-                                  duration: motion,
-                                  curve: Curves.easeOutCubic,
-                                  alignment: Alignment.centerLeft,
-                                  child: _panels.asideHidden
-                                      ? const SizedBox(width: 0)
-                                      : aside,
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        _miniPlayer(c, rail, MiniPlayerPlacement.body),
-                      ],
+          child: ShellFrame(
+            controller: c,
+            panels: _panels,
+            updates: _updates,
+            scopeBuilder:
+                (chrome, {required rail, required wide, required desktop}) =>
+                    ShellScope(
+                      controller: c,
+                      section: _section,
+                      rail: rail,
+                      wide: wide,
+                      desktop: desktop,
+                      jam: _jam,
+                      jamOn:
+                          _jam?.service.connected == true ||
+                          _jam?.service.reconnecting == true,
+                      friendsBadge: _friendsBadge,
+                      playlist: _playlist,
+                      likesSelected: _likesSelected,
+                      spotifySearch: _spotifySearch,
+                      settingsTabLabel: shellSettingsTabs[_settingsTab],
+                      shortcuts: ref.watch(shortcutServiceProvider),
+                      searchController: _search,
+                      searchFocus: _searchFocus,
+                      onNavigate: _navigate,
+                      onProfile: (ctx) => _showProfileMenu(ctx, c),
+                      onSearch: (q) {
+                        _spotifySearch = false;
+                        _navigate(1);
+                        _submitSearch(c, q);
+                      },
+                      onSearchChanged: (_) => setState(() {}),
+                      onStartJam: _startJam,
+                      onOpenJamPanel: _openJamPanel,
+                      onCreatePlaylist: () => _createPlaylist(c),
+                      onOpenLibrary: (playlist) =>
+                          _openLibrary(playlist: playlist),
+                      miniPlayer: (placement) =>
+                          _miniPlayer(c, rail, placement),
+                      sidebarCollapsed: _panels.sidebarCollapsed,
                     ),
-                  ),
-                ),
-                bottomNavigationBar: rail
-                    ? null
-                    : chrome.bottomNavigation(context, scope),
-              );
+            contentBuilder: (context, chrome, scope) {
+              _chrome = chrome;
+              _scope = scope;
+              return _content(c);
             },
+            miniPlayerBuilder: (rail, placement) =>
+                _miniPlayer(c, rail, placement),
           ),
         ),
       ),
@@ -775,10 +555,10 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
       },
       child: shell,
     );
-    // Modo mini y Modo artista sustituyen a todo el shell (que conserva su
-    // estado, incluida la sección) mientras están activos. La sección 6 (modo
-    // letras) debe quedar FUERA de cualquier chrome de tema: no mover este
-    // gancho dentro de `ShellChrome` ni de sus piezas.
+    // Mini mode and Artist mode replace the whole shell (which keeps its
+    // state, including the section) while active. Section 6 (lyrics mode) must
+    // stay OUTSIDE any theme chrome: do not move this hook inside `ShellChrome`
+    // or its pieces.
     return ShellNav(
       section: _section,
       navigate: _navigate,
@@ -804,1040 +584,73 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
     );
   }
 
-  Widget _content(AppController c) => Stack(
-    fit: StackFit.expand,
-    children: [
-      Offstage(
-        offstage: [9, 11].contains(_section),
-        child: _chrome.pageTransition(context, _scope, _page(c)),
-      ),
-      if (_videosVisited)
-        Offstage(
-          offstage: _section != 11,
-          child: _framed(
-            VideoDownloadsPage(
-              key: const ValueKey('video-downloads-page'),
-              source: c.source,
-              supportDirectory: c.supportDirectory,
-            ),
-          ),
-        ),
-      if (_jamVisited)
-        Offstage(
-          key: const ValueKey('jam-session'),
-          offstage: _section != 9,
-          child: TickerMode(
-            enabled: _section == 9,
-            child: JamPage(
-              key: const ValueKey('persistent-jam-page'),
-              controller: c,
-              jam: _ensureJam(),
-              onControllerReady: _jamCreated,
-            ),
-          ),
-        ),
-    ],
-  );
-
-  Widget _framed(Widget child) => _chrome.framed(context, _scope, child);
-
-  Widget _page(AppController c) {
-    switch (_section) {
-      case 1:
-        return _framed(_searchPage(c));
-      case 2:
-        return _framed(_library(c));
-      case 3:
-        return _framed(_downloads(c));
-      case 4:
-        return VinylPlayer(
-          controller: c,
-          follow: ref.read(followServiceProvider),
-          onSection: _navigate,
-          onBack: () => _handleBack(ref.read(controllerProvider)),
-          jam: _jam,
-        );
-      case 5:
-        return _chrome.sectionOverride(context, _scope, 5) ??
-            QueuePanel(controller: c);
-      case 7:
-        return _framed(_settings(c));
-      case 8:
-        return DjDiscoveryPage(controller: c, onSearch: () => _navigate(1));
-      case 13:
-        return _chrome.sectionOverride(context, _scope, 13) ??
-            SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: EqualizerPanel(controller: c, onClose: () => _navigate(0)),
-            );
-      case 12:
-        return _framed(
-          ArtistsPage(
-            controller: c,
-            follow: ref.read(followServiceProvider),
-            tracks: c.tracks,
-            onPlay: c.playTrack,
-            onSearch: (query) {
-              _search.text = query;
-              _navigate(1);
-              if (query.isNotEmpty) _submitSearch(c, query);
-            },
-          ),
-        );
-      case 14:
-        return _framed(
-          FriendsPage(
-            controller: c,
-            openChat: _friendsChat,
-            jam: _jam,
-            onSettings: () => _navigate(7),
-            onJoinJam: (code) => _joinJamLink('aurora://jam/$code'),
-          ),
-        );
-      case 9:
-      case 11:
-        return const SizedBox.shrink();
-      default:
-        return _home(c);
-    }
-  }
-
-  Widget _home(AppController c) => HomeMusicPage(
-    follow: ref.read(followServiceProvider),
-    onSearchQuery: (query) {
-      _search.text = query;
-      _spotifySearch = false;
-      _navigate(1);
-      _submitSearch(c, query);
-    },
+  Widget _content(AppController c) => ShellPageHost(
     controller: c,
-    onSearch: () => _navigate(1),
-    onDownloads: () => _navigate(3),
-    onVinyl: () => _navigate(4),
-    onSettings: () => _navigate(7),
-    onLikes: () => setState(() {
-      _section = 2;
-      _likesSelected = true;
-      _playlist = null;
-    }),
-    onOpenPlaylist: (playlist) => setState(() {
-      _section = 2;
-      _playlist = playlist;
-      _likesSelected = false;
-    }),
-  );
-
-  Widget _sectionTitle(String title, String subtitle) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        title,
-        style: isModern(context)
-            ? Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-              )
-            : Theme.of(context).textTheme.titleLarge,
-      ),
-      const SizedBox(height: 6),
-      Text(
-        subtitle,
-        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-      ),
-    ],
-  );
-
-  /// Punto de color de un chip de acento (el color real) o, en «Automático»,
-  /// una estrella: así cada opción se reconoce sin leer su nombre.
-  Widget? _swatch(Color? color, bool auto, Color ring) {
-    if (color == null && !auto) return null;
-    if (auto) return Icon(Icons.auto_awesome, size: 16, color: ring);
-    return Container(
-      width: 16,
-      height: 16,
-      decoration: BoxDecoration(
-        color: color,
-        shape: BoxShape.circle,
-        border: Border.all(color: ring, width: 1.5),
-      ),
-    );
-  }
-
-  /// ChoiceChip; en Modern: 8 px de radio, activo en azul marino. [swatch] /
-  /// [auto]: chip de acento con su color a la vista.
-  Widget _chip(
-    String label,
-    bool selected,
-    VoidCallback onSelected, {
-    Color? swatch,
-    bool auto = false,
-  }) {
-    if (isBrasa(context)) {
-      final dot = _swatch(swatch, auto, selected ? Brasa.void_ : Brasa.cloud);
-      return ChoiceChip(
-        avatar: dot,
-        label: Text(label),
-        selected: selected,
-        showCheckmark: false,
-        selectedColor: Brasa.cream,
-        backgroundColor: Brasa.graphite,
-        // Contorno visible también sin seleccionar (si no, el chip se funde
-        // con la tarjeta); seleccionado, grueso y del color del acento.
-        side: BorderSide(
-          color: selected ? (swatch ?? Brasa.accent) : Brasa.steel,
-          width: selected ? 2.5 : 1,
-        ),
-        shape: const StadiumBorder(),
-        labelStyle: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w500,
-          color: selected ? Brasa.void_ : Brasa.cream,
-        ),
-        onSelected: (_) => onSelected(),
-      );
-    }
-    // Slush: chip propio de 44; el tema base usa el chip del tema. Los de
-    // acento van rellenos de su color.
-    if (isSlush(context)) {
-      return SlushChip(
-        label,
-        selected: selected,
-        color: swatch ?? Slush.yellow,
-        icon: auto ? Icons.auto_awesome : null,
-        onTap: onSelected,
-      );
-    }
-    final colors = Theme.of(context).colorScheme;
-    final dot = _swatch(
-      swatch,
-      auto,
-      selected && isModern(context) ? colors.onPrimary : colors.onSurface,
-    );
-    if (!isModern(context)) {
-      return ChoiceChip(
-        avatar: dot,
-        label: Text(label),
-        selected: selected,
-        onSelected: (_) => onSelected(),
-      );
-    }
-    return ChoiceChip(
-      avatar: dot,
-      label: Text(label),
-      selected: selected,
-      showCheckmark: false,
-      selectedColor: colors.primary,
-      backgroundColor: colors.surfaceContainerHighest,
-      side: BorderSide(color: colors.outline, width: 1.5),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      labelStyle: TextStyle(
-        fontWeight: FontWeight.w500,
-        color: selected ? colors.onPrimary : colors.onSurface,
-      ),
-      onSelected: (_) => onSelected(),
-    );
-  }
-
-  /// Margen lateral de las páginas: el de Slush por ancho, 24 en el resto.
-  double get _pagePad => isSlush(context)
-      ? SlushSpacing.margin(MediaQuery.sizeOf(context).width)
-      : 24;
-
-  Widget _searchPage(AppController c) {
-    final chips = [
-      _chip(
-        'Audio · YouTube',
-        !_spotifySearch,
-        () => setState(() => _spotifySearch = false),
-      ),
-      _chip(
-        'Metadatos · Spotify',
-        _spotifySearch,
-        () => setState(() => _spotifySearch = true),
-      ),
-    ];
-    final column = Column(
-      children: [
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: _pagePad, vertical: 8),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            // Slush: una sola línea con scroll horizontal (no 3 líneas).
-            child: isSlush(context)
-                ? SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(spacing: 8, children: chips),
-                  )
-                : Wrap(spacing: 8, children: chips),
-          ),
-        ),
-        Expanded(
-          child: _spotifySearch
-              ? SpotifyBrowserPanel(adder: _spotifyAdder)
-              : _audioSearchPage(c),
-        ),
-      ],
-    );
-    return _scrollIfShort(column);
-  }
-
-  /// Con texto muy grande el cuerpo queda casi sin alto: la pantalla se
-  /// desplaza en vez de desbordar.
-  Widget _scrollIfShort(Widget column) {
-    if (MediaQuery.textScalerOf(context).scale(14) <= 18) return column;
-    return LayoutBuilder(
-      builder: (_, box) => box.maxHeight >= 480
-          ? column
-          : SingleChildScrollView(child: SizedBox(height: 480, child: column)),
-    );
-  }
-
-  Widget _audioSearchPage(AppController c) => Column(
-    children: [
-      // Brasa en pantalla ancha: la búsqueda vive en la barra superior.
-      if (!(isBrasa(context) && MediaQuery.sizeOf(context).width >= 600))
-        Padding(
-          padding: EdgeInsets.fromLTRB(_pagePad, 8, _pagePad, 8),
-          child: TextField(
-            controller: _search,
-            focusNode: _searchFocus,
-            textInputAction: TextInputAction.search,
-            decoration: InputDecoration(
-              labelText: 'Canción, artista o enlace',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: IconButton(
-                tooltip: 'Buscar',
-                icon: const Icon(Icons.arrow_forward),
-                onPressed: () => _submitSearch(c, _search.text),
-              ),
-              border: isBrasa(context)
-                  ? OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(9999),
-                      borderSide: BorderSide.none,
-                    )
-                  : isModern(context)
-                  ? null
-                  : const OutlineInputBorder(),
-            ),
-            onSubmitted: (query) => _submitSearch(c, query),
-            onChanged: (_) => setState(() {}),
-          ),
-        ),
-      Padding(
-        padding: EdgeInsets.symmetric(horizontal: _pagePad),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            spacing: 8,
-            children: [
-              for (final (kind, label) in const [
-                (SearchKind.songs, 'Canciones'),
-                (SearchKind.albums, 'Álbumes'),
-                (SearchKind.artists, 'Artistas'),
-                (SearchKind.videos, 'Vídeos'),
-              ])
-                _chip(label, c.searchKind == kind, () => c.setSearchKind(kind)),
-            ],
-          ),
-        ),
-      ),
-      if (c.searching) const LinearProgressIndicator(minHeight: 2),
-      Padding(
-        padding: EdgeInsets.symmetric(horizontal: _pagePad),
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: () => _importPlaylist(c),
-            icon: const Icon(Icons.playlist_add),
-            label: const Text('Importar una lista por enlace'),
-          ),
-        ),
-      ),
-      Expanded(
-        // Las bandas de ListTile pintan en el Material más cercano: sin este
-        // recorte la lista (Slush) se dibuja encima de pestañas y campo.
-        child: Material(
-          type: MaterialType.transparency,
-          clipBehavior: Clip.hardEdge,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final hasSidebar = constraints.maxWidth >= 900;
-              final results = c.searchDetail != null
-                  ? _searchDetail(c, c.searchDetail!)
-                  : _searchFocus.hasFocus && _search.text.trim().isEmpty
-                  ? _recentSearchList(c)
-                  : _searchResults(c);
-              if (!hasSidebar) return results;
-              return Row(
-                children: [
-                  SizedBox(width: 220, child: _recentSearchList(c)),
-                  const VerticalDivider(width: 1),
-                  Expanded(child: results),
-                ],
-              );
-            },
-          ),
-        ),
-      ),
-    ],
-  );
-
-  Widget _recentSearchList(AppController c) {
-    final recent = c.recentSearches;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 12, 16),
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Búsquedas recientes',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-            if (recent.isNotEmpty)
-              TextButton(
-                onPressed: c.clearRecentSearches,
-                child: const Text('Borrar'),
-              ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        if (recent.isEmpty)
-          Text(
-            'Tus búsquedas aparecerán aquí.',
-            style: Theme.of(context).textTheme.bodySmall,
-          )
-        else
-          for (final query in recent)
-            ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.history, size: 18),
-              title: Text(query, maxLines: 2, overflow: TextOverflow.ellipsis),
-              trailing: IconButton(
-                tooltip: 'Quitar de recientes',
-                icon: const Icon(Icons.close, size: 16),
-                onPressed: () => c.removeRecentSearch(query),
-              ),
-              onTap: () {
-                _search.text = query;
-                _searchFocus.unfocus();
-                _submitSearch(c, query);
-              },
-            ),
-      ],
-    );
-  }
-
-  Widget _searchResults(AppController c) {
-    final entries =
-        c.searchKind == SearchKind.albums || c.searchKind == SearchKind.artists;
-    final count = entries ? c.searchEntries.length : c.searchResults.length;
-    if (count == 0) {
-      if (c.searchError != null && !c.searching) {
-        return Column(
-          children: [
-            Expanded(
-              child: _empty(
-                Icons.error_outline,
-                'No se pudo buscar',
-                c.searchError!,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: OutlinedButton.icon(
-                onPressed: () => c.search(c.searchQuery),
-                icon: const Icon(Icons.refresh),
-                label: const Text('Reintentar'),
-              ),
-            ),
-          ],
-        );
-      }
-      final done = c.searchQuery.isNotEmpty && !c.searching;
-      return _empty(
-        Icons.travel_explore,
-        c.searching
-            ? 'Buscando tu próxima canción…'
-            : done
-            ? 'Sin resultados'
-            : 'Encuentra algo que te mueva',
-        c.searching
-            ? 'La búsqueda puede tardar unos segundos.'
-            : done
-            ? 'Prueba con otro título o artista, o pega un enlace directo.'
-            : 'Escribe un título, artista o pega un enlace compatible.',
-      );
-    }
-    final hasFooter = c.hasMoreSearchResults || c.searchError != null;
-    // Al acercarse al final se pide la siguiente página (el botón queda de
-    // respaldo y para reintentar tras un error).
-    return NotificationListener<ScrollNotification>(
-      onNotification: (n) {
-        if (n.metrics.axis == Axis.vertical &&
-            n.metrics.extentAfter < 600 &&
-            c.hasMoreSearchResults &&
-            c.searchError == null) {
-          // Fuera de la notificación: no se puede avisar a la interfaz en pleno layout.
-          WidgetsBinding.instance.addPostFrameCallback(
-            (_) => c.loadMoreSearch(),
-          );
-        }
-        return false;
-      },
-      child: ListView.builder(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        itemCount: count + (hasFooter ? 1 : 0),
-        itemBuilder: (_, i) {
-          if (i < count) {
-            return entries
-                ? _entryTile(c, c.searchEntries[i])
-                : _trackTile(
-                    c,
-                    c.searchResults[i],
-                    c.searchResults,
-                    searchResult: true,
-                  );
-          }
-          return Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                if (c.searchError != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(
-                      'No se pudieron cargar más resultados: ${c.searchError}',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                if (c.hasMoreSearchResults)
-                  OutlinedButton.icon(
-                    onPressed: c.searchLoadingMore ? null : c.loadMoreSearch,
-                    icon: const Icon(Icons.expand_more),
-                    label: Text(
-                      c.searchLoadingMore ? 'Cargando…' : 'Cargar más',
-                    ),
-                  ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _entryTile(AppController c, SearchEntry entry) => ListTile(
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-    leading: Artwork(
-      track: Track(
-        id: 'entry:${entry.browseId}',
-        title: entry.title,
-        artist: entry.subtitle,
-        artworkUrl: entry.artworkUrl,
-      ),
-      artworkContext: ArtworkContext.thumbnail,
-      radius: entry.kind == SearchKind.artists ? 28 : 8,
+    chrome: _chrome,
+    scope: _scope,
+    section: _section,
+    jam: _jam,
+    jamVisited: _jamVisited,
+    videosVisited: _videosVisited,
+    ensureJam: _ensureJam,
+    onJamCreated: _jamCreated,
+    friendsChat: _friendsChat,
+    follow: ref.read(followServiceProvider),
+    search: _search,
+    searchFocus: _searchFocus,
+    spotifySearch: _spotifySearch,
+    adder: _spotifyAdder,
+    playlist: _playlist,
+    likesSelected: _likesSelected,
+    settingsPage: _settings(c),
+    actions: ShellPageActions(
+      navigate: _navigate,
+      back: () => _handleBack(c),
+      submitSearch: (query) => _submitSearch(c, query),
+      openEntry: _openEntry,
+      createPlaylist: () => _createPlaylist(c),
+      importPlaylist: () => _importPlaylist(c),
+      importSpotify: () => _importSpotify(c),
+      matchSpotify: (track) => _matchSpotify(c, track),
+      askText: _askText,
+      confirm: _confirm,
+      openLikes: () => setState(() {
+        _section = 2;
+        _likesSelected = true;
+        _playlist = null;
+      }),
+      openPlaylist: (playlist) => setState(() {
+        _section = 2;
+        _playlist = playlist;
+        _likesSelected = false;
+      }),
+      clearSelection: () => setState(() {
+        _playlist = null;
+        _likesSelected = false;
+      }),
+      selectLikes: () => setState(() {
+        _likesSelected = true;
+        _playlist = null;
+      }),
+      selectPlaylist: (playlist) => setState(() {
+        _likesSelected = false;
+        _playlist = playlist;
+      }),
+      setSpotifySearch: (value) => setState(() => _spotifySearch = value),
+      searchChanged: () => setState(() {}),
+      joinJam: (code) => _joinJamLink('aurora://jam/$code'),
     ),
-    title: Text(entry.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-    subtitle: Text(
-      entry.subtitle,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    ),
-    trailing: const Icon(Icons.chevron_right),
-    onTap: () => c.openSearchEntry(entry),
   );
 
-  Widget _searchDetail(AppController c, SearchEntry entry) {
-    final tracks = c.searchDetailTracks;
-    final header = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            IconButton(
-              tooltip: 'Volver a los resultados',
-              icon: const Icon(Icons.arrow_back),
-              onPressed: () => c.openSearchEntry(null),
-            ),
-            Expanded(
-              child: Text(
-                entry.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-          ],
-        ),
-        if (entry.kind == SearchKind.artists)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: FollowButton(
-              service: ref.read(followServiceProvider),
-              name: entry.title,
-              browseId: entry.browseId,
-              imageUrl: entry.artworkUrl,
-            ),
-          ),
-        if (c.searchDetailLoading) const LinearProgressIndicator(minHeight: 2),
-        if (tracks.isNotEmpty)
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              FilledButton.icon(
-                onPressed: () => c.playTrack(tracks.first, context: tracks),
-                icon: const Icon(Icons.play_arrow),
-                label: const Text('Reproducir todo'),
-              ),
-              TrackBatchButtons(controller: c, tracks: tracks),
-            ],
-          ),
-      ],
-    );
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      itemCount: tracks.isEmpty ? 2 : tracks.length + 1,
-      itemBuilder: (_, i) {
-        if (i == 0) return header;
-        if (tracks.isNotEmpty) return _trackTile(c, tracks[i - 1], tracks);
-        return SizedBox(
-          height: 320,
-          child: c.searchDetailLoading
-              ? _empty(Icons.album_outlined, 'Cargando…', entry.title)
-              : _empty(
-                  c.searchDetailError != null
-                      ? Icons.error_outline
-                      : Icons.music_off_outlined,
-                  c.searchDetailError != null
-                      ? 'No se pudo cargar'
-                      : 'Sin canciones',
-                  c.searchDetailError ?? 'Este resultado no tiene canciones.',
-                ),
-        );
-      },
-    );
-  }
-
-  Widget _library(AppController c) {
-    if (_playlist != null || _likesSelected) {
-      final playlist = _likesSelected
-          ? null
-          : c.playlists.where((item) => item.id == _playlist!.id).firstOrNull;
-      if (!_likesSelected && playlist == null) {
-        return _empty(
-          Icons.queue_music,
-          'Esta lista ya no existe',
-          'Selecciona otra lista de tu biblioteca.',
-        );
-      }
-      final items = _likesSelected
-          ? c.tracks.where((track) => c.favoriteIds.contains(track.id)).toList()
-          : playlist!.trackIds
-                .map(
-                  (id) => c.tracks.where((track) => track.id == id).firstOrNull,
-                )
-                .whereType<Track>()
-                .toList();
-      final header = Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            TextButton.icon(
-              onPressed: () => setState(() {
-                _playlist = null;
-                _likesSelected = false;
-              }),
-              icon: const Icon(Icons.arrow_back),
-              label: const Text('Todas las listas'),
-            ),
-            if (_likesSelected)
-              Text('Me gusta', style: Theme.of(context).textTheme.titleMedium),
-            if (items.isNotEmpty)
-              TrackBatchButtons(controller: c, tracks: items),
-            if (playlist != null) ...[
-              PlaylistPhotoMenu(
-                controller: c,
-                playlist: playlist,
-                child: Stack(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: PlaylistCover(
-                        playlist: playlist,
-                        tracks: playlistCoverTracks(c, playlist),
-                        size: 72,
-                      ),
-                    ),
-                    Positioned(
-                      right: 2,
-                      bottom: 2,
-                      child: Tooltip(
-                        message: 'Cambiar foto',
-                        child: GestureDetector(
-                          key: const ValueKey('playlist-cover-camera'),
-                          onTap: () =>
-                              changePlaylistPhoto(context, c, playlist),
-                          child: const CircleAvatar(
-                            radius: 12,
-                            backgroundColor: Colors.black54,
-                            child: Icon(
-                              Icons.photo_camera,
-                              size: 14,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              OutlinedButton.icon(
-                key: const ValueKey('playlist-change-photo'),
-                onPressed: () => changePlaylistPhoto(context, c, playlist),
-                icon: const Icon(Icons.photo_outlined),
-                label: const Text('Cambiar foto'),
-              ),
-              if (playlist.photoPath != null)
-                TextButton(
-                  key: const ValueKey('playlist-remove-photo'),
-                  onPressed: () => c.setPlaylistPhoto(playlist, null),
-                  child: const Text('Quitar foto'),
-                ),
-              PlaylistSendButton(controller: c, playlist: playlist),
-              OutlinedButton(
-                onPressed: () async {
-                  final name = await _askText(
-                    'Renombrar lista',
-                    'Nombre',
-                    initial: playlist.name,
-                  );
-                  if (name != null) c.renamePlaylist(playlist, name);
-                },
-                child: const Text('Renombrar'),
-              ),
-              TextButton(
-                onPressed: () async {
-                  if (await _confirm(
-                    'Eliminar lista',
-                    'Se eliminará «${playlist.name}». Tus archivos permanecerán en la biblioteca.',
-                  )) {
-                    c.deletePlaylist(playlist);
-                    setState(() => _playlist = null);
-                  }
-                },
-                child: const Text('Eliminar'),
-              ),
-            ],
-          ],
-        ),
-      );
-      if (items.isEmpty) {
-        return ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          children: [
-            header,
-            SizedBox(
-              height: 320,
-              child: _empty(
-                _likesSelected ? Icons.favorite_border : Icons.playlist_add,
-                _likesSelected
-                    ? 'Aún no hay canciones que te gusten'
-                    : 'Esta lista está esperando música',
-                _likesSelected
-                    ? 'Marca una canción con Me gusta para verla aquí.'
-                    : 'Añade canciones desde el menú de cualquier resultado o canción.',
-              ),
-            ),
-          ],
-        );
-      }
-      return PlaylistDetailTools(
-        tracks: items,
-        onPlay: (v) => c.playTrack(v.first, context: v),
-        header: header,
-        builder: (v, canReorder) => playlist == null || !canReorder
-            ? ListView.builder(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: v.length + 1,
-                itemBuilder: (_, i) => i == 0
-                    ? header
-                    : _trackTile(
-                        c,
-                        v[i - 1],
-                        v,
-                        key: ValueKey('${playlist?.id}-${v[i - 1].id}'),
-                        playlist: playlist,
-                      ),
-              )
-            : ReorderableListView.builder(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                header: header,
-                itemCount: v.length,
-                onReorder: (oldIndex, newIndex) =>
-                    c.reorderPlaylist(playlist, oldIndex, newIndex),
-                itemBuilder: (_, i) => _trackTile(
-                  c,
-                  v[i],
-                  v,
-                  key: ValueKey('${playlist.id}-${v[i].id}'),
-                  playlist: playlist,
-                ),
-              ),
-      );
-    }
-    final column = Column(
-      children: [
-        if (!isSlush(context))
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'Tu biblioteca',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
-        Expanded(
-          child: ListView(
-            padding: EdgeInsets.symmetric(
-              horizontal: isSlush(context)
-                  ? SlushSpacing.margin(MediaQuery.sizeOf(context).width)
-                  : 24,
-            ),
-            children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    FilledButton.icon(
-                      onPressed: c.busy ? null : () => _importSpotify(c),
-                      icon: const Icon(Icons.library_add_outlined),
-                      label: const Text('Importar de Spotify'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => _createPlaylist(c),
-                      icon: const Icon(Icons.add),
-                      label: const Text('Crear lista'),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              if (isSlush(context)) ...[
-                SlushLikesCard(
-                  count: c.favoriteIds.length,
-                  onTap: () => setState(() {
-                    _likesSelected = true;
-                    _playlist = null;
-                  }),
-                ),
-                const SizedBox(height: 18),
-              ] else
-                ListTile(
-                  leading: const Icon(Icons.favorite),
-                  title: const Text('Me gusta'),
-                  subtitle: Text('${c.favoriteIds.length} canciones'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => setState(() {
-                    _likesSelected = true;
-                    _playlist = null;
-                  }),
-                ),
-              FollowedArtistsSection(
-                showArtists: false,
-                service: ref.read(followServiceProvider),
-                onOpenArtist: (_) {},
-                onOpenRelease: (release) => _openEntry(release.entry),
-              ),
-              if (c.playlists.isEmpty)
-                _empty(
-                  Icons.queue_music,
-                  'Una lista para cada momento',
-                  'Crea una lista y reúne tus canciones favoritas.',
-                ),
-              if (c.playlists.isNotEmpty)
-                PlaylistShelf(
-                  controller: c,
-                  onOpen: (playlist) => setState(() {
-                    _likesSelected = false;
-                    _playlist = playlist;
-                  }),
-                ),
-              FollowedArtistsSection(
-                showNews: false,
-                service: ref.read(followServiceProvider),
-                onOpenArtist: (artist) => _openEntry(
-                  SearchEntry(
-                    kind: SearchKind.artists,
-                    browseId: artist.browseId,
-                    title: artist.name,
-                    artworkUrl: artist.imageUrl,
-                  ),
-                ),
-                onOpenRelease: (release) => _openEntry(release.entry),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-    return _scrollIfShort(column);
-  }
-
-  Widget _trackTile(
-    AppController c,
-    Track t,
-    List<Track> items, {
-    Key? key,
-    MusicPlaylist? playlist,
-    bool searchResult = false,
-  }) {
-    final active = c.currentTrack?.id == t.id;
-    final playlistIndex = playlist?.trackIds.indexOf(t.id) ?? -1;
-    final extras = <TrackMenuExtra>[
-      if (t.isPendingSpotifyMatch)
-        (
-          label: 'Elegir coincidencia de YouTube',
-          run: () => _matchSpotify(c, t),
-        ),
-      if (c.canDownloadTrack(t))
-        (label: 'Descargar audio', run: () => c.downloadTrack(t)),
-      if (playlist != null && playlistIndex > 0)
-        (
-          label: 'Subir en la lista',
-          run: () =>
-              c.reorderPlaylist(playlist, playlistIndex, playlistIndex - 1),
-        ),
-      if (playlist != null && playlistIndex < playlist.trackIds.length - 1)
-        (
-          label: 'Bajar en la lista',
-          run: () =>
-              c.reorderPlaylist(playlist, playlistIndex, playlistIndex + 2),
-        ),
-      if (playlist != null)
-        (
-          label: 'Quitar de esta lista',
-          run: () => c.removeFromPlaylist(playlist, t),
-        ),
-    ];
-    return TrackActionsRegion(
-      key: key,
-      controller: c,
-      track: t,
-      extras: extras,
-      builder: (context, hot) {
-        final tile = ListTile(
-          shape: isSlush(context)
-              ? RoundedRectangleBorder(
-                  side: active
-                      ? context.slush.border
-                      : context.slush.borderSoft,
-                  borderRadius: BorderRadius.circular(SlushRadius.r16),
-                )
-              : active
-              ? auroraSelectedShape(context)
-              : RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          selectedTileColor: isSlush(context) ? Slush.mint : null,
-          selectedColor: isSlush(context) ? Slush.ink : null,
-          selected: active,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 4,
-          ),
-          leading: Artwork(
-            track: t,
-            artworkContext: ArtworkContext.thumbnail,
-            radius: 8,
-          ),
-          title: Text(
-            t.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-            ),
-          ),
-          subtitle: Text(
-            t.isPendingSpotifyMatch
-                ? '${t.artist} · Elige una coincidencia de YouTube'
-                : '${t.artist}${t.isLocal ? ' · Disponible sin conexión' : ''}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          onTap: t.isPendingSpotifyMatch
-              ? () => _matchSpotify(c, t)
-              : () =>
-                    c.playTrack(t, context: items, replaceQueue: !searchResult),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (MediaQuery.sizeOf(context).width >= 700)
-                isSlush(context)
-                    ? SlushPill(_time(t.duration), color: Slush.lilac)
-                    : Text(
-                        _time(t.duration),
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-              IconButtonTheme(
-                data: isSlush(context) && active
-                    ? IconButtonThemeData(
-                        style: IconButton.styleFrom(foregroundColor: Slush.ink),
-                      )
-                    : IconButtonTheme.of(context),
-                child: TrackMenuButton(
-                  controller: c,
-                  track: t,
-                  extras: extras,
-                  quickAdd: true,
-                  quickAddVisible: hot,
-                ),
-              ),
-            ],
-          ),
-        );
-        return isSlush(context)
-            ? Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: tile,
-              )
-            : tile;
-      },
-    );
-  }
-
-  Widget _downloads(AppController c) => DownloadsStudioPage(controller: c);
-
-  static const _settingsTabs = [
-    'Apariencia',
-    'Reproducción',
-    'Biblioteca',
-    'Cuenta y servicios',
-    'Avanzado',
-    'Acerca de',
-  ];
   int _settingsTab = 0;
 
-  /// Plegado/desplegado de cada sección de Ajustes por título; vive aquí para
-  /// que se recuerde al salir y volver a Ajustes.
+  /// Collapsed/expanded state of each Settings section by title; kept here so
+  /// it is remembered after leaving and returning to Settings.
   final _settingsExpanded = <String, bool>{};
   int _settingsOpenSerial = 0;
 
-  /// Abre Ajustes. [tab] null conserva la categoría en la que se quedó; con
-  /// [section] esa sección llega desplegada.
+  /// Opens Settings. [tab] null keeps the category it was on; with [section]
+  /// that section arrives expanded.
   void _openSettings(int? tab, [String? section]) {
     if (tab != null) {
       setState(() {
@@ -1862,614 +675,37 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
     );
   }
 
-  // Palabras extra para el buscador de Ajustes, por título de sección.
-  static const _settingsKeywords = <String, String>{
-    'Perfil': 'foto avatar nombre estadísticas',
-    'Cuenta': 'sesión correo sincronizar usuario',
-    'Comandos de voz': 'micrófono voz habla aurora',
-    'Identidad y tema': 'tema modo oscuro claro',
-    'Color de acento': 'color',
-    'Almacenamiento y biblioteca': 'carpeta descargas música caché',
-    'Actualizaciones': 'versión actualizar release',
-    'Atajos': 'teclado combinaciones',
-    'Herramientas, sesión y diagnóstico':
-        'youtube yt-dlp ffmpeg sesión cookies',
-    'Control remoto (Stream Deck)': 'stream deck api',
-    'Discord': 'presencia',
-    'Ecualizador': 'eq bandas presets',
-    'Sueño': 'temporizador dormir',
-    'Reproducción': 'autoplay cola',
-    'Música sin conexión': 'offline descargas',
-    'Last.fm': 'scrobble historial',
-    'Movimiento': 'animaciones reducir',
-    'Acerca de': 'versión información licencia',
-    'Servicios en línea': 'servicios en línea supabase jam modo local',
-    'Transferir por QR':
-        'qr red local lan pasar biblioteca dispositivo sincronizar',
-  };
+  Widget _settings(AppController c) => ShellSettingsPage(
+    controller: c,
+    updates: _updates,
+    voice: _voice,
+    remote: _remote,
+    desktop: _desktop,
+    duvet: _duvet,
+    shortcuts: ref.read(shortcutServiceProvider),
+    miniWindow: _miniWindow,
+    onSetMiniWindow: (on) => unawaited(_setMiniWindow(on)),
+    onManageDownloads: () => _navigate(3),
+    onSearch: () => _navigate(1),
+    selectedTab: _settingsTab,
+    onSelectTab: (i) => setState(() => _settingsTab = i),
+    expanded: _settingsExpanded,
+    openSerial: _settingsOpenSerial,
+    confirm: _confirm,
+  );
 
-  // Por título; lo no listado (herramientas y diagnóstico) cae en Avanzado.
-  int _settingsTabOf(String title) => switch (title) {
-    'Identidad y tema' || 'Color de acento' || 'Movimiento' => 0,
-    'Reproducción' ||
-    'Reproducción experimental' ||
-    'Ecualizador' ||
-    'Sueño' => 1,
-    'Almacenamiento y biblioteca' ||
-    'Vista de playlists' ||
-    'Música sin conexión' => 2,
-    'Cuenta' ||
-    'Servicios en línea' ||
-    'Transferir por QR' ||
-    'Perfil' ||
-    'Actualizaciones' ||
-    'Last.fm' => 3,
-    'Acerca de' => 5,
-    _ => 4,
-  };
-
-  Widget _settings(AppController c) {
-    final allSections = <({String title, String subtitle, List<Widget> Function() children})>[
-      (
-        title: 'Perfil',
-        subtitle: 'Tu foto y nombre en la Jam',
-        children: () => [
-          ProfileSettings(controller: c),
-          ListTile(
-            leading: const Icon(Icons.query_stats_rounded),
-            title: const Text('Estadísticas de escucha'),
-            subtitle: const Text('Canción, artista y género más escuchados'),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => Scaffold(
-                  appBar: AppBar(title: const Text('Perfil')),
-                  body: ProfilePage(controller: c),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-      if (supabaseServicesEnabled)
-        (
-          title: 'Cuenta',
-          subtitle: 'Sincroniza tu biblioteca entre dispositivos',
-          children: () => [AccountSettings(controller: c)],
-        ),
-      (
-        title: 'Servicios en línea',
-        subtitle: 'Jam, cuentas y modo local',
-        children: () => [OnlineSettings(status: c.online)],
-      ),
-      (
-        title: 'Transferir por QR',
-        subtitle: 'Pasa tu biblioteca a otro dispositivo de tu red',
-        children: () => [LanSyncPanel(controller: c)],
-      ),
-      (
-        title: 'Vista de playlists',
-        subtitle: 'Cómo se muestran tus listas',
-        children: () => [PlaylistViewModeTile(controller: c)],
-      ),
-      (
-        title: 'Almacenamiento y biblioteca',
-        subtitle: 'Tu música y descargas en este dispositivo',
-        children: () => [
-          const Text('Carpeta de descargas'),
-          const SizedBox(height: 8),
-          SelectableText(c.downloadsDirectoryPath),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              OutlinedButton.icon(
-                onPressed:
-                    c.canConfigureDownloadDirectory &&
-                        !c.configuringDownloadDirectory
-                    ? c.chooseDownloadDirectory
-                    : null,
-                icon: const Icon(Icons.drive_file_move_outline),
-                label: Text(
-                  c.configuringDownloadDirectory
-                      ? 'Abriendo selector…'
-                      : 'Cambiar carpeta',
-                ),
-              ),
-              OutlinedButton.icon(
-                onPressed: c.openDownloadDirectory,
-                icon: const Icon(Icons.folder_open_outlined),
-                label: const Text('Abrir carpeta'),
-              ),
-              OutlinedButton.icon(
-                onPressed: c.importFiles,
-                icon: const Icon(Icons.library_add_outlined),
-                label: const Text('Importar archivos'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          const Text('La carpeta se usa para las próximas descargas.'),
-          if (c.source.supportsPlaybackCache) ...[
-            const SizedBox(height: 20),
-            Text(
-              'Caché de reproducción',
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Hasta 512 MB. Los archivos antiguos se limpian automáticamente. Tus descargas y la canción actual se conservan.',
-            ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                onPressed: c.busy || c.clearingPlaybackCache
-                    ? null
-                    : c.clearPlaybackCache,
-                icon: const Icon(Icons.cleaning_services_outlined),
-                label: Text(
-                  c.clearingPlaybackCache ? 'Limpiando…' : 'Limpiar caché',
-                ),
-              ),
-            ),
-            if (c.playbackCacheMessage != null) ...[
-              const SizedBox(height: 8),
-              Text(c.playbackCacheMessage!),
-            ],
-          ],
-        ],
-      ),
-      (
-        title: 'Actualizaciones',
-        subtitle: 'Nuevas versiones desde GitHub Releases',
-        children: () => [UpdateSettings(controller: _updates)],
-      ),
-      if (c.lastfm != null)
-        (
-          title: 'Last.fm',
-          subtitle: 'Opcional: historial y recomendaciones',
-          children: () => [LastfmSettingsPanel(service: c.lastfm!)],
-        ),
-      (
-        title: 'Música sin conexión',
-        subtitle: 'Descargas explícitas y archivos locales',
-        children: () => [
-          OfflineSettingsPanel(
-            controller: c,
-            onManage: () => _navigate(3),
-            onSearch: () => _navigate(1),
-          ),
-        ],
-      ),
-      if (c.source.supportsExperimentalProgressivePlayback)
-        (
-          title: 'Reproducción experimental',
-          subtitle: 'Descarga mientras se reproduce',
-          children: () => [
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Descargar mientras se reproduce'),
-              subtitle: Text(
-                c.source.supportsExperimentalProgressivePlayback
-                    ? 'Empieza antes; puede esperar en zonas aún no descargadas o fallar. La descarga completa sigue siendo la opción estable.'
-                    : 'No disponible para esta fuente o plataforma.',
-              ),
-              value: c.experimentalProgressivePlayback,
-              onChanged: c.source.supportsExperimentalProgressivePlayback
-                  ? c.setExperimentalProgressivePlayback
-                  : null,
-            ),
-          ],
-        ),
-      (
-        title: 'Reproducción',
-        subtitle: 'Cola y reproducción automática',
-        children: () => [
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Autoplay: rellenar la cola automáticamente'),
-            subtitle: const Text(
-              'Al acabarse la cola, Aurora añade canciones afines a tus gustos.',
-            ),
-            value: c.autoRefill,
-            onChanged: c.setAutoRefill,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Calidad de audio',
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final (q, label) in const [
-                (AudioQuality.high, 'Alta'),
-                (AudioQuality.normal, 'Normal'),
-                (AudioQuality.saver, 'Ahorro de datos'),
-              ])
-                _chip(label, c.audioQuality == q, () => c.setAudioQuality(q)),
-            ],
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Alta: Opus ~160 kbps. Normal: AAC ~128 kbps. Ahorro de datos: ~50 kbps. Se aplica desde la siguiente canción que se cargue.',
-          ),
-        ],
-      ),
-      (
-        title: 'Identidad y tema',
-        subtitle: 'Tema y modo de Aurora',
-        children: () => [
-          Text('Temas', style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: 4),
-          const Text(
-            'Atelier es el clásico; Modern, limpio y luminoso; Brasa, oscuro y cálido en carriles; Slush, pegatinas y colores planos.',
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final entry in const {
-                'atelier': 'Atelier',
-                'modern': 'Modern',
-                'brasa': 'Brasa',
-                'slush': 'Slush',
-              }.entries)
-                _chip(
-                  entry.value,
-                  c.themeKind == entry.key,
-                  () => c.setThemeKind(entry.key),
-                ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Text('Modo', style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: 8),
-          if (c.themeKind == 'brasa')
-            const Text('Brasa es siempre oscuro.')
-          else
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final entry in {
-                  ThemeMode.system: 'Sistema',
-                  ThemeMode.dark: 'Oscuro',
-                  ThemeMode.light: 'Claro',
-                }.entries)
-                  _chip(
-                    entry.value,
-                    c.themeMode == entry.key,
-                    () => c.setThemeMode(entry.key),
-                  ),
-              ],
-            ),
-        ],
-      ),
-      (
-        title: 'Color de acento',
-        subtitle: 'Automático toma el color de la portada actual',
-        children: () => [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final entry in const {
-                'automatic': 'Automático',
-                'terracotta': 'Terracota',
-                'amber': 'Ámbar',
-                'forest': 'Verde bosque',
-                'purple': 'Morado',
-              }.entries)
-                _chip(
-                  entry.value,
-                  c.accentPalette == entry.key,
-                  () => c.setAccentPalette(entry.key),
-                  swatch: AppController.accentPaletteColors[entry.key],
-                  auto: entry.key == 'automatic',
-                ),
-            ],
-          ),
-        ],
-      ),
-      if (discordSupported)
-        (
-          title: 'Discord',
-          subtitle: 'Presencia enriquecida',
-          children: () => [
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Mostrar en Discord'),
-              subtitle: Text(
-                discordAvailable
-                    ? 'Muestra la canción que suena en tu perfil.'
-                    : 'Esta compilación no incluye la clave de Discord, así que '
-                          'no puede mostrar la canción. Instala una versión '
-                          'oficial de Aurora.',
-              ),
-              value: c.discordPresence,
-              onChanged: discordAvailable ? c.setDiscordPresence : null,
-            ),
-          ],
-        ),
-      if (_voice.supported)
-        (
-          title: 'Comandos de voz',
-          subtitle: 'Di «Aurora, pausa», «Aurora, siguiente»…',
-          children: () => [VoiceSettings(service: _voice)],
-        ),
-      if (_remote.supported)
-        (
-          title: 'Control remoto (Stream Deck)',
-          subtitle: 'API local para pausar, saltar e iniciar la Jam',
-          children: () => [RemoteControlSettings(service: _remote)],
-        ),
-      (
-        title: 'Movimiento',
-        subtitle: 'Animaciones de la interfaz',
-        children: () => [
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Reducir movimiento'),
-            subtitle: const Text('Una experiencia visual más tranquila.'),
-            value: c.reducedMotion,
-            onChanged: c.setReducedMotion,
-          ),
-        ],
-      ),
-      if (WindowControls.supported)
-        (
-          title: 'Mini reproductor',
-          subtitle: 'Ventana compacta siempre visible',
-          children: () => [
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Mini reproductor'),
-              subtitle: const Text(
-                'Reduce la ventana a una tarjeta siempre visible con la portada, el progreso y los controles. Se sale con el botón de la tarjeta.',
-              ),
-              value: _miniWindow,
-              onChanged: (on) => unawaited(_setMiniWindow(on)),
-            ),
-          ],
-        ),
-      if (WindowControls.traySupported || DuvetPresence.platformSupported)
-        (
-          title: WindowControls.traySupported ? 'Ventana y bandeja' : 'Duvet',
-          subtitle: WindowControls.supported
-              ? 'Cierre, bandeja del sistema e inicio'
-              : WindowControls.traySupported
-              ? 'Cierre y bandeja del sistema'
-              : 'Lo que escuchas, en tu perfil',
-          children: () => [
-            DesktopSettingsTiles(shell: _desktop, duvet: _duvet),
-          ],
-        ),
-      (
-        title: 'Ecualizador',
-        subtitle: 'Bandas paramétricas, presets y comparación A/B',
-        children: () => [EqualizerPanel(controller: c)],
-      ),
-      (
-        title: 'Atajos',
-        subtitle: 'Teclado y combinaciones',
-        children: () => [
-          ShortcutsSettingsPanel(service: ref.read(shortcutServiceProvider)),
-        ],
-      ),
-      (
-        title: 'Sueño',
-        subtitle: c.sleepRemaining == null
-            ? 'Temporizador desactivado'
-            : '${c.sleepRemaining!.inMinutes + 1} minutos restantes',
-        children: () => [
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.bedtime_outlined),
-            title: const Text('Temporizador de sueño'),
-            subtitle: Text(
-              c.sleepRemaining == null
-                  ? 'Desactivado'
-                  : '${c.sleepRemaining!.inMinutes + 1} minutos restantes',
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _sleepTimer(c),
-          ),
-        ],
-      ),
-      (
-        title: 'Herramientas, sesión y diagnóstico',
-        subtitle: 'Fuentes locales y utilidades opcionales',
-        children: () => [
-          Text(
-            defaultTargetPlatform == TargetPlatform.android
-                ? 'Herramientas integradas en este dispositivo'
-                : c.source.toolDirectory == null
-                ? 'Configura la carpeta de herramientas para las descargas explícitas de vídeos.'
-                : 'Herramientas: ${c.source.toolDirectory}',
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              if (defaultTargetPlatform != TargetPlatform.android)
-                OutlinedButton.icon(
-                  onPressed: c.configureTools,
-                  icon: const Icon(Icons.folder_open),
-                  label: const Text('Carpeta de herramientas'),
-                ),
-              OutlinedButton.icon(
-                onPressed: c.diagnosing ? null : c.runDiagnostics,
-                icon: const Icon(Icons.health_and_safety_outlined),
-                label: Text(
-                  c.diagnosing ? 'Comprobando…' : 'Comprobar configuración',
-                ),
-              ),
-              OutlinedButton.icon(
-                onPressed:
-                    c.source.updatingTools ||
-                        c.busy ||
-                        c.audio.isPlaying ||
-                        c.audio.isBuffering
-                    ? null
-                    : c.source.checkForUpdates,
-                icon: const Icon(Icons.system_update_alt),
-                label: Text(
-                  c.source.updatingTools
-                      ? 'Comprobando nightly…'
-                      : 'Comprobar yt-dlp nightly',
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Nightly se comprueba automáticamente como máximo cada 24 horas, cuando no se reproduce música. Python, QuickJS y FFmpeg en Android se actualizan con la app.',
-          ),
-          if (c.source.toolUpdateMessage != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(c.source.toolUpdateMessage!),
-            ),
-          if (c.diagnostics != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: SelectableText(c.diagnostics!),
-            ),
-          const SizedBox(height: 16),
-          Text(
-            c.hasYouTubeSession
-                ? 'Sesión de YouTube configurada'
-                : 'Sesión de YouTube opcional sin importar',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Importa un archivo cookies.txt en formato Netscape exportado por ti de tu sesión de YouTube. Aurora guarda una copia local. Puedes reemplazarla o eliminarla desde aquí. Una sesión no garantiza resolver límites de YouTube ni errores 429.',
-            style: TextStyle(height: 1.6),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              OutlinedButton.icon(
-                onPressed: c.sessionBusy ? null : c.importYouTubeSession,
-                icon: const Icon(Icons.person_outline),
-                label: Text(
-                  c.sessionBusy
-                      ? 'Procesando sesión…'
-                      : c.hasYouTubeSession
-                      ? 'Reemplazar sesión'
-                      : 'Importar sesión',
-                ),
-              ),
-              if (c.hasYouTubeSession)
-                TextButton.icon(
-                  onPressed: c.sessionBusy ? null : c.clearYouTubeSession,
-                  icon: const Icon(Icons.delete_outline),
-                  label: const Text('Eliminar sesión'),
-                ),
-              OutlinedButton.icon(
-                onPressed: () async {
-                  if (await _confirm(
-                    'Limpiar caché',
-                    'Se eliminarán los archivos temporales. Tus descargas y listas se conservarán.',
-                  )) {
-                    c.clearCache();
-                  }
-                },
-                icon: const Icon(Icons.cleaning_services_outlined),
-                label: const Text('Limpiar caché temporal'),
-              ),
-            ],
-          ),
-        ],
-      ),
-      (
-        title: 'Acerca de',
-        subtitle: 'Versión y nota de uso',
-        children: () => [const AboutSettings()],
-      ),
-    ];
-    final modern = isModern(context);
-    final brasa = isBrasa(context);
-    return SettingsLayout(
-      tabs: _settingsTabs,
-      icons: const [
-        Icons.palette_outlined,
-        Icons.play_circle_outline,
-        Icons.library_music_outlined,
-        Icons.manage_accounts_outlined,
-        Icons.tune_rounded,
-        Icons.info_outline_rounded,
-      ],
-      descriptions: const [
-        'Tema, modo, color de acento y movimiento.',
-        'Ecualizador, sueño y autoplay.',
-        'Carpetas, descargas y vista de playlists.',
-        'Perfil, actualizaciones y Last.fm.',
-        'Ventana, atajos, herramientas y diagnóstico.',
-        'Versión de Aurora.',
-      ],
-      selected: _settingsTab,
-      onSelect: (i) => setState(() => _settingsTab = i),
-      sections: [
-        for (final s in allSections)
-          SettingsSection(
-            title: s.title,
-            subtitle: s.subtitle,
-            tab: _settingsTabOf(s.title),
-            keywords: _settingsKeywords[s.title] ?? '',
-            builder: s.children,
-          ),
-      ],
-      expanded: _settingsExpanded,
-      openSerial: _settingsOpenSerial,
-      sectionTitle: _sectionTitle,
-      chip: _chip,
-      card: (child, compact) => Padding(
-        padding: EdgeInsets.only(bottom: brasa ? 16 : (modern ? 24 : 16)),
-        child: brasa
-            ? DecoratedBox(
-                decoration: BoxDecoration(
-                  color: Brasa.obsidian,
-                  borderRadius: BorderRadius.circular(6),
-                  boxShadow: Brasa.cardShadow,
-                ),
-                child: Material(type: MaterialType.transparency, child: child),
-              )
-            : modern
-            ? ModernCard(
-                padding: EdgeInsets.zero,
-                child: Material(type: MaterialType.transparency, child: child),
-              )
-            : Material(
-                color: Theme.of(context).colorScheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(12),
-                child: child,
-              ),
-      ),
-    );
-  }
-
-  /// Mini reproductor / barra de transporte (ver `mini_player_host.dart`).
+  /// Mini player / transport bar (see `mini_player_host.dart`).
   Widget _miniPlayer(
     AppController c,
     bool rail,
     MiniPlayerPlacement placement,
-  ) => MiniPlayerHost(
+  ) => buildShellMiniPlayer(
     controller: c,
     section: _section,
     rail: rail,
     placement: placement,
     jam: _jam,
+    mute: _mute,
     onOpenPlayer: () => _navigate(4),
     onTogglePlay: () => _togglePlay(c),
     onOpenQueue: () => _navigate(5),
@@ -2477,343 +713,28 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
     onOpenMini: WindowControls.supported
         ? () => unawaited(_setMiniWindow(true))
         : null,
-    mute: _mute,
   );
 
-  Future<void> _sleepTimer(AppController c) async {
-    final value = await showModalBottomSheet<int>(
-      context: context,
-      useSafeArea: true,
-      builder: (context) => SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Padding(
-              padding: EdgeInsets.all(24),
-              child: Text(
-                'Temporizador de sueño',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
-              ),
-            ),
-            for (final minutes in [0, 15, 30, 45, 60])
-              ListTile(
-                leading: const Icon(Icons.bedtime_outlined),
-                title: Text(minutes == 0 ? 'Desactivar' : '$minutes minutos'),
-                onTap: () => Navigator.pop(context, minutes),
-              ),
-            const SizedBox(height: 20),
-          ],
-        ),
-      ),
-    );
-    if (value != null) {
-      c.setSleepTimer(value == 0 ? null : Duration(minutes: value));
-    }
-  }
+  Future<void> _createPlaylist(AppController c) =>
+      createPlaylistFlow(context, c);
 
-  Future<void> _createPlaylist(AppController c) async {
-    final name = await _askText('Crear lista', 'Nombre de la lista');
-    if (name == null) return;
-    await c.createPlaylist(name);
-    final created = c.playlists.where((p) => p.name == name.trim()).lastOrNull;
-    if (created == null || !mounted) return;
-    // Paso opcional: ofrecer la foto justo al crear.
-    showUndoSnackBar(
-      ScaffoldMessenger.of(context),
-      Text('Lista «${created.name}» creada'),
-      label: 'Añadir foto',
-      onAction: () => changePlaylistPhoto(context, c, created),
-      duration: const Duration(seconds: 6),
-    );
-  }
+  Future<void> _addToPlaylist(AppController c, Track t) =>
+      addToPlaylistFlow(context, c, t);
 
-  Future<void> _addToPlaylist(AppController c, Track t) async {
-    final id = await showModalBottomSheet<String>(
-      context: context,
-      useSafeArea: true,
-      builder: (context) => SizedBox(
-        height: math.min(MediaQuery.sizeOf(context).height * .6, 420),
-        child: Column(
-          children: [
-            const Padding(
-              padding: EdgeInsets.all(24),
-              child: Text(
-                'Añadir a una lista',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.add),
-              title: const Text('Crear una lista'),
-              onTap: () => Navigator.pop(context, '__new__'),
-            ),
-            Expanded(
-              child: ListView(
-                children: c.playlists
-                    .map(
-                      (p) => ListTile(
-                        leading: const Icon(Icons.queue_music),
-                        title: Text(p.name),
-                        onTap: () => Navigator.pop(context, p.id),
-                      ),
-                    )
-                    .toList(),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (id == '__new__') {
-      final name = await _askText('Crear lista', 'Nombre de la lista');
-      if (name != null) {
-        await c.createPlaylist(name);
-        final created = c.playlists.where((p) => p.name == name).lastOrNull;
-        if (created != null) c.addToPlaylist(created, t);
-      }
-    } else if (id != null) {
-      final p = c.playlists.where((p) => p.id == id).firstOrNull;
-      if (p != null) c.addToPlaylist(p, t);
-    }
-  }
+  Future<void> _importPlaylist(AppController c) =>
+      importPlaylistFlow(context, c);
 
-  Future<void> _importPlaylist(AppController c) async {
-    final url = await _askText('Importar lista', 'Enlace de la lista');
-    if (url != null) c.importPlaylist(url);
-  }
-
-  Future<void> _importSpotify(AppController c) async {
-    c.clearError();
-    final source = await SpotifyImportSourceDialog.show(context);
-    if (source == null || !mounted) return;
-    SpotifyImportResult? result;
-    if (source.link != null) {
-      final fetched = await c.fetchSpotifyLink(source.link!);
-      if (!mounted) return;
-      if (fetched != null) {
-        result = SpotifyImportResult(playlists: [fetched.playlist], skipped: 0);
-        if (fetched.truncated) {
-          showUndoSnackBar(
-            ScaffoldMessenger.maybeOf(context),
-            const Text(
-              'Spotify solo dejó leer las primeras 100 canciones sin iniciar sesión.',
-            ),
-          );
-        }
-      }
-    } else {
-      result = await c.pickSpotifyImport();
-    }
-    if (!mounted) return;
-    if (result == null) {
-      if (c.error != null) {
-        showUndoSnackBar(ScaffoldMessenger.maybeOf(context), Text(c.error!));
-        c.clearError();
-      }
-      return;
-    }
-    await SpotifyImportDialog.show(
-      context,
-      result: result,
-      onImport: c.importSpotifyPlaylists,
-    );
-    if (!mounted || c.error == null) return;
-    showUndoSnackBar(ScaffoldMessenger.maybeOf(context), Text(c.error!));
-    c.clearError();
-  }
+  Future<void> _importSpotify(AppController c) => importSpotifyFlow(context, c);
 
   Future<void> _matchSpotify(AppController c, Track track) =>
-      SpotifyMatchDialog.show(
-        context,
-        track: track,
-        onSearch: () => c.findSpotifyMatches(track),
-        onSave: (match, {required play}) =>
-            c.matchSpotifyTrack(track.id, match, play: play),
-      );
+      matchSpotifyFlow(context, c, track);
 
-  Future<String?> _askText(
-    String title,
-    String label, {
-    String initial = '',
-  }) async {
-    final input = TextEditingController(text: initial);
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: input,
-          autofocus: true,
-          decoration: InputDecoration(labelText: label),
-          maxLength: label.contains('Enlace') ? 2048 : 120,
-          onSubmitted: (value) {
-            if (value.trim().isNotEmpty) Navigator.pop(context, value.trim());
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (input.text.trim().isNotEmpty) {
-                Navigator.pop(context, input.text.trim());
-              }
-            },
-            child: const Text('Guardar'),
-          ),
-        ],
-      ),
-    );
-    // Dialog exit animation can still reference its controller.
-    Future<void>.delayed(const Duration(milliseconds: 300), input.dispose);
-    return result;
-  }
+  Future<String?> _askText(String title, String label, {String initial = ''}) =>
+      askText(context, title, label, initial: initial);
 
   Future<bool> _confirm(
     String title,
     String message, {
     String confirmLabel = 'Confirmar',
-  }) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          scrollable: true,
-          title: Text(title),
-          content: Text(message),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(confirmLabel),
-            ),
-          ],
-        ),
-      ) ??
-      false;
-
-  Widget _empty(IconData icon, String title, String message) => isSlush(context)
-      ? SlushEmpty(icon: icon, title: title, message: message)
-      : _plainEmpty(icon, title, message);
-
-  Widget _plainEmpty(IconData icon, String title, String message) => Center(
-    child: SingleChildScrollView(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 42,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              const SizedBox(height: 20),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  height: 1.6,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-class SpectrumView extends StatelessWidget {
-  const SpectrumView({
-    super.key,
-    required this.values,
-    required this.color,
-    required this.enabled,
-  });
-  final ValueListenable<List<double>> values;
-  final Color color;
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: RepaintBoundary(
-      child: SizedBox(
-        height: 56,
-        width: double.infinity,
-        child: enabled
-            ? ValueListenableBuilder<List<double>>(
-                valueListenable: values,
-                builder: (_, bins, _) =>
-                    CustomPaint(painter: _SpectrumPainter(bins, color)),
-              )
-            : CustomPaint(
-                painter: _SpectrumPainter(
-                  const [],
-                  color.withValues(alpha: .3),
-                ),
-              ),
-      ),
-    ),
-  );
-}
-
-class _SpectrumPainter extends CustomPainter {
-  _SpectrumPainter(this.bins, this.color);
-  final List<double> bins;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const count = 32;
-    final width = size.width / count;
-    final paint = Paint()..color = color;
-    for (int i = 0; i < count; i++) {
-      final amplitude = bins.isEmpty
-          ? 0.0
-          : bins[(i * bins.length / count).floor().clamp(0, bins.length - 1)];
-      final height = math.max(
-        2.0,
-        amplitude.isFinite ? amplitude.clamp(0.0, 1.0) * size.height : 2.0,
-      );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(
-            i * width + 2,
-            (size.height - height) / 2,
-            math.max(1, width - 4),
-            height,
-          ),
-          const Radius.circular(3),
-        ),
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_SpectrumPainter oldDelegate) =>
-      oldDelegate.bins != bins || oldDelegate.color != color;
-}
-
-String _time(Duration value) {
-  final seconds = math.max(0, value.inSeconds);
-  final minutes = seconds ~/ 60;
-  return '${minutes.toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
+  }) => confirmDialog(context, title, message, confirmLabel: confirmLabel);
 }
