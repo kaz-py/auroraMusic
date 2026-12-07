@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:path/path.dart' as p;
 
 import '../../app_controller.dart';
 import '../../core/models.dart';
@@ -9,10 +8,10 @@ import '../../theme/brasa_theme.dart';
 import '../../theme/modern_theme.dart';
 import '../../theme/modern_widgets.dart';
 import '../../theme/slush_theme.dart';
-import '../../theme/slush_widgets.dart';
 import '../slush/slush_decor.dart';
 import '../slush/slush_pages.dart';
-import '../artwork.dart';
+import 'downloads_studio_rows.dart';
+import 'downloads_studio_style.dart';
 import '../undo_snackbar.dart';
 import 'studio_symbols.dart';
 
@@ -75,16 +74,6 @@ class _DownloadsStudioPageState extends State<DownloadsStudioPage> {
     );
   }
 
-  String _bytes(int size) => size >= 1024 * 1024
-      ? '${(size / (1024 * 1024)).toStringAsFixed(1)} MB'
-      : size >= 1024
-      ? '${(size / 1024).toStringAsFixed(1)} KB'
-      : '$size B';
-  String _size(DownloadJob job) {
-    final size = _sizes[job.localPath ?? job.track.localPath];
-    return size == null ? 'No medido' : _bytes(size);
-  }
-
   int _tab = 0;
   String _filter = '';
   void _pending(String feature) => showUndoSnackBar(
@@ -122,9 +111,10 @@ class _DownloadsStudioPageState extends State<DownloadsStudioPage> {
                     ? active
                     : conflicts)
                 .where(
-                  (j) => '${j.track.title} ${j.track.artist} ${_format(j)}'
-                      .toLowerCase()
-                      .contains(_filter.toLowerCase()),
+                  (j) =>
+                      '${j.track.title} ${j.track.artist} ${downloadFormat(j)}'
+                          .toLowerCase()
+                          .contains(_filter.toLowerCase()),
                 )
                 .toList();
         // Slush: relleno menta (tema) y etiqueta de tinta; blanco sobre menta no se lee.
@@ -182,13 +172,16 @@ class _DownloadsStudioPageState extends State<DownloadsStudioPage> {
                 : 24,
           ),
           children: [
-            _panel(
+            downloadPanel(
+              context,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     'CONSOLA DE DEPÓSITO LOCAL  /  MATRIZ DE BLOQUES DE AUDIO',
-                    style: _stamp(color: Theme.of(context).colorScheme.primary),
+                    style: downloadStamp(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Wrap(
@@ -255,7 +248,8 @@ class _DownloadsStudioPageState extends State<DownloadsStudioPage> {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  _well(
+                  downloadWell(
+                    context,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -279,7 +273,8 @@ class _DownloadsStudioPageState extends State<DownloadsStudioPage> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  _well(
+                  downloadWell(
+                    context,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -288,7 +283,7 @@ class _DownloadsStudioPageState extends State<DownloadsStudioPage> {
                           runSpacing: 8,
                           children: [
                             Text(
-                              '${_sizes.isEmpty ? 'Tamaño no medido' : '${_bytes(_sizes.values.fold(0, (sum, size) => sum + size))} medidos'} · ${complete.length} archivos descargados',
+                              '${_sizes.isEmpty ? 'Tamaño no medido' : '${downloadBytes(_sizes.values.fold(0, (sum, size) => sum + size))} medidos'} · ${complete.length} archivos descargados',
                               style: const TextStyle(
                                 fontWeight: FontWeight.w600,
                               ),
@@ -336,7 +331,7 @@ class _DownloadsStudioPageState extends State<DownloadsStudioPage> {
                         const SizedBox(height: 8),
                         Text(
                           'Archivos de Aurora · Espacio libre y fidelidad de audio no medidos',
-                          style: _stamp(
+                          style: downloadStamp(
                             color: Theme.of(
                               context,
                             ).colorScheme.onSurfaceVariant,
@@ -425,15 +420,16 @@ class _DownloadsStudioPageState extends State<DownloadsStudioPage> {
                     .map(
                       (j) => SizedBox(
                         width: (constraints.maxWidth - 64) / 2,
-                        child: _downloadCard(j),
+                        child: DownloadJobCard(controller: c, job: j),
                       ),
                     )
                     .toList(),
               )
             else
-              ...active.map(_downloadCard),
+              ...active.map((j) => DownloadJobCard(controller: c, job: j)),
             const SizedBox(height: 24),
-            _panel(
+            downloadPanel(
+              context,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -489,18 +485,18 @@ class _DownloadsStudioPageState extends State<DownloadsStudioPage> {
                             ),
                           )
                   else if (desktop)
-                    _table(rows)
+                    DownloadsTable(controller: c, jobs: rows, sizes: _sizes)
                   else
                     ...rows.map(
                       (j) => Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: _downloadCard(j),
+                        child: DownloadJobCard(controller: c, job: j),
                       ),
                     ),
                   const SizedBox(height: 16),
                   Text(
                     'Mostrando ${rows.length} de ${c.downloads.length} descargas locales',
-                    style: _stamp(),
+                    style: downloadStamp(),
                   ),
                 ],
               ),
@@ -519,7 +515,8 @@ class _DownloadsStudioPageState extends State<DownloadsStudioPage> {
                     width: desktop
                         ? (constraints.maxWidth - 80) / 3
                         : double.infinity,
-                    child: _panel(
+                    child: downloadPanel(
+                      context,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -549,438 +546,5 @@ class _DownloadsStudioPageState extends State<DownloadsStudioPage> {
         );
       },
     ),
-  );
-
-  Color _statusColor(DownloadStatus s) => switch (s) {
-    DownloadStatus.queued => Slush.lilac,
-    DownloadStatus.downloading => Slush.blue,
-    DownloadStatus.completed => Slush.mint,
-    DownloadStatus.failed => Slush.orange,
-    DownloadStatus.cancelled => Slush.yellow,
-  };
-
-  /// Slush: fila sin sombra; estado en píldora y progreso de 6 px menta sobre
-  /// `inset`.
-  Widget _slushRow(DownloadJob job) {
-    final p = context.slush;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: SlushSpacing.s12),
-      child: _panel(
-        nested: true,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Artwork(
-                  track: job.track,
-                  artworkContext: ArtworkContext.thumbnailDetail,
-                  radius: SlushRadius.r12,
-                ),
-                const SizedBox(width: SlushSpacing.s12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        job.track.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 16,
-                          height: 1.25,
-                          fontWeight: FontWeight.w800,
-                          color: p.ink,
-                        ),
-                      ),
-                      Text(
-                        '${job.track.artist}${job.track.album == null ? '' : ' · ${job.track.album}'}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14,
-                          height: 1.4,
-                          fontWeight: FontWeight.w500,
-                          color: p.ink2,
-                        ),
-                      ),
-                      Text(
-                        _format(job),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          height: 1.3,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: .5,
-                          color: p.ink3,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: SlushSpacing.s8),
-            SlushPill(_status(job), color: _statusColor(job.status)),
-            if (job.status == DownloadStatus.downloading) ...[
-              const SizedBox(height: SlushSpacing.s8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(SlushRadius.pill),
-                child: LinearProgressIndicator(
-                  value: job.progress.clamp(0, 1),
-                  minHeight: 6,
-                  color: Slush.mint,
-                  backgroundColor: p.inset,
-                ),
-              ),
-            ],
-            if (job.localPath != null) ...[
-              const SizedBox(height: SlushSpacing.s8),
-              SelectableText(
-                'Destino: ${job.localPath}',
-                style: TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 12,
-                  color: p.ink3,
-                ),
-              ),
-            ],
-            if (job.error != null) ...[
-              const SizedBox(height: SlushSpacing.s8),
-              Text(
-                job.error!,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: p.error,
-                ),
-              ),
-            ],
-            const SizedBox(height: SlushSpacing.s4),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Wrap(spacing: SlushSpacing.s4, children: _actions(job)),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _downloadCard(DownloadJob job) => isSlush(context)
-      ? _slushRow(job)
-      : Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: _panel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Artwork(
-                      track: job.track,
-                      artworkContext: ArtworkContext.thumbnailDetail,
-                      radius: 4,
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _format(job),
-                            style: _stamp(
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                          ),
-                          Text(
-                            job.track.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontFamily: 'Newsreader',
-                              fontSize: 24,
-                            ),
-                          ),
-                          Text(
-                            '${job.track.artist}${job.track.album == null ? '' : ' · ${job.track.album}'}',
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                _well(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(_status(job), style: _stamp()),
-                      if (job.status == DownloadStatus.downloading) ...[
-                        const SizedBox(height: 8),
-                        LinearProgressIndicator(
-                          value: job.progress.clamp(0, 1),
-                          minHeight: isBrasa(context) ? 4 : null,
-                          borderRadius: isBrasa(context)
-                              ? BorderRadius.circular(9999)
-                              : isModern(context)
-                              ? BorderRadius.circular(8)
-                              : null,
-                          color: isBrasa(context)
-                              ? Brasa.accent
-                              : isModern(context)
-                              ? Tracky.mint
-                              : Theme.of(context).colorScheme.primaryContainer,
-                        ),
-                      ],
-                      if (job.localPath != null) ...[
-                        const SizedBox(height: 8),
-                        SelectableText(
-                          'Destino: ${job.localPath}',
-                          style: const TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                      if (job.error != null) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          job.error!,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(spacing: 8, children: _actions(job)),
-              ],
-            ),
-          ),
-        );
-
-  Widget _table(List<DownloadJob> jobs) => _well(
-    child: Column(
-      children: [
-        _tableRow(const [
-          Text('#'),
-          Text('PORTADA'),
-          Text('TÍTULO DE LA PISTA'),
-          Text('ARTISTA'),
-          Text('ÁLBUM'),
-          Text('FORMATO'),
-          Text('TAMAÑO'),
-          Text('SUBCARPETA LOCAL'),
-          Text('ACCIONES'),
-        ], header: true),
-        for (final (index, job) in jobs.indexed)
-          _tableRow([
-            Text((index + 1).toString().padLeft(2, '0')),
-            Artwork(
-              track: job.track,
-              artworkContext: ArtworkContext.thumbnailCompact,
-              radius: 4,
-            ),
-            Text(
-              job.track.title,
-              style: isSlush(context)
-                  ? TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      color: context.slush.ink,
-                    )
-                  : const TextStyle(fontFamily: 'Newsreader', fontSize: 18),
-            ),
-            Text(job.track.artist),
-            Text(job.track.album ?? 'No disponible'),
-            Text(_format(job)),
-            Text(_size(job)),
-            Text(
-              job.localPath == null
-                  ? 'No disponible'
-                  : p.dirname(job.localPath!),
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-            ),
-            Wrap(children: _actions(job)),
-          ]),
-      ],
-    ),
-  );
-
-  Widget _tableRow(List<Widget> values, {bool header = false}) => Container(
-    decoration: BoxDecoration(
-      color: header
-          ? (isSlush(context)
-                ? context.slush.inset
-                : Theme.of(context).colorScheme.surfaceContainer)
-          : null,
-      border: isSlush(context) && !header
-          ? Border(
-              bottom: BorderSide(
-                color: context.slush.divider,
-                width: SlushStroke.divider,
-              ),
-            )
-          : null,
-    ),
-    padding: const EdgeInsets.symmetric(vertical: 14),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        for (var i = 0; i < values.length; i++)
-          Expanded(
-            flex: [1, 2, 5, 3, 3, 2, 2, 4, 3][i],
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: DefaultTextStyle.merge(
-                style: TextStyle(
-                  fontSize: header ? (isSlush(context) ? 12 : 10) : 13,
-                  color: header
-                      ? (isSlush(context)
-                            ? context.slush.ink2
-                            : Theme.of(context).colorScheme.onSurfaceVariant)
-                      : null,
-                ),
-                child: values[i],
-              ),
-            ),
-          ),
-      ],
-    ),
-  );
-  ButtonStyle? get _iconStyle => isSlush(context)
-      ? IconButton.styleFrom(
-          minimumSize: const Size.square(SlushControl.touch),
-          foregroundColor: context.slush.ink,
-        )
-      : null;
-
-  List<Widget> _actions(DownloadJob job) => [
-    if (job.status == DownloadStatus.completed)
-      IconButton(
-        style: _iconStyle,
-        tooltip: 'Reproducir ${job.track.title}',
-        onPressed: () => widget.controller.playTrack(
-          job.track.copyWith(localPath: job.localPath),
-        ),
-        icon: const Icon(StudioSymbols.playArrow),
-      ),
-    if (job.status == DownloadStatus.downloading ||
-        job.status == DownloadStatus.queued)
-      IconButton(
-        style: _iconStyle,
-        tooltip: 'Cancelar descarga',
-        onPressed: () => widget.controller.cancelDownload(job),
-        icon: const Icon(Icons.close),
-      ),
-    if (job.status == DownloadStatus.failed ||
-        job.status == DownloadStatus.cancelled)
-      IconButton(
-        style: _iconStyle,
-        tooltip: 'Reintentar descarga',
-        onPressed: () => widget.controller.retryDownload(job),
-        icon: const Icon(StudioSymbols.restartAlt),
-      ),
-    if (job.status == DownloadStatus.completed)
-      IconButton(
-        style: _iconStyle,
-        tooltip: 'Eliminar archivo descargado',
-        onPressed: () => _delete(job),
-        icon: const Icon(StudioSymbols.deleteOutline),
-      ),
-  ];
-
-  Future<void> _delete(DownloadJob job) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        title: const Text('Eliminar descarga'),
-        content: Text(
-          'Se eliminará el archivo descargado de «${job.track.title}». Tus favoritos y listas se conservarán. Si está reproduciéndose, se detendrá.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Eliminar archivo'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) await widget.controller.removeDownload(job);
-  }
-
-  String _format(DownloadJob job) {
-    final path = job.localPath ?? job.track.localPath;
-    return path == null || p.extension(path).isEmpty
-        ? 'FORMATO NO DISPONIBLE'
-        : p.extension(path).substring(1).toUpperCase();
-  }
-
-  String _status(DownloadJob j) => switch (j.status) {
-    DownloadStatus.queued => 'En espera',
-    DownloadStatus.downloading =>
-      'Descargando · ${(j.progress * 100).round()} %',
-    DownloadStatus.completed => 'Disponible sin conexión',
-    DownloadStatus.failed => 'Descarga fallida',
-    DownloadStatus.cancelled => 'Cancelada',
-  };
-  TextStyle _stamp({Color? color}) => TextStyle(
-    fontSize: 12,
-    fontWeight: FontWeight.w600,
-    letterSpacing: .7,
-    color: color,
-  );
-  Widget _panel({required Widget child, bool nested = false}) {
-    if (isSlush(context)) {
-      final p = context.slush;
-      final narrow = MediaQuery.sizeOf(context).width < Breakpoints.compact;
-      return Container(
-        padding: EdgeInsets.all(nested || narrow ? 16 : 24),
-        decoration: BoxDecoration(
-          color: nested ? p.raised : p.paper,
-          borderRadius: BorderRadius.circular(
-            nested ? SlushRadius.r16 : SlushRadius.r24,
-          ),
-          border: Border.fromBorderSide(p.borderSoft),
-          boxShadow: nested ? null : p.shadows,
-        ),
-        child: child,
-      );
-    }
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(8),
-        boxShadow: const [BoxShadow(color: Colors.black, offset: Offset(2, 3))],
-      ),
-      child: child,
-    );
-  }
-
-  Widget _well({required Widget child}) => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: isSlush(context)
-          ? context.slush.inset
-          : Theme.of(context).colorScheme.surfaceContainerLowest,
-      borderRadius: BorderRadius.circular(
-        isSlush(context) ? SlushRadius.r16 : 4,
-      ),
-    ),
-    child: child,
   );
 }

@@ -11,23 +11,24 @@ import 'lyrics/lyrics_skin.dart';
 import '../core/window_controls.dart';
 import '../jam/jam_controller.dart';
 import '../lyrics/lyrics_service.dart';
+import 'artist_mode_chrome.dart';
+import 'artist_mode_notice.dart';
 import 'artwork.dart';
 import 'mini_player/blurred_cover_backdrop.dart';
 import 'mini_player/mini_player_model.dart';
 import 'undo_snackbar.dart';
 
-/// Alto mínimo de la página: por debajo, todo se desplaza.
+/// Minimum page height: below it, everything scrolls.
 const _minPageHeight = 480.0;
 
-/// «Modo artista»: página inmersiva (portada difuminada a pantalla completa,
-/// portada grande con progreso y título a la izquierda, letra sincronizada a la
-/// derecha y los controles abajo). Mientras está abierta se oculta la barra de
-/// reproducción de abajo (`MiniPlayerHost.isVisible`): los controles viven aquí.
+/// "Artist mode": immersive page (full-screen blurred cover, large cover with
+/// progress and title on the left, synced lyrics on the right and controls at
+/// the bottom). While open, the bottom playback bar is hidden
+/// (`MiniPlayerHost.isVisible`): the controls live here.
 ///
-/// Los textos usan el tono de `BlurredCoverTheme`, que garantiza el contraste
-/// sobre cualquier portada; sin portada se ven con los colores del tema.
-/// Los permisos de la Jam y los errores salen de [MiniPlayerState] y
-/// [MiniPlayerActions], igual que la barra.
+/// Text uses the `BlurredCoverTheme` tone, which guarantees contrast over any
+/// cover; without a cover it uses the theme colors. Jam permissions and errors
+/// come from [MiniPlayerState] and [MiniPlayerActions], like the bar.
 class ArtistModePage extends StatefulWidget {
   const ArtistModePage({
     super.key,
@@ -69,7 +70,6 @@ class _ArtistModePageState extends State<ArtistModePage> {
   bool _revealing = false;
   int _revealGen = 0;
   int _lineCount = 0;
-  double? _drag;
   bool _fullscreen = false;
   final Map<int, GlobalKey> _lineKeys = {};
   final _lineScroll = ScrollController();
@@ -279,149 +279,6 @@ class _ArtistModePageState extends State<ArtistModePage> {
 
   LyricsSkin _skin(BuildContext context) => lyricsSkinFor(themeKindOf(context));
 
-  /// Barra superior: zona de arrastre (la ventana no tiene marco), salir del
-  /// modo y, en Windows, minimizar / maximizar / cerrar la ventana.
-  Widget _topBar(BuildContext context, CoverTone tone, bool compact) {
-    ButtonStyle style() =>
-        _skin(context).iconButtonStyle?.call(tone) ??
-        IconButton.styleFrom(
-          minimumSize: const Size.square(44),
-          fixedSize: const Size.square(44),
-          padding: EdgeInsets.zero,
-        );
-    ButtonStyle top({required bool copy}) =>
-        _skin(context).topButtonStyle?.call(tone, copy: copy) ?? style();
-    return Row(
-      children: [
-        _exit(context, tone, compact),
-        const SizedBox(width: 8),
-        IconButton(
-          tooltip: 'Copiar letra',
-          icon: const Icon(Icons.copy_rounded),
-          onPressed: _copyText() == null ? null : _copy,
-          style: top(copy: true),
-        ),
-        Expanded(
-          child: GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onPanStart: _fullscreen
-                ? null
-                : (_) => WindowControls.invoke('drag'),
-            onDoubleTap: () => _fullscreen
-                ? _setFullscreen(false)
-                : WindowControls.invoke('maximize'),
-            child: const SizedBox(height: 44),
-          ),
-        ),
-        if (WindowControls.fullscreenSupported)
-          IconButton(
-            tooltip: _fullscreen
-                ? 'Salir de pantalla completa'
-                : 'Pantalla completa',
-            onPressed: () => _setFullscreen(!_fullscreen),
-            icon: Icon(
-              _fullscreen
-                  ? Icons.fullscreen_exit_rounded
-                  : Icons.fullscreen_rounded,
-            ),
-            style: top(copy: false),
-          ),
-        if (WindowControls.supported) ...[
-          // En ventana estrecha no caben todos los botones: minimizar y
-          // maximizar ceden sitio a copiar, pantalla completa y cerrar.
-          if (!compact) ...[
-            IconButton(
-              tooltip: 'Minimizar',
-              onPressed: () => WindowControls.invoke('minimize'),
-              icon: const Icon(Icons.remove_rounded),
-              style: top(copy: false),
-            ),
-            if (!_fullscreen)
-              IconButton(
-                tooltip: 'Maximizar o restaurar',
-                onPressed: () => WindowControls.invoke('maximize'),
-                icon: const Icon(Icons.crop_square_rounded, size: 20),
-                style: top(copy: false),
-              ),
-          ],
-          IconButton(
-            tooltip: 'Cerrar la ventana',
-            onPressed: () => WindowControls.invoke('close'),
-            icon: const Icon(Icons.close_rounded),
-            style: top(copy: false),
-          ),
-        ],
-      ],
-    );
-  }
-
-  /// Botón de salir: con texto y flecha, arriba a la izquierda, donde se busca
-  /// el «volver» (un icono suelto no se entiende). Esc hace lo mismo.
-  Widget _exit(BuildContext context, CoverTone tone, bool compact) {
-    final custom = _skin(context).exitButton;
-    if (custom != null) {
-      return Tooltip(
-        message: 'Salir del modo letra',
-        child: Semantics(
-          button: true,
-          label: 'Salir del modo letra',
-          excludeSemantics: true,
-          child: custom(
-            context,
-            LyricsExitArgs(
-              tone: tone,
-              compact: compact,
-              onPressed: widget.onClose,
-            ),
-          ),
-        ),
-      );
-    }
-    return _classicExit(context, tone, compact);
-  }
-
-  Widget _classicExit(BuildContext context, CoverTone tone, bool compact) =>
-      Tooltip(
-        message: 'Salir del modo letra',
-        child: Semantics(
-          button: true,
-          label: 'Salir del modo letra',
-          excludeSemantics: true,
-          child: Material(
-            color: tone.foreground.withValues(alpha: .16),
-            shape: const StadiumBorder(),
-            child: InkWell(
-              customBorder: const StadiumBorder(),
-              onTap: widget.onClose,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 18),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.arrow_back_rounded,
-                        size: 20,
-                        color: tone.foreground,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        compact ? 'Salir' : 'Salir del modo letra',
-                        style: TextStyle(
-                          color: tone.foreground,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-
   Widget _frame(
     BuildContext context,
     MiniPlayerState state,
@@ -451,7 +308,17 @@ class _ArtistModePageState extends State<ArtistModePage> {
                   ),
                   child: Column(
                     children: [
-                      _topBar(context, tone, compact),
+                      ArtistModeTopBar(
+                        tone: tone,
+                        compact: compact,
+                        fullscreen: _fullscreen,
+                        canCopy: _copyText() != null,
+                        onCopy: _copy,
+                        onExit: widget.onClose,
+                        onToggleFullscreen: () => _setFullscreen(!_fullscreen),
+                        onExitFullscreen: () => _setFullscreen(false),
+                        onMaximize: () => WindowControls.invoke('maximize'),
+                      ),
                       Expanded(
                         child: track == null
                             ? Center(
@@ -464,7 +331,12 @@ class _ArtistModePageState extends State<ArtistModePage> {
                             ? _compactBody(context, state, actions, track, tone)
                             : _wideBody(context, state, actions, track, tone),
                       ),
-                      _controls(context, state, actions, tone),
+                      ArtistModeControls(
+                        controller: widget.controller,
+                        state: state,
+                        actions: actions,
+                        tone: tone,
+                      ),
                     ],
                   ),
                 ),
@@ -550,7 +422,7 @@ class _ArtistModePageState extends State<ArtistModePage> {
           ],
         ),
         const SizedBox(height: 4),
-        _progress(context, state, actions, tone),
+        ArtistModeProgress(state: state, actions: actions, tone: tone),
         const SizedBox(height: 8),
         Expanded(child: _lyrics(context, state, actions, tone, large: false)),
       ],
@@ -583,7 +455,7 @@ class _ArtistModePageState extends State<ArtistModePage> {
         ),
       ),
       const SizedBox(height: 4),
-      _progress(context, state, actions, tone),
+      ArtistModeProgress(state: state, actions: actions, tone: tone),
       _titles(context, state, track, tone, center: true),
       ?_skin(context).meta?.call(context, tone),
     ],
@@ -631,81 +503,6 @@ class _ArtistModePageState extends State<ArtistModePage> {
     );
   }
 
-  Widget _progress(
-    BuildContext context,
-    MiniPlayerState state,
-    MiniPlayerActions actions,
-    CoverTone tone,
-  ) {
-    final value = (_drag ?? state.progress).clamp(0.0, 1.0);
-    final shown = state.duration * value;
-    final custom = _skin(context).progress;
-    if (custom != null) {
-      return custom(
-        context,
-        LyricsProgressArgs(
-          tone: tone,
-          value: value,
-          position: shown,
-          duration: state.duration,
-          canSeek: state.canSeek,
-          trackId: state.track?.id ?? '',
-          onChanged: state.canSeek ? (v) => setState(() => _drag = v) : null,
-          onChangeEnd: state.canSeek
-              ? (v) {
-                  setState(() => _drag = null);
-                  actions.seek(v);
-                }
-              : null,
-        ),
-      );
-    }
-    final small = Theme.of(context).textTheme.labelSmall?.copyWith(
-      color: tone.secondary,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
-    return SizedBox(
-      height: 28,
-      child: Row(
-        children: [
-          Text(miniClock(shown), style: small),
-          Expanded(
-            child: SliderTheme(
-              data: SliderTheme.of(context).copyWith(
-                trackHeight: 3,
-                activeTrackColor: tone.foreground,
-                inactiveTrackColor: tone.foreground.withValues(alpha: .3),
-                thumbColor: tone.foreground,
-                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
-                overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
-              ),
-              child: Slider(
-                semanticFormatterCallback: (_) =>
-                    'Posición ${miniClock(shown)}',
-                value: value,
-                onChanged: state.canSeek
-                    ? (v) => setState(() => _drag = v)
-                    : null,
-                onChangeEnd: state.canSeek
-                    ? (v) {
-                        setState(() => _drag = null);
-                        actions.seek(v);
-                      }
-                    : null,
-              ),
-            ),
-          ),
-          Text(
-            state.duration > Duration.zero
-                ? miniClock(state.duration)
-                : '--:--',
-            style: small,
-          ),
-        ],
-      ),
-    );
-  }
-
   /// Sin letra: una sola portada, centrada en la página, con el progreso y el
   /// título debajo. El aviso se oculta solo a los pocos segundos.
   Widget _noLyricsBody(
@@ -731,7 +528,7 @@ class _ArtistModePageState extends State<ArtistModePage> {
           children: [
             _identity(context, state, actions, track, tone, cover),
             const SizedBox(height: 8),
-            _FadingNotice(
+            LyricsFadingNotice(
               key: ValueKey(track.id),
               label: label,
               style: TextStyle(color: tone.secondary),
@@ -931,155 +728,4 @@ class _ArtistModePageState extends State<ArtistModePage> {
       child: Text(shown),
     );
   }
-
-  Widget _controls(
-    BuildContext context,
-    MiniPlayerState state,
-    MiniPlayerActions actions,
-    CoverTone tone,
-  ) {
-    final c = widget.controller;
-    final skin = _skin(context);
-    ButtonStyle style() =>
-        skin.iconButtonStyle?.call(tone) ??
-        IconButton.styleFrom(
-          fixedSize: const Size.square(48),
-          minimumSize: const Size.square(48),
-          padding: EdgeInsets.zero,
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        );
-    Color control(bool active) =>
-        skin.controlIconColor?.call(tone, active: active) ??
-        (active ? tone.foreground : tone.secondary);
-    final ink = tone.foreground.computeLuminance() > .5
-        ? const Color(0xff151312)
-        : const Color(0xfffffaf5);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        IconButton(
-          tooltip: 'Aleatorio',
-          isSelected: c.shuffle,
-          onPressed: () => c.setShuffle(!c.shuffle),
-          style: style(),
-          icon: Icon(Icons.shuffle_rounded, color: control(c.shuffle)),
-        ),
-        IconButton(
-          tooltip: state.previousLabel(),
-          onPressed: state.hasPrevious ? actions.previous : null,
-          style: style(),
-          icon: const Icon(Icons.skip_previous_rounded, size: 28),
-        ),
-        if (skin.playButton != null)
-          skin.playButton!(
-            context,
-            LyricsPlayArgs(
-              tone: tone,
-              playing: state.isPlaying,
-              buffering: state.buffering,
-              onPressed: state.canTogglePlay ? actions.togglePlay : null,
-              tooltip: state.buffering
-                  ? 'Cargando'
-                  : state.isPlaying
-                  ? 'Pausar'
-                  : 'Reproducir',
-            ),
-          )
-        else
-          IconButton.filled(
-            tooltip: state.buffering
-                ? 'Cargando'
-                : state.isPlaying
-                ? 'Pausar'
-                : 'Reproducir',
-            onPressed: state.canTogglePlay ? actions.togglePlay : null,
-            style: IconButton.styleFrom(
-              backgroundColor: tone.foreground,
-              foregroundColor: ink,
-              disabledBackgroundColor: tone.foreground.withValues(alpha: .38),
-              fixedSize: const Size.square(52),
-              minimumSize: const Size.square(52),
-              padding: EdgeInsets.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            icon: state.buffering
-                ? SizedBox.square(
-                    dimension: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.2,
-                      color: ink,
-                    ),
-                  )
-                : Icon(
-                    state.isPlaying
-                        ? Icons.pause_rounded
-                        : Icons.play_arrow_rounded,
-                    size: 30,
-                  ),
-          ),
-        IconButton(
-          tooltip: state.nextLabel(),
-          onPressed: state.hasNext ? actions.next : null,
-          style: style(),
-          icon: Icon(
-            state.jamVoteSkip
-                ? Icons.how_to_vote_outlined
-                : Icons.skip_next_rounded,
-            size: 28,
-          ),
-        ),
-        IconButton(
-          tooltip: 'Repetir',
-          isSelected: c.repeat != RepeatMode.off,
-          onPressed: c.cycleRepeat,
-          style: style(),
-          icon: Icon(
-            c.repeat == RepeatMode.one
-                ? Icons.repeat_one_rounded
-                : Icons.repeat_rounded,
-            color: control(c.repeat != RepeatMode.off),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Aviso de «sin letra»: se muestra unos segundos y se desvanece solo.
-class _FadingNotice extends StatefulWidget {
-  const _FadingNotice({super.key, required this.label, required this.style});
-
-  final String label;
-  final TextStyle style;
-
-  @override
-  State<_FadingNotice> createState() => _FadingNoticeState();
-}
-
-class _FadingNoticeState extends State<_FadingNotice> {
-  bool _visible = true;
-  Timer? _hide;
-
-  @override
-  void initState() {
-    super.initState();
-    _hide = Timer(const Duration(seconds: 4), () {
-      if (mounted) setState(() => _visible = false);
-    });
-  }
-
-  @override
-  void dispose() {
-    _hide?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedOpacity(
-    opacity: _visible ? 1 : 0,
-    duration: MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 400),
-    child: Text(widget.label, textAlign: TextAlign.center, style: widget.style),
-  );
 }

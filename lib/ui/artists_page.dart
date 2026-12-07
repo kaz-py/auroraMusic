@@ -5,14 +5,13 @@ import '../core/models.dart';
 import '../follow/follow_service.dart';
 import '../theme/brasa_theme.dart';
 import '../theme/modern_theme.dart';
-import '../theme/slush_theme.dart';
-import '../theme/slush_widgets.dart';
-import 'slush/slush_pages.dart';
-import 'horizontal_music_row.dart';
 import '../theme/modern_widgets.dart';
-import 'follow_widgets.dart';
+import '../theme/slush_theme.dart';
 import 'artwork.dart';
-import 'studio/studio_components.dart';
+import 'artists_tiles.dart';
+import 'follow_widgets.dart';
+import 'horizontal_music_row.dart';
+import 'slush/slush_pages.dart';
 import 'track_actions.dart';
 
 /// Browse the artists represented by the tracks supplied by the caller.
@@ -40,11 +39,11 @@ class ArtistsPage extends StatefulWidget {
 }
 
 class _ArtistsPageState extends State<ArtistsPage> {
-  _Artist? _selectedArtist;
+  ArtistEntry? _selectedArtist;
 
   void _back() => setState(() => _selectedArtist = null);
 
-  List<_Artist> _artists() {
+  List<ArtistEntry> _artists() {
     final groups = <String, List<Track>>{};
     for (final track in widget.tracks) {
       final name = track.artist.trim();
@@ -58,14 +57,14 @@ class _ArtistsPageState extends State<ArtistsPage> {
         follow != null
               ? follow.artists
                     .map(
-                      (a) => _Artist(
+                      (a) => ArtistEntry(
                         groups[a.name.toLowerCase().trim()] ?? const [],
                         name: a.name.trim(),
                         imageUrl: a.imageUrl,
                       ),
                     )
                     .toList()
-              : groups.values.map(_Artist.new).toList()
+              : groups.values.map(ArtistEntry.new).toList()
           ..sort(
             (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
           );
@@ -82,7 +81,7 @@ class _ArtistsPageState extends State<ArtistsPage> {
     );
   }
 
-  void _open(_Artist artist) {
+  void _open(ArtistEntry artist) {
     final c = widget.controller;
     if (widget.follow != null && c != null) {
       c.openArtist(artist.name);
@@ -104,7 +103,7 @@ class _ArtistsPageState extends State<ArtistsPage> {
     return _artistList(artists);
   }
 
-  Widget _artistList(List<_Artist> artists) {
+  Widget _artistList(List<ArtistEntry> artists) {
     final slush = isSlush(context);
     if (artists.isEmpty && slush) {
       return SlushEmpty(
@@ -257,13 +256,13 @@ class _ArtistsPageState extends State<ArtistsPage> {
         final artist = artists[i - 1];
         return Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: _ArtistTile(artist: artist, onTap: () => _open(artist)),
+          child: ArtistTile(artist: artist, onTap: () => _open(artist)),
         );
       },
     );
   }
 
-  Widget _artistDetail(_Artist artist) {
+  Widget _artistDetail(ArtistEntry artist) {
     final modern = isModern(context);
     final cover = artist.cover;
     if (isBrasa(context)) return _brasaDetail(artist);
@@ -329,7 +328,7 @@ class _ArtistsPageState extends State<ArtistsPage> {
       itemBuilder: (context, i) {
         if (i < header.length) return header[i];
         final track = artist.tracks[i - header.length];
-        return _TrackTile(
+        return ArtistTrackTile(
           track: track,
           controller: widget.controller,
           onPlay: () => widget.onPlay(track),
@@ -341,7 +340,7 @@ class _ArtistsPageState extends State<ArtistsPage> {
 
 extension on _ArtistsPageState {
   /// Slush: rejilla circular de 3/4/5/7 columnas según el ancho.
-  Widget _slushGrid(List<_Artist> artists, String count) {
+  Widget _slushGrid(List<ArtistEntry> artists, String count) {
     final p = context.slush;
     final ts = MediaQuery.textScalerOf(context);
     return LayoutBuilder(
@@ -387,7 +386,7 @@ extension on _ArtistsPageState {
                   mainAxisSpacing: gap,
                 ),
                 itemCount: artists.length,
-                itemBuilder: (context, i) => _SlushArtistTile(
+                itemBuilder: (context, i) => SlushArtistTile(
                   artist: artists[i],
                   onTap: () => _open(artists[i]),
                 ),
@@ -402,7 +401,7 @@ extension on _ArtistsPageState {
 
 extension on _ArtistsPageState {
   /// Perfil Brasa: cabecera grande, play ámbar y todas las canciones en filas.
-  Widget _brasaDetail(_Artist artist) {
+  Widget _brasaDetail(ArtistEntry artist) {
     final c = widget.controller;
     final tracks = artist.tracks;
     final head = <Widget>[
@@ -492,7 +491,7 @@ extension on _ArtistsPageState {
       itemBuilder: (context, i) {
         if (i < head.length) return head[i];
         final n = i - head.length;
-        return _BrasaTrackRow(
+        return BrasaArtistTrackRow(
           index: n + 1,
           track: tracks[n],
           controller: c,
@@ -501,366 +500,4 @@ extension on _ArtistsPageState {
       },
     );
   }
-}
-
-class _BrasaTrackRow extends StatelessWidget {
-  const _BrasaTrackRow({
-    required this.index,
-    required this.track,
-    required this.onPlay,
-    this.controller,
-  });
-  final int index;
-  final Track track;
-  final VoidCallback onPlay;
-  final AppController? controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final playing = controller?.currentTrack?.id == track.id;
-    final d = track.duration;
-    final time =
-        '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
-    Widget row(BuildContext context, bool hot) => Tooltip(
-      message: 'Reproducir ${track.title}',
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(6),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          hoverColor: Brasa.graphite,
-          onTap: onPlay,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 28,
-                  child: Text(
-                    '$index',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: playing ? Brasa.accent : Brasa.steel,
-                    ),
-                  ),
-                ),
-                Artwork(track: track, size: 40, radius: 4),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    track.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: playing ? Brasa.accent : Brasa.cream,
-                    ),
-                  ),
-                ),
-                Text(
-                  time,
-                  style: const TextStyle(fontSize: 14, color: Brasa.steel),
-                ),
-                if (controller != null)
-                  TrackMenuButton(
-                    controller: controller!,
-                    track: track,
-                    quickAdd: true,
-                    quickAddVisible: hot,
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-    return RepaintBoundary(
-      child: controller == null
-          ? row(context, true)
-          : TrackActionsRegion(
-              controller: controller!,
-              track: track,
-              builder: row,
-            ),
-    );
-  }
-}
-
-class _Artist {
-  _Artist(this.tracks, {String? name, this.imageUrl}) : _name = name;
-
-  final List<Track> tracks;
-  final String? _name;
-  final String? imageUrl;
-  String get name => _name ?? tracks.first.artist.trim();
-
-  /// Foto del artista seguido o, si no hay, la portada de una canción suya.
-  Track get cover {
-    if (imageUrl?.isNotEmpty == true) {
-      return Track(
-        id: 'follow:$key',
-        title: name,
-        artist: name,
-        artworkUrl: imageUrl,
-      );
-    }
-    return tracks.where((t) => t.artworkUrl?.isNotEmpty == true).firstOrNull ??
-        tracks.firstOrNull ??
-        Track(id: 'follow:$key', title: name, artist: name);
-  }
-
-  String get countLabel => tracks.isEmpty
-      ? 'Siguiendo'
-      : '${tracks.length} ${tracks.length == 1 ? 'canción' : 'canciones'}';
-  String get key => name.toLowerCase();
-}
-
-/// Slush: avatar circular con borde `line`, nombre 1-2 líneas centrado y
-/// recuento. Hover/pulsado = solo capa de color (sin escala ni sombra).
-class _SlushArtistTile extends StatelessWidget {
-  const _SlushArtistTile({required this.artist, required this.onTap});
-
-  final _Artist artist;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.slush;
-    return Tooltip(
-      message: 'Abrir ${artist.name}',
-      child: SlushPressable(
-        onTap: onTap,
-        radius: SlushRadius.r24,
-        elevation: SlushElevation.none,
-        pressedScale: 1,
-        minSize: 0,
-        semanticLabel: 'Abrir ${artist.name}',
-        child: Padding(
-          padding: const EdgeInsets.all(SlushSpacing.s8),
-          child: Column(
-            children: [
-              LayoutBuilder(
-                builder: (context, box) {
-                  final d = box.maxWidth;
-                  return DecoratedBox(
-                    position: DecorationPosition.foreground,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.fromBorderSide(p.border),
-                    ),
-                    child: Artwork(
-                      track: artist.cover,
-                      artworkContext: ArtworkContext.card,
-                      size: d,
-                      radius: d / 2,
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: SlushSpacing.s8),
-              Text(
-                artist.name,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.25,
-                  fontWeight: FontWeight.w800,
-                  color: p.ink,
-                ),
-              ),
-              Text(
-                artist.countLabel,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.3,
-                  fontWeight: FontWeight.w600,
-                  color: p.ink2,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ArtistTile extends StatelessWidget {
-  const _ArtistTile({required this.artist, required this.onTap});
-
-  final _Artist artist;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final cover = artist.cover;
-    if (isModern(context)) {
-      return ModernCard(
-        onTap: onTap,
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          children: [
-            Artwork(
-              track: cover,
-              artworkContext: ArtworkContext.thumbnailDetail,
-              radius: 32,
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    artist.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    artist.countLabel,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right),
-          ],
-        ),
-      );
-    }
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainerLow,
-      borderRadius: StudioPalette.of(context),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: StudioPalette.of(context),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              Artwork(
-                track: cover,
-                artworkContext: ArtworkContext.thumbnailDetail,
-                radius: 32,
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      artist.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      artist.countLabel,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TrackTile extends StatelessWidget {
-  const _TrackTile({
-    required this.track,
-    required this.onPlay,
-    this.controller,
-  });
-
-  final AppController? controller;
-  final Track track;
-  final VoidCallback onPlay;
-
-  @override
-  Widget build(BuildContext context) {
-    final modern = isModern(context);
-    final playIcon = modern
-        ? Icon(Icons.play_arrow_rounded, color: Tracky.navy)
-        : const Icon(Icons.play_arrow_rounded);
-    final playStyle = modern
-        ? IconButton.styleFrom(
-            backgroundColor: Tracky.mint,
-            hoverColor: Tracky.mint.withValues(alpha: .7),
-          )
-        : null;
-    Widget tile(BuildContext context, bool hot) => ListTile(
-      shape: modern
-          ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))
-          : null,
-      hoverColor: modern
-          ? Theme.of(context).colorScheme.surfaceContainerLow
-          : null,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-      leading: Artwork(
-        track: track,
-        artworkContext: ArtworkContext.thumbnail,
-        radius: 4,
-      ),
-      title: Text(track.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        [
-          if (track.album?.trim().isNotEmpty == true) track.album!.trim(),
-          _duration(track.duration),
-        ].join(' · '),
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: controller == null
-          ? IconButton(
-              tooltip: 'Reproducir ${track.title}',
-              onPressed: onPlay,
-              style: playStyle,
-              icon: playIcon,
-            )
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: 'Reproducir ${track.title}',
-                  onPressed: onPlay,
-                  style: playStyle,
-                  icon: playIcon,
-                ),
-                TrackMenuButton(
-                  controller: controller!,
-                  track: track,
-                  quickAdd: true,
-                  quickAddVisible: hot,
-                ),
-              ],
-            ),
-      onTap: onPlay,
-    );
-    return controller == null
-        ? tile(context, true)
-        : TrackActionsRegion(
-            controller: controller!,
-            track: track,
-            builder: tile,
-          );
-  }
-
-  String _duration(Duration duration) =>
-      '${duration.inMinutes}:${(duration.inSeconds % 60).toString().padLeft(2, '0')}';
 }
