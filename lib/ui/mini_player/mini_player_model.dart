@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart' show BuildContext, Offset;
 import '../../app_controller.dart';
 import '../../core/models.dart';
 import '../../jam/jam_controller.dart';
+import '../../jam/jam_service.dart';
 import '../studio/equalizer_panel.dart' show showEqualizerSheet;
 import '../studio/studio_transport.dart' show transportJamAudio;
 

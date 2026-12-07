@@ -1,6 +1,9 @@
-part of 'jam_service.dart';
+import 'dart:math';
+import '../core/queue_policy.dart';
+import 'jam_models.dart';
+import 'jam_service.dart';
 
-/// Resultado de [JamServiceAdd.addMany].
+/// Result of [JamServiceAdd.addMany].
 class JamAddResult {
   const JamAddResult({
     required this.added,
@@ -11,22 +14,22 @@ class JamAddResult {
   final int added, dropped;
   final String message;
 
-  /// Primera entrada insertada (solo anfitrión); sirve para «Reproducir ahora».
+  /// First inserted entry (host only); used by "Play now".
   final String? firstEntryId;
 }
 
-/// Tope de la cola compartida (igual que el servidor).
+/// Shared queue limit (same as the server).
 const jamQueueLimit = 200;
 
-/// Pistas por lote y espera entre lotes. El servidor admite 20 `add` por
-/// minuto por invitado (LAN: 10 cada 5 s), así que se deja margen.
+/// Tracks per batch and the wait between batches. The server allows 20 `add`
+/// calls per minute per guest (LAN: 10 every 5 s), so some margin is left.
 const jamRemoteBatch = 5;
 const jamRemoteBatchWait = Duration(milliseconds: 15500);
 const jamLanBatch = 8;
 const jamLanBatchWait = Duration(milliseconds: 5200);
 
 extension JamServiceAdd on JamService {
-  /// Sugerencias del grupo, ya intercaladas (una por pista «A continuación»).
+  /// Group suggestions, already interleaved (one per "A continuación" track).
   List<GroupSuggestion> get groupSuggestions => [
     for (final e in queue)
       if (e.status == JamEntryStatus.suggested && e.id != playback?.entryId)
@@ -40,8 +43,8 @@ extension JamServiceAdd on JamService {
         ),
   ];
 
-  /// Cola que se muestra: lo que añadió la gente. Sin autoplay las sugerencias
-  /// automáticas nunca suenan, así que solo salen en «Recomendado».
+  /// Queue to display: what people added. Without autoplay the automatic
+  /// suggestions never play, so they only appear as "Recommended".
   List<JamQueueEntry> get visibleQueue => [
     for (final e in queue)
       if (rules.autoplay ||
@@ -52,16 +55,17 @@ extension JamServiceAdd on JamService {
 
   int get _currentIndex => queue.indexWhere((e) => e.id == playback?.entryId);
 
-  /// Pistas en cola normal (no sugeridas) que faltan por sonar.
+  /// Tracks in the normal queue (not suggested) that are still to play.
   int get upcomingQueued => [
     for (var i = _currentIndex + 1; i < queue.length; i++)
       if (queue[i].status == JamEntryStatus.queued) queue[i],
   ].length;
 
-  /// Autoplay: sube a la cola normal las mejores sugerencias (ya intercaladas
-  /// por participante, sin duplicados ni artista seguido) hasta tener
-  /// [target] pistas por delante. Solo anfitrión; respeta la aprobación porque
-  /// las pendientes no se tocan. Devuelve cuántas subió.
+  /// Autoplay: promotes the best suggestions (already interleaved per
+  /// participant, without duplicates or the same artist twice in a row) to the
+  /// normal queue until [target] tracks are ahead. Host only; it respects
+  /// approval because pending entries are left alone. Returns how many were
+  /// promoted.
   int promoteSuggested({int target = kQueueLookahead}) {
     if (!isHost) return 0;
     final need = target - upcomingQueued;
@@ -75,14 +79,14 @@ extension JamServiceAdd on JamService {
     }
     if (done > 0) {
       queue = copy;
-      _changed();
+      changed();
     }
     return done;
   }
 
-  /// Autoplay del anfitrión: añade al final hasta [need] pistas en cola normal.
-  /// Con [repeat] admite pistas que ya sonaron (último recurso para no quedar
-  /// en silencio). Si la cola está llena, descarta las ya sonadas más antiguas.
+  /// Host autoplay: appends up to [need] tracks to the normal queue. With
+  /// [repeat] it accepts tracks that already played (last resort to avoid
+  /// silence). If the queue is full, the oldest played tracks are dropped.
   int addAutoplay(
     List<JamTrack> tracks, {
     int need = kQueueLookahead,
@@ -115,11 +119,11 @@ extension JamServiceAdd on JamService {
     final room = jamQueueLimit - base.length;
     if (room <= 0) return 0;
     queue = [...base, ...fresh.take(room)];
-    _changed();
+    changed();
     return min(room, fresh.length);
   }
 
-  /// Inserta como anfitrión sin pasar por el límite de ritmo de invitados.
+  /// Inserts as host without going through the guest rate limit.
   List<JamQueueEntry> _hostInsert(List<JamTrack> tracks, int at) {
     final seen = <String>{for (final e in queue) ...e.track.keys};
     final fresh = <JamQueueEntry>[];
@@ -134,13 +138,13 @@ extension JamServiceAdd on JamService {
     if (fresh.isEmpty) return fresh;
     final copy = [...queue]..insertAll(at.clamp(0, queue.length), fresh);
     queue = copy;
-    _changed();
+    changed();
     return fresh;
   }
 
-  /// Añade varias pistas respetando límites. Anfitrión: inserción directa.
-  /// Invitados: por lotes con espera (límite del servidor), avisando el avance
-  /// por [onProgress]. [cancelled] corta entre lotes.
+  /// Adds several tracks within the limits. Host: direct insertion. Guests:
+  /// in batches with a wait (server limit), reporting progress through
+  /// [onProgress]. [cancelled] stops between batches.
   Future<JamAddResult> addMany(
     List<JamTrack> input, {
     JamAddMode mode = JamAddMode.end,

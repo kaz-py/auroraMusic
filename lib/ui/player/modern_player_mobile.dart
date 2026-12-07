@@ -10,6 +10,8 @@ import 'package:flutter/material.dart';
 
 import '../../app_controller.dart';
 import '../../core/models.dart';
+import '../../jam/jam_controller.dart';
+import '../../jam/jam_service.dart';
 import '../../theme/modern_cristal.dart';
 import '../follow_widgets.dart';
 import '../mini_player/song_card.dart';
