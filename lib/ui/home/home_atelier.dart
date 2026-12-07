@@ -1,11 +1,9 @@
-/// Dueño: tema Atelier («Papel y tinta»).
+/// Owner: Atelier theme ("Paper and ink").
 ///
-/// Posee la portada (HomeMusicPage): saludo editorial, secciones numeradas
-/// (Nº 01 Seguir escuchando, Nº 02 Tu DJ personal, Nº 03 Recomendaciones) y las
-/// tarjetas de estante: portada + título serif + artista, sin cajas.
+/// Owns the home page (HomeMusicPage): editorial greeting, numbered sections
+/// (No. 01 Keep listening, No. 02 Your personal DJ, No. 03 Recommendations)
+/// and the shelf cards: cover + serif title + artist, without boxes.
 library;
-
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -13,12 +11,12 @@ import '../../app_controller.dart';
 import '../../core/models.dart';
 import '../../dj/recommendations.dart';
 import '../../theme/atelier_theme.dart';
-import '../artwork.dart';
-import '../shell/atelier_widgets.dart';
-import '../studio/home_introduction.dart';
+import '../studio/home_introduction.dart' show StudioHomeIntroduction;
+import 'home_atelier_cards.dart';
+import 'home_atelier_sections.dart';
 import 'home_theme.dart';
 
-/// Atelier («Papel y tinta»): implementación de [HomeTheme].
+/// Atelier ("Paper and ink"): [HomeTheme] implementation.
 const HomeTheme atelierHome = AtelierHomeTheme();
 
 class AtelierHomeTheme extends HomeTheme {
@@ -33,7 +31,7 @@ class AtelierHomeTheme extends HomeTheme {
     BuildContext context,
     StudioHomeIntroduction intro,
     Track? track,
-  ) => _Greeting(controller: intro.controller, desktop: true);
+  ) => AtelierGreeting(controller: intro.controller, desktop: true);
 
   @override
   Widget groupTile(
@@ -44,7 +42,7 @@ class AtelierHomeTheme extends HomeTheme {
     required bool artist,
     required String tooltip,
     required VoidCallback onPlay,
-  }) => _Tile(
+  }) => AtelierTile(
     track: cover,
     title: title,
     subtitle: count,
@@ -61,7 +59,7 @@ class AtelierHomeTheme extends HomeTheme {
     required String actionLabel,
     required VoidCallback onPlay,
     String? reason,
-  }) => _Tile(
+  }) => AtelierTile(
     track: track,
     title: track.title,
     subtitle: track.artist,
@@ -79,146 +77,13 @@ class AtelierHomeTheme extends HomeTheme {
     required Track track,
     required String actionLabel,
     required VoidCallback onPlay,
-  }) => _Tile(
+  }) => AtelierTile(
     track: track,
     title: track.title,
     subtitle: track.artist,
     tooltip: '$actionLabel ${track.title}',
     onPlay: onPlay,
   );
-}
-
-/// Portada + título serif + artista. Ocupa el ancho que le den.
-class _Tile extends StatelessWidget {
-  const _Tile({
-    required this.track,
-    required this.title,
-    required this.subtitle,
-    required this.tooltip,
-    required this.onPlay,
-    this.reason,
-    this.round = false,
-  });
-  final Track track;
-  final String title, subtitle, tooltip;
-  final String? reason;
-  final bool round;
-  final VoidCallback onPlay;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AtelierTokens.of(context);
-    return Semantics(
-      button: true,
-      label: tooltip,
-      excludeSemantics: true,
-      child: Tooltip(
-        message: tooltip,
-        child: InkWell(
-          onTap: onPlay,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AspectRatio(
-                aspectRatio: 1,
-                child: round
-                    ? ClipOval(child: Artwork.fill(track: track))
-                    : AtelierCover(track: track),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: t.serif(19, height: 1.15),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: t.ui(13, color: t.ink2),
-              ),
-              if (reason != null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  reason!,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.ui(12, color: t.muted),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-String _salute(DateTime now) => now.hour < 6
-    ? 'Buenas noches'
-    : now.hour < 13
-    ? 'Buenos días'
-    : now.hour < 21
-    ? 'Buenas tardes'
-    : 'Buenas noches';
-
-/// Saludo grande: «Buenas tardes, *Pablo*.» y una línea con el resumen real
-/// de la biblioteca.
-class _Greeting extends StatelessWidget {
-  const _Greeting({required this.controller, required this.desktop});
-  final AppController controller;
-  final bool desktop;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AtelierTokens.of(context);
-    final now = studioClock();
-    final name = controller.profileName.trim();
-    final size = desktop ? 56.0 : 38.0;
-    final summary =
-        '${controller.tracks.length} canciones · ${controller.playlists.length} listas en tu biblioteca';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (desktop) Text(atelierDateLabel(now), style: t.mono(size: 11)),
-        if (desktop) const SizedBox(height: 6),
-        Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(text: _salute(now)),
-              if (name.isNotEmpty) ...[
-                const TextSpan(text: ', '),
-                TextSpan(
-                  text: name,
-                  style: t.serif(
-                    size,
-                    italic: true,
-                    color: t.accentText,
-                    height: 1.05,
-                    letterSpacing: desktop ? -1.1 : -.4,
-                  ),
-                ),
-              ],
-              const TextSpan(text: '.'),
-            ],
-          ),
-          style: t.serif(
-            size,
-            height: 1.05,
-            letterSpacing: desktop ? -1.1 : -.4,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          summary,
-          style: t.serif(desktop ? 20 : 17, italic: true, color: t.ink2),
-        ),
-      ],
-    );
-  }
 }
 
 class _AtelierHome extends StatefulWidget {
@@ -230,7 +95,7 @@ class _AtelierHome extends StatefulWidget {
 }
 
 class _AtelierHomeState extends State<_AtelierHome> {
-  /// Móvil: filtro de secciones (0 todo, 1 música, 2 DJ, 3 listas).
+  /// Mobile: section filter (0 all, 1 music, 2 DJ, 3 playlists).
   int _filter = 0;
 
   bool _show(int group) => _filter == 0 || _filter == group;
@@ -273,22 +138,22 @@ class _AtelierHomeState extends State<_AtelierHome> {
             if (_show(2)) dj(next()),
           ],
           if (_show(2) && forYou.isNotEmpty)
-            _Section(
+            AtelierSection(
               number: next(),
               title: 'Recomendaciones para ti',
               trailing: d.personalized ? 'ACTUALIZADO HOY' : null,
-              child: _Editorial(
+              child: AtelierEditorial(
                 key: const ValueKey('home-recommendations'),
                 data: d,
                 items: forYou,
               ),
             ),
           if (_show(1) && c.recentTracks.isNotEmpty)
-            _Section(
+            AtelierSection(
               number: next(),
               title: 'Escuchados recientemente',
               trailing: 'CONTINÚA DONDE LO DEJASTE',
-              child: _Shelf(
+              child: AtelierShelf(
                 key: const ValueKey('home-recent'),
                 count: c.recentTracks.length,
                 builder: (i) => HomeRecentSleeve(
@@ -301,13 +166,13 @@ class _AtelierHomeState extends State<_AtelierHome> {
               ),
             ),
           if (_show(3) && c.playlists.isNotEmpty)
-            _Section(
+            AtelierSection(
               number: next(),
               title: 'Tus listas',
-              child: _Shelf(
+              child: AtelierShelf(
                 key: const ValueKey('home-playlists'),
                 count: c.playlists.length,
-                builder: (i) => _PlaylistTile(
+                builder: (i) => AtelierPlaylistTile(
                   controller: c,
                   playlist: c.playlists[i],
                   onOpen: d.onOpenPlaylist,
@@ -315,21 +180,21 @@ class _AtelierHomeState extends State<_AtelierHome> {
               ),
             ),
           if (_show(1) && d.followed.isNotEmpty)
-            _Section(
+            AtelierSection(
               number: next(),
               title: 'Tus artistas',
-              child: _Shelf(
+              child: AtelierShelf(
                 key: const ValueKey('home-artists'),
                 count: d.followed.length,
                 builder: (i) => d.followedCard(d.followed[i]),
               ),
             ),
           if (_show(1) && c.discoveredRecommendations.isNotEmpty)
-            _Section(
+            AtelierSection(
               number: next(),
               title: 'Encontradas en YouTube',
               trailing: 'BÚSQUEDA SOLICITADA POR TI',
-              child: _Shelf(
+              child: AtelierShelf(
                 count: c.discoveredRecommendations.length,
                 builder: (i) => HomeTrackCard(
                   controller: c,
@@ -345,12 +210,12 @@ class _AtelierHomeState extends State<_AtelierHome> {
               ),
             ),
           if (_show(1) && c.tracks.isNotEmpty)
-            _Section(
+            AtelierSection(
               number: next(),
               title: 'Tu colección',
               trailing:
                   '${c.tracks.length} CANCIONES · ${c.playlists.length} LISTAS',
-              child: _Shelf(
+              child: AtelierShelf(
                 key: const ValueKey('home-library'),
                 count: c.tracks.length,
                 builder: (i) => HomeTrackCard(
@@ -365,7 +230,7 @@ class _AtelierHomeState extends State<_AtelierHome> {
         return ListView(
           padding: EdgeInsets.fromLTRB(pad, desktop ? 8 : 16, pad, 32),
           children: [
-            _Greeting(controller: c, desktop: desktop),
+            AtelierGreeting(controller: c, desktop: desktop),
             const SizedBox(height: 16),
             if (desktop) _quickLinks(context, d) else _filters(context),
             const SizedBox(height: 24),
@@ -452,16 +317,18 @@ class _AtelierHomeState extends State<_AtelierHome> {
     );
   }
 
-  /// Nº «Seguir escuchando».
+  /// No. "Keep listening".
   Widget Function(int) _hero(BuildContext context, HomePageData d) {
     final c = d.controller;
     final track =
         c.nowTrack ?? c.recentTracks.firstOrNull ?? c.tracks.firstOrNull;
-    return (n) => _Section(
+    return (n) => AtelierSection(
       number: n,
       title: 'Seguir escuchando',
       trailing: c.recentTracks.isEmpty ? null : 'HISTORIAL',
-      child: track == null ? _EmptyHero(data: d) : _Hero(data: d, track: track),
+      child: track == null
+          ? AtelierEmptyHero(data: d)
+          : AtelierHero(data: d, track: track),
     );
   }
 
@@ -473,7 +340,7 @@ class _AtelierHomeState extends State<_AtelierHome> {
   }) {
     final c = d.controller;
     final items = recs;
-    return (n) => _Section(
+    return (n) => AtelierSection(
       number: n,
       title: 'Tu DJ personal',
       subtitle: items.isEmpty
@@ -494,10 +361,10 @@ class _AtelierHomeState extends State<_AtelierHome> {
               ),
             )
           : mobile
-          ? _Shelf(
+          ? AtelierShelf(
               key: const ValueKey('home-dj'),
               count: items.length,
-              builder: (i) => _Tile(
+              builder: (i) => AtelierTile(
                 track: items[i].track,
                 title: items[i].track.title,
                 subtitle: items[i].reason,
@@ -513,7 +380,7 @@ class _AtelierHomeState extends State<_AtelierHome> {
           : Column(
               children: [
                 for (var i = 0; i < items.length; i++)
-                  _DjRow(
+                  AtelierDjRow(
                     number: i + 1,
                     track: items[i].track,
                     meta: items[i].reason,
@@ -526,351 +393,6 @@ class _AtelierHomeState extends State<_AtelierHome> {
                   ),
               ],
             ),
-    );
-  }
-}
-
-/// Cabecera numerada + contenido.
-class _Section extends StatelessWidget {
-  const _Section({
-    required this.number,
-    required this.title,
-    required this.child,
-    this.trailing,
-    this.subtitle,
-  });
-  final int number;
-  final String title;
-  final String? trailing;
-  final String? subtitle;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AtelierTokens.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AtelierSectionHead(number: number, title: title, trailing: trailing),
-        if (subtitle != null) ...[
-          const SizedBox(height: 8),
-          Text(subtitle!, style: t.ui(13, color: t.ink2)),
-        ],
-        const SizedBox(height: 12),
-        child,
-      ],
-    );
-  }
-}
-
-class _EmptyHero extends StatelessWidget {
-  const _EmptyHero({required this.data});
-  final HomePageData data;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AtelierTokens.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Tu historia empieza aquí', style: t.serif(32)),
-        const SizedBox(height: 8),
-        Text(
-          'Busca una canción o abre tus archivos para comenzar.',
-          style: t.ui(14, color: t.ink2),
-        ),
-        const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: data.onSearch,
-          icon: const Icon(Icons.search),
-          label: const Text('Encontrar música'),
-        ),
-      ],
-    );
-  }
-}
-
-class _Hero extends StatelessWidget {
-  const _Hero({required this.data, required this.track});
-  final HomePageData data;
-  final Track track;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AtelierTokens.of(context);
-    final c = data.controller;
-    final scale = MediaQuery.textScalerOf(context).scale(1);
-    return ListenableBuilder(
-      listenable: c.audio,
-      builder: (context, _) {
-        final current = c.nowTrack?.id == track.id;
-        final duration = current && c.audio.duration > Duration.zero
-            ? c.audio.duration
-            : track.duration;
-        final position = current ? c.audio.position : Duration.zero;
-        final progress = duration > Duration.zero
-            ? position.inMilliseconds / duration.inMilliseconds
-            : 0.0;
-        final playing = current && c.audio.isPlaying;
-        final format = atelierFormat(track);
-        final album = track.album?.trim();
-        final info = Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (album != null && album.isNotEmpty)
-              Text(
-                'ÁLBUM · ${album.toUpperCase()}',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: t.mono(size: 11),
-              ),
-            const SizedBox(height: 6),
-            Text(
-              track.title,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: t.serif(38, height: 1.08, letterSpacing: -.5),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              track.artist,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: t.serif(18, italic: true, color: t.ink2),
-            ),
-            const SizedBox(height: 16),
-            if (duration > Duration.zero) ...[
-              Text(
-                current
-                    ? '-${atelierClock(duration - position)} RESTANTES'
-                    : atelierClock(duration),
-                style: t.mono(size: 11),
-              ),
-              AtelierLine(
-                progress: progress,
-                onSeek: current
-                    ? (f) => c.seek(
-                        Duration(
-                          milliseconds: (duration.inMilliseconds * f).round(),
-                        ),
-                      )
-                    : null,
-              ),
-            ],
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                FilledButton.icon(
-                  onPressed: c.jamPlaybackActive
-                      ? null
-                      : () => current
-                            ? c.togglePlayback()
-                            : data.play(
-                                context,
-                                track,
-                                c.recentTracks.isNotEmpty
-                                    ? c.recentTracks
-                                    : c.tracks,
-                              ),
-                  icon: Icon(
-                    playing ? Icons.pause : Icons.play_arrow,
-                    size: 20,
-                  ),
-                  label: Text(playing ? 'Pausar' : 'Reanudar'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: c.jamPlaybackActive
-                      ? null
-                      : () => c.addToQueue(track),
-                  icon: const Icon(Icons.playlist_add, size: 20),
-                  label: const Text('Añadir a la cola'),
-                ),
-                if (format != null) AtelierFormatChip(format),
-              ],
-            ),
-          ],
-        );
-        return LayoutBuilder(
-          builder: (context, box) {
-            final row = box.maxWidth >= 340 && scale <= 1.3;
-            final cover = row
-                ? (box.maxWidth * (box.maxWidth > 560 ? .42 : .46)).clamp(
-                    120.0,
-                    300.0,
-                  )
-                : math.min(box.maxWidth, 320.0);
-            final art = AtelierCover(track: track, size: cover);
-            return row
-                ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      art,
-                      SizedBox(width: box.maxWidth > 560 ? 24 : 16),
-                      Expanded(child: info),
-                    ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [art, const SizedBox(height: 16), info],
-                  );
-          },
-        );
-      },
-    );
-  }
-}
-
-class _DjRow extends StatelessWidget {
-  const _DjRow({
-    required this.number,
-    required this.track,
-    required this.meta,
-    required this.onTap,
-  });
-  final int number;
-  final Track track;
-  final String meta;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AtelierTokens.of(context);
-    return Semantics(
-      button: true,
-      label: 'Reproducir ${track.title}',
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 64),
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: t.rule)),
-          ),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 30,
-                child: Text(
-                  number.toString().padLeft(2, '0'),
-                  style: t.mono(size: 11, color: t.accentText),
-                ),
-              ),
-              AtelierCover(track: track, size: 48, shadow: false),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      track.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.serif(18),
-                    ),
-                    Text(
-                      '${track.artist} · $meta',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.ui(12.5, color: t.ink2),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.play_arrow, size: 18, color: t.ink2),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Ritmo editorial: una portada grande y varias pequeñas alineadas a la base.
-class _Editorial extends StatelessWidget {
-  const _Editorial({super.key, required this.data, required this.items});
-  final HomePageData data;
-  final List<(Track, String?)> items;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = data.controller;
-    final tracks = [for (final (tr, _) in items) tr];
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          for (final (i, item) in items.indexed) ...[
-            if (i > 0) const SizedBox(width: 24),
-            SizedBox(
-              width: i == 0 ? 220 : 160,
-              child: HomeTrackCard(
-                controller: c,
-                track: item.$1,
-                reason: i == 0 ? item.$2 : null,
-                actionLabel: 'Reproducir',
-                onPlay: () =>
-                    data.play(context, item.$1, tracks, replaceQueue: false),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// Fila horizontal de tarjetas de 168 px (altura por contenido).
-class _Shelf extends StatelessWidget {
-  const _Shelf({super.key, required this.count, required this.builder});
-  final int count;
-  final Widget Function(int index) builder;
-
-  @override
-  Widget build(BuildContext context) {
-    final scale = MediaQuery.textScalerOf(context).scale(1);
-    return SizedBox(
-      height: 168 + 96 * scale.clamp(1.0, 2.0),
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: count,
-        separatorBuilder: (_, _) => const SizedBox(width: 20),
-        itemBuilder: (context, i) => SizedBox(width: 168, child: builder(i)),
-      ),
-    );
-  }
-}
-
-class _PlaylistTile extends StatelessWidget {
-  const _PlaylistTile({
-    required this.controller,
-    required this.playlist,
-    required this.onOpen,
-  });
-  final AppController controller;
-  final MusicPlaylist playlist;
-  final ValueChanged<MusicPlaylist> onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final ids = playlist.trackIds.toSet();
-    final first = controller.tracks
-        .where((t) => ids.contains(t.id) && t.artworkUrl?.isNotEmpty == true)
-        .firstOrNull;
-    final n = playlist.trackIds.length;
-    return _Tile(
-      track:
-          first ??
-          Track(id: 'pl:${playlist.id}', title: playlist.name, artist: ''),
-      title: playlist.name,
-      subtitle: '$n ${n == 1 ? 'canción' : 'canciones'}',
-      tooltip: 'Abrir lista ${playlist.name}',
-      onPlay: () => onOpen(playlist),
     );
   }
 }
