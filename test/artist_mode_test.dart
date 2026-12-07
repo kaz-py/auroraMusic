@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:aurora_music/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/core/window_controls.dart';
 import 'package:aurora_music/lyrics/lyrics_service.dart';
 import 'package:aurora_music/main.dart';
 import 'package:aurora_music/ui/artist_mode.dart';
@@ -264,6 +265,9 @@ void main() {
   });
 
   group('pantalla completa', () {
+    setUp(() => WindowControls.debugFullscreenSupportedOverride = true);
+    tearDown(() => WindowControls.debugFullscreenSupportedOverride = null);
+
     List<MethodCall> mockWindow(WidgetTester tester) {
       final calls = <MethodCall>[];
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -466,7 +470,8 @@ void main() {
       expect(find.byType(ArtistModePage), findsOneWidget);
       // Se oculta toda la UI (menús, barra de abajo): solo queda esta página.
       expect(find.byType(MiniPlayerHost), findsNothing);
-      expect(find.byTooltip('Minimizar'), findsOneWidget);
+      // Cross-platform top-bar action (window controls are Windows-only).
+      expect(find.byTooltip('Copiar letra'), findsOneWidget);
       expect(find.byTooltip('Salir del modo letra'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Salir del modo letra'));

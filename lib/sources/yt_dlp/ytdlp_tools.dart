@@ -14,11 +14,17 @@ class YtDlpToolManager {
   YtDlpToolManager({
     required YtDlpContext context,
     required Future<String> Function(String, Map<String, Object?>) invokeNative,
+    String? Function(String name)? findOnPath,
   }) : _context = context,
-       _invokeNative = invokeNative;
+       _invokeNative = invokeNative,
+       _findOnPath = findOnPath ?? _onPath;
 
   final YtDlpContext _context;
   final Future<String> Function(String, Map<String, Object?>) _invokeNative;
+
+  /// Locates a tool in `PATH`; injectable so tests stay hermetic on machines
+  /// that have yt-dlp installed system-wide.
+  final String? Function(String name) _findOnPath;
 
   bool get updatingTools => _context.updateTask != null;
 
@@ -51,7 +57,7 @@ class YtDlpToolManager {
     if (!isDesktop) return null;
     final adjacent = p.join(p.dirname(Platform.resolvedExecutable), 'tools');
     if (_hasTools(adjacent)) return adjacent;
-    final system = Platform.isLinux ? _onPath('yt-dlp') : null;
+    final system = Platform.isLinux ? _findOnPath('yt-dlp') : null;
     return system != null && _hasTools(p.dirname(system))
         ? p.dirname(system)
         : null;

@@ -109,14 +109,17 @@ Widget _exit(BuildContext context, LyricsExitArgs a) => SlushPressable(
           children: [
             const Icon(Icons.arrow_back_rounded, size: 20, color: Slush.ink),
             const SizedBox(width: 8),
-            Text(
-              a.compact ? 'Salir' : 'Salir del modo letra',
-              maxLines: 1,
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-                color: Slush.ink,
+            Flexible(
+              child: Text(
+                a.compact ? 'Salir' : 'Salir del modo letra',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: Slush.ink,
+                ),
               ),
             ),
           ],

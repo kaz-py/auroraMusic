@@ -53,7 +53,9 @@ class ArtistModeTopBar extends StatelessWidget {
         _skin(context).topButtonStyle?.call(tone, copy: copy) ?? style();
     return Row(
       children: [
-        _exit(context),
+        // The exit label is long on wide skins: let it shrink so the top bar
+        // never overflows in a narrow window (or next to the window controls).
+        Flexible(child: _exit(context)),
         const SizedBox(width: 8),
         IconButton(
           tooltip: 'Copiar letra',
@@ -159,11 +161,15 @@ class ArtistModeTopBar extends StatelessWidget {
                     color: tone.foreground,
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    compact ? 'Salir' : 'Salir del modo letra',
-                    style: TextStyle(
-                      color: tone.foreground,
-                      fontWeight: FontWeight.w700,
+                  Flexible(
+                    child: Text(
+                      compact ? 'Salir' : 'Salir del modo letra',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: tone.foreground,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ],
