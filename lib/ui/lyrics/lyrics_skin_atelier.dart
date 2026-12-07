@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../core/models.dart';
-import '../../core/window_controls.dart';
 import '../../theme/atelier_theme.dart';
 import '../mini_player/blurred_cover_backdrop.dart';
 import '../mini_player/mini_player_model.dart' show miniClock;
@@ -156,11 +155,11 @@ class _AtelierBackdropState extends State<_AtelierBackdrop> {
 /// «← Salir del modo letra»: rectángulo de 3 px con filete de tinta (48 px).
 Widget _exit(BuildContext context, LyricsExitArgs a) {
   final t = AtelierTokens.of(context);
-  // Poco ancho con controles de ventana o texto grande: etiqueta corta.
+  // Narrow window or large text: short label, so the top bar (exit, copy and,
+  // on Windows, the window controls) always fits.
   final short =
-      MediaQuery.sizeOf(context).width < 520 &&
-      (WindowControls.supported ||
-          MediaQuery.textScalerOf(context).scale(14) > 17);
+      MediaQuery.sizeOf(context).width < 520 ||
+      MediaQuery.textScalerOf(context).scale(14) > 17;
   return Material(
     color: Colors.transparent,
     shape: RoundedRectangleBorder(

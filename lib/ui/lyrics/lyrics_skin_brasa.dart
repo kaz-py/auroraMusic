@@ -113,13 +113,16 @@ Widget _exit(BuildContext context, LyricsExitArgs a) => Material(
           children: [
             const Icon(Icons.arrow_back_rounded, size: 20, color: Brasa.ember),
             const SizedBox(width: 10),
-            Text(
-              // En ventana estrecha con botones de ventana no cabe el texto largo.
-              a.compact && MediaQuery.sizeOf(context).width < 480
-                  ? 'Salir'
-                  : 'Salir del modo letra',
-              maxLines: 1,
-              style: Brasa.sans(14, weight: FontWeight.w600),
+            Flexible(
+              child: Text(
+                // A narrow window with window controls cannot fit the long label.
+                a.compact && MediaQuery.sizeOf(context).width < 480
+                    ? 'Salir'
+                    : 'Salir del modo letra',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Brasa.sans(14, weight: FontWeight.w600),
+              ),
             ),
           ],
         ),

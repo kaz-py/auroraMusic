@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// Desktop title-bar operations stay outside widgets.
@@ -60,7 +61,13 @@ abstract final class WindowControls {
 
   /// Pantalla completa: ventana nativa en Windows, modo inmersivo en Android.
   static bool get fullscreenSupported =>
-      Platform.isWindows || Platform.isAndroid;
+      debugFullscreenSupportedOverride ??
+      (Platform.isWindows || Platform.isAndroid);
+
+  /// Test-only override of [fullscreenSupported] so widget tests can exercise
+  /// fullscreen on every host platform.
+  @visibleForTesting
+  static bool? debugFullscreenSupportedOverride;
 
   /// `false` si no hay nada que cambiar (otras plataformas o fallo nativo).
   static Future<bool> setFullscreen(bool enabled) async {

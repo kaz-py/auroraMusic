@@ -28,6 +28,7 @@ class YtDlpSource extends SourceBackend {
     bool? androidOverride,
     YouTubeRequestPolicy? requestPolicy,
     DateTime Function()? now,
+    String? Function(String name)? findOnPath,
   }) {
     _context = YtDlpContext(
       preferences: preferences,
@@ -42,7 +43,11 @@ class YtDlpSource extends SourceBackend {
       channel: _channel,
       cookies: _cookies,
     );
-    _tools = YtDlpToolManager(context: _context, invokeNative: _gateway.invoke);
+    _tools = YtDlpToolManager(
+      context: _context,
+      invokeNative: _gateway.invoke,
+      findOnPath: findOnPath,
+    );
     _runner = YtDlpProcessRunner(
       context: _context,
       cookies: _cookies,
