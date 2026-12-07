@@ -1,0 +1,15 @@
+[package]
+name = "aurora_mixer"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+aurora_audio = { path = "../aurora_audio" }
+aurora_playback = { path = "../aurora_playback" }
+cpal = "0.15"
+hound = "3.5"
+rtrb = "0.3"
+rubato = "0.16"
+
+[dev-dependencies]
+tempfile = "3"

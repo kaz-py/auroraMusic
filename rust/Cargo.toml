@@ -30,6 +30,7 @@ members = [
   "crates/aurora_ai_dj",
   "crates/aurora_audio",
   "crates/aurora_cache",
+  "crates/aurora_mixer",
   "crates/aurora_playback",
   "crates/aurora_sources",
   "crates/aurora_voice",
