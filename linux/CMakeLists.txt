@@ -74,6 +74,17 @@ set_target_properties(${BINARY_NAME}
 # them to the application.
 include(flutter/generated_plugins.cmake)
 
+# flutter_webrtc's own sources trip -Wunused-but-set-global (new in clang 23),
+# which -Werror turns into a build failure. Silence only that warning, only
+# for that plugin, and only on compilers that know the flag.
+include(CheckCXXCompilerFlag)
+check_cxx_compiler_flag(-Wno-unused-but-set-global
+  AURORA_HAS_WNO_UNUSED_BUT_SET_GLOBAL)
+if(TARGET flutter_webrtc_plugin AND AURORA_HAS_WNO_UNUSED_BUT_SET_GLOBAL)
+  target_compile_options(flutter_webrtc_plugin PRIVATE
+    -Wno-unused-but-set-global)
+endif()
+
 # === Installation ===
 # By default, "installing" just makes a relocatable bundle in the build
 # directory.
