@@ -43,6 +43,8 @@ import 'package:aurora_music/features/shell/presentation/shell_mini_player.dart'
 import 'package:aurora_music/features/shell/presentation/shell_page_host.dart';
 import 'package:aurora_music/features/shell/presentation/shell_shortcuts.dart';
 import 'package:aurora_music/features/settings/presentation/settings_page.dart';
+import 'package:aurora_music/features/settings/presentation/settings_page_data.dart';
+import 'package:aurora_music/features/settings/presentation/settings_theme.dart';
 import 'package:aurora_music/shared/widgets/shell_sheets.dart';
 import 'package:aurora_music/features/jam/presentation/spotify_auto_add.dart';
 import 'package:aurora_music/features/studio/presentation/equalizer_panel.dart';
@@ -681,22 +683,24 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
   }
 
   Widget _settings(AppController c) => ShellSettingsPage(
-    controller: c,
-    updates: _updates,
-    voice: _voice,
-    remote: _remote,
-    desktop: _desktop,
-    duvet: _duvet,
-    shortcuts: ref.read(shortcutServiceProvider),
-    miniWindow: _miniWindow,
-    onSetMiniWindow: (on) => unawaited(_setMiniWindow(on)),
-    onManageDownloads: () => _navigate(3),
-    onSearch: () => _navigate(1),
-    selectedTab: _settingsTab,
-    onSelectTab: (i) => setState(() => _settingsTab = i),
-    expanded: _settingsExpanded,
-    openSerial: _settingsOpenSerial,
-    confirm: _confirm,
+    data: SettingsPageData(
+      controller: c,
+      updates: _updates,
+      voice: _voice,
+      remote: _remote,
+      desktop: _desktop,
+      duvet: _duvet,
+      shortcuts: ref.read(shortcutServiceProvider),
+      miniWindow: _miniWindow,
+      onSetMiniWindow: (on) => unawaited(_setMiniWindow(on)),
+      onManageDownloads: () => _navigate(3),
+      onSearch: () => _navigate(1),
+      selectedTab: _settingsTab,
+      onSelectTab: (i) => setState(() => _settingsTab = i),
+      expanded: _settingsExpanded,
+      openSerial: _settingsOpenSerial,
+      confirm: _confirm,
+    ),
   );
 
   /// Mini player / transport bar (see `mini_player_host.dart`).
