@@ -33,6 +33,8 @@
 /// the generated code exists.
 library;
 
+import 'package:aurora_music/core/models.dart';
+
 /// Which deck a call targets (`DeckId`).
 enum MixerDeck { a, b }
 
@@ -150,6 +152,11 @@ abstract class MixerBackend {
   /// Remote hosts are rejected by the engine; route streaming audio through the
   /// local proxy first.
   Future<MixerLoadedTrack> load(MixerDeck deck, String source);
+
+  /// Resolves [track] the same way normal playback does and loads it into
+  /// [deck]. YouTube media always arrives as a loopback proxy URL; local
+  /// files are passed by path.
+  Future<MixerLoadedTrack> loadTrack(MixerDeck deck, Track track);
 
   void play(MixerDeck deck);
 

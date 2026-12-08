@@ -12,9 +12,12 @@ import 'package:aurora_music/features/home/presentation/home_music_page.dart';
 import 'package:aurora_music/features/jam/presentation/jam_page.dart';
 import 'package:aurora_music/features/queue/presentation/queue_panel.dart';
 import 'package:aurora_music/features/shell/presentation/shell_chrome.dart';
+import 'package:aurora_music/features/shell/presentation/shell_sections.dart';
 import 'package:aurora_music/features/jam/presentation/spotify_auto_add.dart';
 import 'package:aurora_music/features/downloads/presentation/downloads_studio_page.dart';
+import 'package:aurora_music/features/studio/application/studio_factory.dart';
 import 'package:aurora_music/features/studio/presentation/equalizer_panel.dart';
+import 'package:aurora_music/features/studio/presentation/studio_page.dart';
 import 'package:aurora_music/features/downloads/presentation/video_downloads_page.dart';
 import 'package:aurora_music/features/playback/presentation/vinyl_player.dart';
 import 'package:aurora_music/features/shell/presentation/library_page.dart';
@@ -211,6 +214,17 @@ class ShellPageHost extends StatelessWidget {
             onSettings: () => actions.navigate(7),
             onJoinJam: actions.joinJam,
           ),
+        );
+      case studioSection:
+        return StudioPage(
+          key: const ValueKey('studio-page'),
+          createController: () => createStudioController(c),
+          library: () => c.tracks,
+          search: (query) async {
+            await c.search(query);
+            return c.searchResults;
+          },
+          onClose: () => actions.navigate(0),
         );
       case 9:
       case 11:
