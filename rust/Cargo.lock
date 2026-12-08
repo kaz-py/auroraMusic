@@ -1498,6 +1498,7 @@ dependencies = [
  "aurora_audio",
  "aurora_cache",
  "aurora_database",
+ "aurora_mixer",
  "aurora_playback",
  "aurora_sources",
  "aurora_voice",
