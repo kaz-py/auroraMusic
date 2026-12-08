@@ -131,8 +131,8 @@ pub fn track_features(track: &DjTrack) -> Vec<(String, f64)> {
     features.entries
 }
 
-/// FNV-1a de 32 bits sobre unidades UTF-16 (estable entre ejecuciones).
-fn fnv1a(value: &str) -> u32 {
+/// 32-bit FNV-1a over UTF-16 code units (stable across runs).
+pub(crate) fn fnv1a(value: &str) -> u32 {
     let mut hash: u32 = 0x811c9dc5;
     for unit in value.encode_utf16() {
         hash ^= unit as u32;
