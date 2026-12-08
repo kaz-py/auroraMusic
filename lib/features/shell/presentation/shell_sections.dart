@@ -1,6 +1,17 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:aurora_music/shared/theme/aurora_tokens.dart';
+
+/// Stable id of the live two-deck mixer page.
+const studioSection = 15;
+
+/// The mixer only exists on desktop builds; Android hides the Studio entry.
+bool studioAvailableFor(TargetPlatform platform) =>
+    platform == TargetPlatform.windows || platform == TargetPlatform.linux;
+
+bool get studioAvailable =>
+    !kIsWeb && studioAvailableFor(defaultTargetPlatform);
 
 // Los ids de sección son estables: no se renumeran al quitar una.
 const shellSectionTitles = <int, String>{
@@ -18,6 +29,7 @@ const shellSectionTitles = <int, String>{
   12: 'Artistas',
   13: 'Ecualizador',
   14: 'Amigos',
+  studioSection: 'Studio',
 };
 const shellSectionIcons = <int, IconData>{
   0: Icons.home_outlined,
@@ -34,8 +46,9 @@ const shellSectionIcons = <int, IconData>{
   12: Icons.mic_none_rounded,
   13: Icons.equalizer,
   14: Icons.people_outline,
+  studioSection: Icons.graphic_eq,
 };
-const _primarySections = [0, 1, 8, 2, 3];
+const _primarySections = [0, 1, 8, 2, 3, studioSection];
 
 /// Slush móvil: Inicio, Buscar, Biblioteca, DJ y «Más» (hoja con el resto,
 /// ver `slush_nav.dart`).
@@ -55,12 +68,17 @@ const _modernMobilePrimarySections = [0, 1, 2, 3];
 
 /// Secciones de la navegación principal. Móvil (sin carril): la barra
 /// inferior; Slush y Atelier llevan las suyas.
-List<int> primarySections(AuroraThemeKind kind, {required bool mobile}) =>
-    !mobile
-    ? _primarySections
-    : switch (kind) {
-        AuroraThemeKind.slush => _slushMobilePrimarySections,
-        AuroraThemeKind.atelier => _atelierMobilePrimarySections,
-        AuroraThemeKind.brasa => _brasaMobilePrimarySections,
-        AuroraThemeKind.modern => _modernMobilePrimarySections,
-      };
+List<int> primarySections(AuroraThemeKind kind, {required bool mobile}) {
+  final sections = !mobile
+      ? _primarySections
+      : switch (kind) {
+          AuroraThemeKind.slush => _slushMobilePrimarySections,
+          AuroraThemeKind.atelier => _atelierMobilePrimarySections,
+          AuroraThemeKind.brasa => _brasaMobilePrimarySections,
+          AuroraThemeKind.modern => _modernMobilePrimarySections,
+        };
+  return [
+    for (final section in sections)
+      if (section != studioSection || studioAvailable) section,
+  ];
+}
