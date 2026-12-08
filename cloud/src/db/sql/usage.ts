@@ -1,7 +1,7 @@
 import {
   DAILY_MESSAGES,
   DAILY_ROOMS,
-  DAILY_SYNC_POSTS,
+  DAILY_SYNC_SNAPSHOTS,
 } from "../../limits";
 import { owner, type QueryDef } from "../defs";
 
@@ -19,7 +19,7 @@ export const usageQueries = {
        writes = usage_daily.writes + ?3,
        messages = usage_daily.messages + ?4,
        rooms = usage_daily.rooms + ?5
-     WHERE (?3 = 0 OR usage_daily.writes < ${DAILY_SYNC_POSTS})
+     WHERE (?3 = 0 OR usage_daily.writes < ${DAILY_SYNC_SNAPSHOTS})
        AND (?4 = 0 OR usage_daily.messages < ${DAILY_MESSAGES})
        AND (?5 = 0 OR usage_daily.rooms < ${DAILY_ROOMS})
      RETURNING requests, writes, messages, rooms`,

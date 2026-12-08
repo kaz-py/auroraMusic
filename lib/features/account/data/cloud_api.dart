@@ -71,6 +71,61 @@ class CloudApi {
     Map<String, String>? query,
   }) => sendJson('DELETE', path, query: query);
 
+  /// Authenticated raw request. Unlike [sendJson], the response is returned
+  /// as-is so callers can handle 304/412 and gzip bytes themselves.
+  Future<CloudHttpResponse> sendRaw(
+    String method,
+    String path, {
+    Map<String, String>? headers,
+    List<int>? bodyBytes,
+    Map<String, String>? query,
+  }) async {
+    var token = await _token(force: false);
+    var response = await _sendRaw(
+      method,
+      path,
+      token,
+      headers,
+      bodyBytes,
+      query,
+    );
+    if (response.statusCode == 401) {
+      token = await _token(force: true);
+      response = await _sendRaw(method, path, token, headers, bodyBytes, query);
+    }
+    return response;
+  }
+
+  Future<CloudHttpResponse> _sendRaw(
+    String method,
+    String path,
+    String token,
+    Map<String, String>? headers,
+    List<int>? bodyBytes,
+    Map<String, String>? query,
+  ) async {
+    try {
+      final merged = <String, String>{
+        'Authorization': 'Bearer $token',
+        'Accept': 'application/json',
+        ...?headers,
+      };
+      if (bodyBytes != null) {
+        return await http.sendBytes(
+          method,
+          uri(path, query),
+          headers: merged,
+          body: bodyBytes,
+        );
+      }
+      return await http.send(method, uri(path, query), headers: merged);
+    } on SocketException {
+      throw const CloudApiException('network', 0);
+    } on TimeoutException {
+      throw const CloudApiException('timeout', 0);
+    }
+  }
+
   Future<Map<String, dynamic>> sendJson(
     String method,
     String path, {

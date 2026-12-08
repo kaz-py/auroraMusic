@@ -113,6 +113,7 @@ export interface ApiOptions {
   body?: unknown;
   headers?: Record<string, string>;
   rawBody?: string;
+  rawBytes?: Uint8Array;
 }
 
 export async function api(
@@ -123,8 +124,10 @@ export async function api(
   if (options.token !== undefined) {
     headers.set("Authorization", `Bearer ${options.token}`);
   }
-  let body: string | undefined;
-  if (options.rawBody !== undefined) {
+  let body: string | Uint8Array | undefined;
+  if (options.rawBytes !== undefined) {
+    body = options.rawBytes;
+  } else if (options.rawBody !== undefined) {
     body = options.rawBody;
     if (!headers.has("Content-Type")) {
       headers.set("Content-Type", "application/json");

@@ -132,15 +132,13 @@ Obligatorias en todo cambio, también para los subagentes.
     y nada en logs.
   - Desactivado por defecto. Clave y secreto por
     `--dart-define=AURORA_LASTFM_API_KEY/AURORA_LASTFM_SECRET`; sin ellos queda apagado.
-- Servicios en línea (Supabase): **apagados** con `kSupabaseEnabled = false` en
-  `lib/core/feature_flags.dart` (ver `docs/servicios_en_linea.md`). Sin ellos funcionan
-  la reproducción, la biblioteca, el DJ, las letras, la Jam por red local y la
-  transferencia por QR. Cuando están encendidos:
-  - Cuentas (`lib/account/`): correo + contraseña + usuario, sincronización LWW
-    (SQL: `docs/accounts_supabase.sql`).
-  - Amigos (`lib/friends/`): solo entre amigos aceptados, con RLS
-    (SQL: `docs/friends_supabase.sql`).
-  - Jam en línea (`docs/jam_supabase.sql`).
+- Servicios en línea (Cloudflare + Discord): Worker propio en `cloud/` (D1 y un
+  Durable Object para la Jam) con OAuth 2.0 + PKCE de Discord y sesiones propias
+  (ver `docs/cloud.md` y `docs/servicios_en_linea.md`). La cuenta sincroniza una
+  instantánea gzip por usuario (favoritos, listas, historial, gusto y vetos) y da
+  amigos, chat, presencia y Jam por internet. Sin credenciales funcionan la
+  reproducción, la biblioteca, el DJ, las letras, la Jam por red local y la
+  transferencia por QR.
 - Jam (`lib/jam/`, `docs/jam.md`): por defecto en red local con código QR. La cola de la
   Jam empieza vacía, sin sugerencias automáticas.
 - Voz y letras (`lib/voice/`, `lib/lyrics/`): Whisper local en Windows y Linux; el audio

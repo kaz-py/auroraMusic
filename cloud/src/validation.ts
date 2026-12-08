@@ -8,15 +8,6 @@ import { HttpError, badRequest } from "./http";
 export const USERNAME_PATTERN = /^[a-z0-9_.]{3,24}$/;
 export const MESSAGE_KINDS = ["text", "track", "playlist", "jam"] as const;
 export type MessageKind = (typeof MESSAGE_KINDS)[number];
-export const SYNC_KINDS = [
-  "favorites",
-  "playlists",
-  "history",
-  "taste",
-  "vetoes",
-  "settings",
-] as const;
-export type SyncKind = (typeof SYNC_KINDS)[number];
 export const PRESENCE_STATUSES = ["online", "away", "busy", "offline"] as const;
 export type PresenceStatus = (typeof PRESENCE_STATUSES)[number];
 export const JAM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -27,14 +18,10 @@ export const MAX_AVATAR_URL_LENGTH = 512;
 export const MAX_MESSAGE_BODY_LENGTH = 65536;
 export const MAX_MESSAGE_BYTES = 65536;
 export const MAX_TRACK_BYTES = 4096;
-export const MAX_PLAYLIST_BYTES = 524288;
-export const MAX_OTHER_PAYLOAD_BYTES = 16384;
 export const MAX_DEVICE_ID_LENGTH = 64;
-export const MAX_ITEM_ID_LENGTH = 64;
 export const MAX_ID_LENGTH = 128;
 
 const SAFE_ID = /^[A-Za-z0-9_.:@|-]+$/;
-const ITEM_ID = /^[A-Za-z0-9_.:-]+$/;
 
 export function asObject(value: unknown): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -263,71 +250,6 @@ export function messageBodyField(value: unknown, kind: MessageKind): string {
     throw new HttpError(413, "body_too_large");
   }
   return value;
-}
-
-export function payloadByteCap(kind: SyncKind): number {
-  switch (kind) {
-    case "favorites":
-      return MAX_TRACK_BYTES;
-    case "playlists":
-      return MAX_PLAYLIST_BYTES;
-    default:
-      return MAX_OTHER_PAYLOAD_BYTES;
-  }
-}
-
-export interface SyncItemInput {
-  kind: SyncKind;
-  itemId: string;
-  payloadText: string;
-  updatedAt: number;
-  deviceId: string;
-  deleted: boolean;
-}
-
-export function syncItemField(value: unknown): SyncItemInput {
-  const object = asObject(value);
-  rejectUnknownKeys(object, [
-    "kind",
-    "item_id",
-    "payload",
-    "updated_at",
-    "device_id",
-    "deleted",
-  ]);
-  const kind = enumField(object, "kind", SYNC_KINDS, { required: true }) as SyncKind;
-  const itemId = stringField(object, "item_id", {
-    required: true,
-    min: 1,
-    max: MAX_ITEM_ID_LENGTH,
-    pattern: ITEM_ID,
-  }) as string;
-  const updatedAt = integerField(object, "updated_at", {
-    required: true,
-    min: 1,
-  }) as number;
-  const deviceId = stringField(object, "device_id", {
-    required: true,
-    min: 1,
-    max: MAX_DEVICE_ID_LENGTH,
-    pattern: ITEM_ID,
-  }) as string;
-  const deleted = booleanField(object, "deleted", { required: true }) as boolean;
-  const hasPayload = Object.prototype.hasOwnProperty.call(object, "payload");
-  const rawPayload = hasPayload ? object.payload : undefined;
-  let payloadText: string;
-  if (rawPayload === undefined || rawPayload === null) {
-    if (!deleted) {
-      throw new HttpError(400, "missing_field", { details: { field: "payload" } });
-    }
-    payloadText = "{}";
-  } else {
-    payloadText = JSON.stringify(rawPayload);
-  }
-  if (nameByteLength(payloadText) > payloadByteCap(kind)) {
-    throw new HttpError(400, "payload_too_large", { details: { kind } });
-  }
-  return { kind, itemId, payloadText, updatedAt, deviceId, deleted };
 }
 
 export function presenceTrackField(value: unknown): string | null {

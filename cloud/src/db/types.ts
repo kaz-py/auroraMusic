@@ -30,14 +30,16 @@ export interface MessageRow {
   expires_at: number;
 }
 
-export interface SyncItemRow {
-  kind: string;
-  item_id: string;
-  payload: string;
+export interface SnapshotMetaRow {
+  version: number;
   updated_at: number;
   device_id: string;
-  deleted: number;
-  seq: number;
+  size: number;
+}
+
+export interface SnapshotDataRow extends SnapshotMetaRow {
+  /** D1 returns an ArrayBuffer in production and a byte array in Miniflare. */
+  data: ArrayBuffer | ArrayBufferView | number[];
 }
 
 export interface JamRoomRow {

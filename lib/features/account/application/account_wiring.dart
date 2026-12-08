@@ -3,11 +3,14 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:aurora_music/core/cloud_config.dart';
+import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/features/account/application/presence_service.dart';
-import 'package:aurora_music/features/account/application/sync_service.dart';
+import 'package:aurora_music/features/account/application/snapshot_sync_service.dart';
 import 'package:aurora_music/features/account/data/account_service.dart';
-import 'package:aurora_music/features/account/data/cloud_sync_remote.dart';
+import 'package:aurora_music/features/account/data/cloud_snapshot_remote.dart';
+import 'package:aurora_music/features/account/data/library_snapshot_store.dart';
+import 'package:aurora_music/features/account/domain/snapshot.dart';
 
 /// Creates account + sync + presence and links them to the controller: with a
 /// session, the displayed name is the cloud username and its avatar replaces the
@@ -21,12 +24,17 @@ Future<void> connectAccount(AppController c) async {
   c.accounts = accounts;
   final api = accounts.api;
   if (api != null) {
-    c.sync = SyncService(
+    c.sync = SnapshotSyncService(
       accounts: accounts,
-      database: c.database,
       preferences: c.preferences,
       onPulled: c.reloadLibrary,
-      remote: CloudSyncRemote(api: api, preferences: c.preferences),
+      remote: CloudSnapshotRemote(api: api, preferences: c.preferences),
+      store: LibrarySnapshotStore(
+        database: c.database,
+        preferences: c.preferences,
+        vetoRows: () => c.djVetoRows,
+        applyVetoes: (items) => _applyVetoes(c, items),
+      ),
     );
     c.presence = CloudPresenceService(api: api);
   }
@@ -65,6 +73,59 @@ Future<void> connectAccount(AppController c) async {
 
   c.online.onRecovered(() => unawaited(connect()));
   unawaited(connect());
+}
+
+/// Applies the vetoes/dislikes that won the snapshot merge to the DJ feedback
+/// already persisted on this device.
+Future<void> _applyVetoes(
+  AppController controller,
+  List<SnapshotItem> items,
+) async {
+  final wantedTracks = <String, Track>{};
+  final wantedArtists = <String, String>{};
+  for (final item in items) {
+    if (item.deleted) continue;
+    final type = item.payload['type'];
+    if (type == 'track') {
+      final id = item.payload['track_id'];
+      if (id is! String || id.isEmpty) continue;
+      wantedTracks[id] = Track(
+        id: id,
+        title: item.payload['title'] is String
+            ? item.payload['title']! as String
+            : id,
+        artist: item.payload['artist'] is String
+            ? item.payload['artist']! as String
+            : '',
+      );
+    } else if (type == 'artist') {
+      final artist = item.payload['artist'];
+      if (artist is! String || artist.trim().isEmpty) continue;
+      wantedArtists[artist.trim().toLowerCase()] = artist.trim();
+    }
+  }
+  for (final track in controller.dislikedTracks) {
+    if (!wantedTracks.containsKey(track.id)) {
+      await controller.undoDislike(track);
+    }
+  }
+  for (final entry in wantedTracks.entries) {
+    if (!controller.dislikedTracks.any((track) => track.id == entry.key)) {
+      await controller.dislikeTrack(entry.value);
+    }
+  }
+  for (final artist in controller.vetoedArtists) {
+    if (!wantedArtists.containsKey(artist.trim().toLowerCase())) {
+      await controller.undoVetoArtist(artist);
+    }
+  }
+  for (final artist in wantedArtists.values) {
+    if (!controller.vetoedArtists.any(
+      (current) => current.trim().toLowerCase() == artist.toLowerCase(),
+    )) {
+      await controller.vetoArtist(artist);
+    }
+  }
 }
 
 /// Downloads the public avatar PNG (https only, ≤ 64 KiB).

@@ -38,17 +38,11 @@ export const TABLE_POLICIES = {
     update: "Own user_id only.",
     delete: "Expiry cron only.",
   },
-  sync_items: {
+  sync_snapshots: {
     read: "Own user_id only.",
     insert: "Own user_id only.",
     update: "Own user_id only.",
-    delete: "Own user_id only, or the retention cron for tombstones.",
-  },
-  sync_seq: {
-    read: "Own user_id only.",
-    insert: "Own user_id only.",
-    update: "Own user_id only.",
-    delete: "No route; removed with the profile.",
+    delete: "Own user_id only; removed with the profile.",
   },
   jam_rooms: {
     read: "Anyone who knows the code (the code is the capability).",

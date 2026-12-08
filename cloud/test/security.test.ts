@@ -55,12 +55,12 @@ describe("HTTP security defaults", () => {
   it("returns 404 for unknown routes and 405 for wrong methods", async () => {
     const token = await signSessionToken(keys, "user_routes");
     expect((await api("/nope", { token })).status).toBe(404);
-    const wrongMethod = await api("/sync", {
+    const wrongMethod = await api("/sync/snapshot", {
       method: "DELETE",
       token,
     });
     expect(wrongMethod.status).toBe(405);
-    expect(wrongMethod.headers.get("Allow")).toBe("GET, POST");
+    expect(wrongMethod.headers.get("Allow")).toBe("GET, PUT");
   });
 
   it("does not accept a query token outside the WebSocket route", async () => {
@@ -89,20 +89,13 @@ describe("HTTP security defaults", () => {
       }),
       api("/friends/requests/request-id/accept", { method: "POST", token }),
       api("/friends/user_other", { method: "DELETE", token }),
-      api("/sync", {
-        method: "POST",
+      api("/sync/snapshot", {
+        method: "PUT",
         token,
-        body: {
-          items: [
-            {
-              kind: "favorites",
-              item_id: "x",
-              payload: {},
-              updated_at: 1,
-              device_id: "d",
-              deleted: false,
-            },
-          ],
+        rawBytes: new Uint8Array([1, 2, 3]),
+        headers: {
+          "Content-Type": "application/gzip",
+          "If-Match": "0",
         },
       }),
       api("/jam/rooms", { method: "POST", token }),

@@ -7,8 +7,11 @@ compatibility_date = "2026-08-01"
 workers_dev = true
 
 [vars]
-# Discord API origin used once per sign-in to read /users/@me.
+# Discord API origin used once per sign-in to read /oauth2/@me.
 DISCORD_API_BASE = "https://discord.com/api"
+# Discord Application ID. Sign-in rejects tokens minted for another app.
+# Replace before deploying; an empty value fails closed with 500.
+DISCORD_CLIENT_ID = "000000000000000000"
 # SESSION_SIGNING_KEY is a secret (at least 32 bytes), not a var:
 #   npx wrangler secret put SESSION_SIGNING_KEY
 

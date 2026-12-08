@@ -4,14 +4,15 @@ import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/shared/widgets/undo_snackbar.dart';
 import 'package:aurora_music/features/account/presentation/account_avatar.dart';
 import 'package:aurora_music/features/account/data/account_service.dart';
+import 'package:aurora_music/features/account/data/request_budget.dart';
 
 String syncAgo(DateTime? at, [DateTime? now]) {
-  if (at == null) return 'Aún sin sincronizar';
+  if (at == null) return 'Última sincronización: pendiente';
   final d = (now ?? DateTime.now()).difference(at);
-  if (d.inSeconds < 60) return 'Sincronizado hace un momento';
-  if (d.inMinutes < 60) return 'Sincronizado hace ${d.inMinutes} min';
-  if (d.inHours < 24) return 'Sincronizado hace ${d.inHours} h';
-  return 'Sincronizado hace ${d.inDays} d';
+  if (d.inSeconds < 60) return 'Última sincronización: hace un momento';
+  if (d.inMinutes < 60) return 'Última sincronización: hace ${d.inMinutes} min';
+  if (d.inHours < 24) return 'Última sincronización: hace ${d.inHours} h';
+  return 'Última sincronización: hace ${d.inDays} d';
 }
 
 /// Account section: Discord sign-in (OAuth + PKCE), sync status and sign-out.
@@ -76,11 +77,13 @@ class _AccountSettingsState extends State<AccountSettings> {
   Widget _signedIn(AccountService accounts, AccountProfile profile) {
     final c = widget.controller;
     final sync = c.sync;
+    final paused = sync?.paused ?? false;
     final status = sync == null
         ? ''
         : sync.syncing
         ? 'Sincronizando…'
-        : sync.lastError ?? syncAgo(sync.lastSync);
+        : sync.lastError ??
+              (paused ? CloudBudgetExceeded.message : syncAgo(sync.lastSync));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -113,9 +116,13 @@ class _AccountSettingsState extends State<AccountSettings> {
           runSpacing: 8,
           children: [
             OutlinedButton.icon(
-              onPressed: sync == null || sync.syncing ? null : sync.syncNow,
+              onPressed: sync == null || sync.syncing || paused
+                  ? null
+                  : sync.syncNow,
               icon: const Icon(Icons.sync_rounded),
-              label: const Text('Sincronizar ahora'),
+              label: Text(
+                paused ? 'En pausa hasta mañana' : 'Sincronizar ahora',
+              ),
             ),
             OutlinedButton.icon(
               onPressed: _busy || c.profileAvatar == null

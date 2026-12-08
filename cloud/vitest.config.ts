@@ -20,6 +20,7 @@ export default defineConfig({
           TEST_MIGRATIONS: migrations,
           SESSION_SIGNING_KEY:
             "aurora-test-session-signing-key-at-least-32-bytes-long",
+          DISCORD_CLIENT_ID: "123456789012345678",
           DISCORD_API_BASE: "https://discord.test/api",
         },
       },

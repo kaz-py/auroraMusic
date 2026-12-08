@@ -1,16 +1,24 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:aurora_music/features/account/data/cloud_http.dart';
 import 'package:aurora_music/features/account/domain/auth_service.dart';
 
 /// One HTTP request captured by [FakeCloudHttp].
 class FakeCloudCall {
-  FakeCloudCall(this.method, this.url, this.headers, this.body);
+  FakeCloudCall(
+    this.method,
+    this.url,
+    this.headers,
+    this.body, {
+    this.bodyBytes,
+  });
   final String method;
   final Uri url;
   final Map<String, String> headers;
   final String? body;
+  final Uint8List? bodyBytes;
 
   Map<String, dynamic>? get json {
     try {
@@ -36,6 +44,28 @@ class FakeCloudHttp implements CloudHttpTransport {
     Duration timeout = const Duration(seconds: 20),
   }) {
     final call = FakeCloudCall(method, url, headers, body);
+    calls.add(call);
+    final resolved = handler;
+    if (resolved == null) throw StateError('unexpected $method $url');
+    return resolved(call);
+  }
+
+  @override
+  Future<CloudHttpResponse> sendBytes(
+    String method,
+    Uri url, {
+    Map<String, String> headers = const {},
+    required List<int> body,
+    Duration timeout = const Duration(seconds: 20),
+  }) {
+    final bytes = Uint8List.fromList(body);
+    final call = FakeCloudCall(
+      method,
+      url,
+      headers,
+      utf8.decode(bytes, allowMalformed: true),
+      bodyBytes: bytes,
+    );
     calls.add(call);
     final resolved = handler;
     if (resolved == null) throw StateError('unexpected $method $url');

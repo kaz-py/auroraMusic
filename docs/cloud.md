@@ -11,6 +11,7 @@ describes the HTTP/WS contract the Flutter client implements.
 cloud/
   migrations/0001_init.sql   base D1 schema, CHECK constraints and FKs
   migrations/0002_sessions.sql  rotating refresh sessions
+  migrations/0003_sync_snapshots.sql  one versioned sync file per user
   src/index.ts               Worker entry: auth routes + API routes + cron
   src/router.ts              path matching, auth gate, per-user rate limit
   src/auth/                  Discord call, HS256 session tokens, token hashing
@@ -45,13 +46,15 @@ To deploy for real:
 2. Put its id in `wrangler.toml` (`[[d1_databases]] database_id`).
 3. Set `DISCORD_API_BASE` if you need a proxy; the default is
    `https://discord.com/api`.
-4. Store the session signing secret (at least 32 random bytes):
+4. Put the Discord Application ID in `[vars] DISCORD_CLIENT_ID`. Sign-in fails
+   closed with `500` while it is empty.
+5. Store the session signing secret (at least 32 random bytes):
    `npx wrangler secret put SESSION_SIGNING_KEY`.
-5. Apply the schema, including the sessions migration:
+6. Apply the schema, including the sessions and snapshot migrations:
    `npm run db:migrate:remote`.
-6. Create the Discord application described below and configure the client id
+7. Create the Discord application described below and configure the client id
    in the Flutter build.
-7. `npm run deploy`.
+8. `npm run deploy`.
 
 ### Discord application
 
@@ -87,10 +90,12 @@ Discord authorization:
 4. The app sends the Discord access token once to `POST /v1/auth/discord`
    (JSON `{access_token, device_label?}`).
 
-The Worker calls `GET https://discord.com/api/users/@me`, rejects non-200,
-upserts the profile (`user_id = discord:<id>`, `username = global_name ??
-username` sanitized to the profile rules, avatar URL from the Discord CDN) and
-returns its own session:
+The Worker calls `GET https://discord.com/api/oauth2/@me`, rejects non-200 and
+requires `application.id === DISCORD_CLIENT_ID`, the `identify` scope and an
+`expires` timestamp in the future. This prevents a token minted for another
+Discord application from signing in as that user. It then upserts the profile
+(`user_id = discord:<id>`, `username = global_name ?? username` sanitized to the
+profile rules, avatar URL from the Discord CDN) and returns its own session:
 
 ```json
 {
@@ -127,9 +132,10 @@ need an extra `PUT /me`; `PUT /me` remains available to edit it.
 
 ## API
 
-All request and response bodies are JSON. Unknown body fields are rejected.
-Bodies are capped at 64 KiB, except `POST /sync` (512 KiB) so a batch may carry
-large playlists. `POST`/`PUT` require `Content-Type: application/json`.
+Most request and response bodies are JSON, and unknown body fields are
+rejected. JSON bodies are capped at 64 KiB. `GET/PUT /sync/snapshot` use an
+`application/gzip` body (up to 1 MiB); every other `POST`/`PUT` requires
+`Content-Type: application/json`.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -149,8 +155,9 @@ large playlists. `POST`/`PUT` require `Content-Type: application/json`.
 | GET | `/messages/:friendId?before=&limit=` | ≤50, newest first |
 | POST | `/messages/:friendId` | `{kind, body}`; `body` is a string |
 | PUT | `/presence` | `{status, track?}`; TTL 5 min |
-| GET | `/sync?since=&limit=` | items with `seq > since`, limit ≤500 |
-| POST | `/sync` | `{items:[≤200]}` |
+| GET | `/sync/snapshot` | own gzip snapshot + version headers, `204` if none |
+| PUT | `/sync/snapshot` | gzip body, `If-Match: <version>` |
+| POST | `/sync/snapshot/restore-previous` | swap current and previous snapshot |
 | POST | `/jam/rooms` | creates a room, returns `{code}` |
 | GET | `/jam/rooms/:code/ws` | WebSocket upgrade |
 
@@ -168,30 +175,47 @@ shown in `GET /friends` while younger than 5 minutes.
 
 ### Sync
 
-Each item is:
+The server keeps one gzip file per user (`sync_snapshots`), not one row per
+library item. It never decodes the file; the client owns the format and the
+merge rules. Tag `format: 1` means:
 
 ```json
 {
-  "kind": "favorites|playlists|history|taste|vetoes|settings",
-  "item_id": "1..64 safe characters",
-  "payload": {},
-  "updated_at": 1730000000000,
-  "device_id": "device-a",
-  "deleted": false
+  "format": 1,
+  "items": {
+    "favorites:<track-id>": {
+      "kind": "favorites|playlists|history|taste|vetoes|settings",
+      "id": "<item-id>",
+      "payload": {},
+      "updatedAt": 1730000000000,
+      "deviceId": "device-a",
+      "deleted": false
+    }
+  }
 }
 ```
 
-* Last-write-wins by `(updated_at, device_id)`; on equal timestamps the larger
-  `device_id` wins. The server never invents `updated_at`.
-* Every accepted write stores the user's next `seq` on the row. `GET /sync`
-  returns rows ordered by `seq` plus `{items, next, seq}`:
-  `next` is the last returned seq (pass it as `since`), `seq` is the current
-  server cursor. Sequence numbers can have gaps; they are a cursor, not a
-  count.
-* Payload caps: favorites 4 KiB, playlists 512 KiB, everything else 16 KiB.
-* Server trims per user: favorites 10 000, playlists 300, history 500 newest.
-* Tombstones (`deleted: true`) are kept for 90 days so a deletion propagates,
-  then removed by cron.
+* `GET /sync/snapshot` returns `204` when the user has no snapshot, or `200`
+  with `Content-Type: application/gzip` and the metadata headers
+  `ETag`/`X-Snapshot-Version`, `X-Snapshot-Updated-At` and
+  `X-Snapshot-Device-Id`. `If-None-Match: <version>` returns `304` without
+  sending the body.
+* `PUT /sync/snapshot` requires `Content-Type: application/gzip`, an
+  `If-Match: <version>` header (`0` for the first upload) and an optional
+  `X-Device-Id`. It stores the new file with version + 1 and returns
+  `{version, updatedAt, deviceId}`. A stale version returns `412` with
+  `{error: "version_mismatch", version}`; the client re-downloads, merges and
+  retries.
+* The previous file is kept in `prev_*`. `POST
+  /sync/snapshot/restore-previous` swaps both (version + 1), for a corrupted
+  upload.
+* The body cap is 1 MiB, checked against `Content-Length` and while streaming.
+  One `PUT` writes one snapshot row; the owner predicate makes another user's
+  snapshot unreachable.
+* Last-write-wins by `updatedAt`, then the larger `deviceId` on a tie. The
+  client merges favorites, playlists, the newest 500 history entries, taste,
+  DJ vetoes and settings. Tombstones (`deleted: true`) are kept 90 days, then
+  dropped during a merge.
 
 ## Emulated row-level security
 
@@ -259,12 +283,10 @@ Cloudflare Workers Free (as of this backend):
 The code is designed for **fewer than 300 requests per active user per day**.
 A normal client wakes up a handful of times per hour, not every minute:
 
-* Sync pull at start and every 30 minutes only while in the foreground,
-  roughly 20/day during a long session.
+* One snapshot download at start, one best-effort upload when the app pauses
+  or closes, plus the «Sincronizar ahora» button. No polling and no timers.
 * Presence at most every 2 minutes while the app is in the foreground (a
   4-hour session is about 120 writes); pause it when the app is hidden.
-* Sync push debounced 5 minutes, so a listening session produces a few
-  batches, not one per track.
 * Signaling only while a Jam is being established.
 
 At that budget 100 000 Workers requests/day covers roughly 300+ active users.
@@ -277,7 +299,7 @@ Worst-case caps below are hard ceilings, not expected traffic.
 | Jam room creation burst | 5/min/user | `RATE_ROOMS` binding |
 | Jam rooms | 5/hour and 20/day/user | D1 `jam_rooms` + `usage_daily` |
 | Messages sent | 200/day/user | `usage_daily.messages` |
-| Sync POSTs | 300/day/user | `usage_daily.writes` |
+| Snapshot PUTs | 20/day/user | `usage_daily.writes` |
 | Unauthenticated failures | 20/min/IP | `RATE_UNAUTH` binding |
 
 `usage_daily` is one row per user per UTC day
@@ -292,23 +314,29 @@ cap costs no extra read. Over-limit writes return `429` with `Retry-After` and:
 
 Daily counters reset at 00:00 UTC. Rate Limiting bindings are approximate and
 per Cloudflare location; D1 daily counters are the strict backstop. The daily
-cron deletes expired messages, presence, rooms and Jam invites, tombstones
-older than 90 days, and `usage_daily` rows older than 7 days.
+cron deletes expired messages, presence, rooms, Jam invites and `usage_daily`
+rows older than 7 days.
 
 ## Client rules
 
-1. **Push** after a 5-minute debounce, at most 200 items per POST. Do not push
-   on every favorite or playback.
-2. **Pull** on app start and every 30 minutes in the foreground. Never pull in
-   the background. Resume with `since=<next>` and stop when `items` is empty.
-3. **Presence** at most every 2 minutes while the app is in the foreground.
-4. **Jam**: keep the signaling WebSocket open only until WebRTC reports
+1. **Download** the snapshot once after sign-in restore. Send
+   `If-None-Match: <last-version>`; a `304` means local data is already current.
+2. **Merge** the remote items into the local `sync_meta` data with
+   `(updatedAt, deviceId)` last-write-wins. Upload only when the merged result
+   differs from the remote file, using `If-Match`; on `412`, repeat once
+   (maximum three attempts).
+3. **Upload** at most 10 and download at most 20 times per day per device,
+   persisted in preferences; when a cap is reached the UI shows
+   «Sincronización en pausa hasta mañana» and disables the button. Upload best
+   effort on pause/close with a short timeout.
+4. **Presence** at most every 2 minutes while the app is in the foreground.
+5. **Jam**: keep the signaling WebSocket open only until WebRTC reports
    `connected`, then close it. Send `connected` first so the server also drops
    the membership row. Signaling messages are capped at 16 KiB; send SDP/ICE
    individually, not whole queues.
-5. **Messages**: do not poll; fetch a conversation when opened and page with
+6. **Messages**: do not poll; fetch a conversation when opened and page with
    `before`.
-6. **Errors**: `429` includes `Retry-After`; back off. `401` means the Aurora
+7. **Errors**: `429` includes `Retry-After`; back off. `401` means the Aurora
    session must be refreshed once, then sign out. `409 profile_required` means
    `PUT /me` is needed.
 
@@ -335,7 +363,8 @@ Object storage. Coverage includes:
   suffix, Discord 401 → 401, refresh rotation and replay revocation, logout,
   ten-session cap, auth rate limit.
 * Profiles, search, friend request lifecycle, messages and TTLs, presence,
-  sync conflicts/trims/caps, cron cleanup.
+  snapshot version conflicts (412), revalidation (304), restore, size cap,
+  daily cap, cron cleanup.
 * Isolation: another user cannot read, accept, delete, message or sync data
   belonging to the first user, including by passing their ids.
 * Jam: room creation, WebSocket relay, host-only kick, spoofed `from`,
