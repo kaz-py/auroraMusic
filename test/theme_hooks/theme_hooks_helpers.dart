@@ -28,3 +28,21 @@ void expectCoversAllThemes(Map<AuroraThemeKind, Object> registry) {
     expect(registry.containsKey(kind), isTrue, reason: 'missing $kind');
   }
 }
+
+/// Asserts every theme's `buildPage` returns the default layout [T].
+void defaultLayoutTest<D, T extends Widget, H>(
+  String name,
+  Map<AuroraThemeKind, H> registry,
+  Widget Function(H theme, BuildContext context) build,
+) {
+  testWidgets('every $name theme renders the default layout', (tester) async {
+    expectCoversAllThemes(registry as Map<AuroraThemeKind, Object>);
+    for (final kind in AuroraThemeKind.values) {
+      final widget = await buildWithContext<Widget>(
+        tester,
+        (context) => build(registry[kind] as H, context),
+      );
+      expect(widget, isA<T>(), reason: '$kind');
+    }
+  });
+}

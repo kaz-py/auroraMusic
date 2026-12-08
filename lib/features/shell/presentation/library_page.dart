@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/core/source_backend.dart';
-import 'package:aurora_music/features/library/application/follow_service.dart';
 import 'package:aurora_music/shared/theme/slush_theme.dart';
 import 'package:aurora_music/shared/widgets/slush_pages.dart';
 import 'package:aurora_music/shared/widgets/follow_widgets.dart';
@@ -13,49 +12,22 @@ import 'package:aurora_music/features/library/presentation/playlist_views/playli
 import 'package:aurora_music/features/library/presentation/playlist_views/playlist_photo_menu.dart';
 import 'package:aurora_music/features/library/presentation/playlist_views/playlist_view_mode.dart';
 import 'package:aurora_music/shared/widgets/track_actions.dart';
-import 'package:aurora_music/shared/widgets/shell_callbacks.dart';
 import 'package:aurora_music/shared/widgets/shell_empty_state.dart';
 import 'package:aurora_music/shared/widgets/shell_page_layout.dart';
 import 'package:aurora_music/shared/widgets/shell_track_tile.dart';
+import 'package:aurora_music/features/shell/presentation/library_page_data.dart';
 
 /// Library section: either the list of playlists and likes, or the detail of
 /// the selected playlist / liked songs.
-class ShellLibraryPage extends StatelessWidget {
-  const ShellLibraryPage({
-    super.key,
-    required this.controller,
-    required this.followService,
-    required this.playlist,
-    required this.likesSelected,
-    required this.onClearSelection,
-    required this.onSelectLikes,
-    required this.onSelectPlaylist,
-    required this.onImportSpotify,
-    required this.onCreatePlaylist,
-    required this.onOpenEntry,
-    required this.askText,
-    required this.confirm,
-    required this.onSelectMatch,
-  });
+class LibraryDefaultLayout extends StatelessWidget {
+  const LibraryDefaultLayout({super.key, required this.data});
 
-  final AppController controller;
-  final FollowService followService;
-  final MusicPlaylist? playlist;
-  final bool likesSelected;
-  final VoidCallback onClearSelection;
-  final VoidCallback onSelectLikes;
-  final ValueChanged<MusicPlaylist> onSelectPlaylist;
-  final VoidCallback onImportSpotify;
-  final VoidCallback onCreatePlaylist;
-  final ValueChanged<SearchEntry> onOpenEntry;
-  final ShellAskText askText;
-  final ShellConfirm confirm;
-  final ValueChanged<Track> onSelectMatch;
+  final LibraryPageData data;
 
   @override
   Widget build(BuildContext context) {
-    final c = controller;
-    if (playlist != null || likesSelected) {
+    final c = data.controller;
+    if (data.playlist != null || data.likesSelected) {
       return _detail(context, c);
     }
     final column = Column(
@@ -86,12 +58,12 @@ class ShellLibraryPage extends StatelessWidget {
                   runSpacing: 8,
                   children: [
                     FilledButton.icon(
-                      onPressed: c.busy ? null : onImportSpotify,
+                      onPressed: c.busy ? null : data.onImportSpotify,
                       icon: const Icon(Icons.library_add_outlined),
                       label: const Text('Importar de Spotify'),
                     ),
                     OutlinedButton.icon(
-                      onPressed: onCreatePlaylist,
+                      onPressed: data.onCreatePlaylist,
                       icon: const Icon(Icons.add),
                       label: const Text('Crear lista'),
                     ),
@@ -102,7 +74,7 @@ class ShellLibraryPage extends StatelessWidget {
               if (isSlush(context)) ...[
                 SlushLikesCard(
                   count: c.favoriteIds.length,
-                  onTap: onSelectLikes,
+                  onTap: data.onSelectLikes,
                 ),
                 const SizedBox(height: 18),
               ] else
@@ -111,13 +83,13 @@ class ShellLibraryPage extends StatelessWidget {
                   title: const Text('Me gusta'),
                   subtitle: Text('${c.favoriteIds.length} canciones'),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: onSelectLikes,
+                  onTap: data.onSelectLikes,
                 ),
               FollowedArtistsSection(
                 showArtists: false,
-                service: followService,
+                service: data.followService,
                 onOpenArtist: (_) {},
-                onOpenRelease: (release) => onOpenEntry(release.entry),
+                onOpenRelease: (release) => data.onOpenEntry(release.entry),
               ),
               if (c.playlists.isEmpty)
                 const ShellEmptyState(
@@ -126,11 +98,11 @@ class ShellLibraryPage extends StatelessWidget {
                   message: 'Crea una lista y reúne tus canciones favoritas.',
                 ),
               if (c.playlists.isNotEmpty)
-                PlaylistShelf(controller: c, onOpen: onSelectPlaylist),
+                PlaylistShelf(controller: c, onOpen: data.onSelectPlaylist),
               FollowedArtistsSection(
                 showNews: false,
-                service: followService,
-                onOpenArtist: (artist) => onOpenEntry(
+                service: data.followService,
+                onOpenArtist: (artist) => data.onOpenEntry(
                   SearchEntry(
                     kind: SearchKind.artists,
                     browseId: artist.browseId,
@@ -138,7 +110,7 @@ class ShellLibraryPage extends StatelessWidget {
                     artworkUrl: artist.imageUrl,
                   ),
                 ),
-                onOpenRelease: (release) => onOpenEntry(release.entry),
+                onOpenRelease: (release) => data.onOpenEntry(release.entry),
               ),
             ],
           ),
@@ -149,17 +121,17 @@ class ShellLibraryPage extends StatelessWidget {
   }
 
   Widget _detail(BuildContext context, AppController c) {
-    final current = likesSelected
+    final current = data.likesSelected
         ? null
-        : c.playlists.where((item) => item.id == playlist!.id).firstOrNull;
-    if (!likesSelected && current == null) {
+        : c.playlists.where((item) => item.id == data.playlist!.id).firstOrNull;
+    if (!data.likesSelected && current == null) {
       return const ShellEmptyState(
         icon: Icons.queue_music,
         title: 'Esta lista ya no existe',
         message: 'Selecciona otra lista de tu biblioteca.',
       );
     }
-    final items = likesSelected
+    final items = data.likesSelected
         ? c.tracks.where((track) => c.favoriteIds.contains(track.id)).toList()
         : current!.trackIds
               .map(
@@ -174,11 +146,11 @@ class ShellLibraryPage extends StatelessWidget {
         runSpacing: 8,
         children: [
           TextButton.icon(
-            onPressed: onClearSelection,
+            onPressed: data.onClearSelection,
             icon: const Icon(Icons.arrow_back),
             label: const Text('Todas las listas'),
           ),
-          if (likesSelected)
+          if (data.likesSelected)
             Text('Me gusta', style: Theme.of(context).textTheme.titleMedium),
           if (items.isNotEmpty) TrackBatchButtons(controller: c, tracks: items),
           if (current != null) ...[
@@ -201,7 +173,7 @@ class ShellLibraryPage extends StatelessWidget {
                     child: Tooltip(
                       message: 'Cambiar foto',
                       child: GestureDetector(
-                        key: const ValueKey('playlist-cover-camera'),
+                        key: const ValueKey('data.playlist-cover-camera'),
                         onTap: () => changePlaylistPhoto(context, c, current),
                         child: const CircleAvatar(
                           radius: 12,
@@ -219,21 +191,21 @@ class ShellLibraryPage extends StatelessWidget {
               ),
             ),
             OutlinedButton.icon(
-              key: const ValueKey('playlist-change-photo'),
+              key: const ValueKey('data.playlist-change-photo'),
               onPressed: () => changePlaylistPhoto(context, c, current),
               icon: const Icon(Icons.photo_outlined),
               label: const Text('Cambiar foto'),
             ),
             if (current.photoPath != null)
               TextButton(
-                key: const ValueKey('playlist-remove-photo'),
+                key: const ValueKey('data.playlist-remove-photo'),
                 onPressed: () => c.setPlaylistPhoto(current, null),
                 child: const Text('Quitar foto'),
               ),
             PlaylistSendButton(controller: c, playlist: current),
             OutlinedButton(
               onPressed: () async {
-                final name = await askText(
+                final name = await data.askText(
                   'Renombrar lista',
                   'Nombre',
                   initial: current.name,
@@ -244,12 +216,12 @@ class ShellLibraryPage extends StatelessWidget {
             ),
             TextButton(
               onPressed: () async {
-                if (await confirm(
+                if (await data.confirm(
                   'Eliminar lista',
                   'Se eliminará «${current.name}». Tus archivos permanecerán en la biblioteca.',
                 )) {
                   c.deletePlaylist(current);
-                  onClearSelection();
+                  data.onClearSelection();
                 }
               },
               child: const Text('Eliminar'),
@@ -266,11 +238,13 @@ class ShellLibraryPage extends StatelessWidget {
           SizedBox(
             height: 320,
             child: ShellEmptyState(
-              icon: likesSelected ? Icons.favorite_border : Icons.playlist_add,
-              title: likesSelected
+              icon: data.likesSelected
+                  ? Icons.favorite_border
+                  : Icons.playlist_add,
+              title: data.likesSelected
                   ? 'Aún no hay canciones que te gusten'
                   : 'Esta lista está esperando música',
-              message: likesSelected
+              message: data.likesSelected
                   ? 'Marca una canción con Me gusta para verla aquí.'
                   : 'Añade canciones desde el menú de cualquier resultado o canción.',
             ),
@@ -294,7 +268,7 @@ class ShellLibraryPage extends StatelessWidget {
                       track: v[i - 1],
                       items: v,
                       playlist: current,
-                      onSelectMatch: onSelectMatch,
+                      onSelectMatch: data.onSelectMatch,
                     ),
             )
           : ReorderableListView.builder(
@@ -309,7 +283,7 @@ class ShellLibraryPage extends StatelessWidget {
                 track: v[i],
                 items: v,
                 playlist: current,
-                onSelectMatch: onSelectMatch,
+                onSelectMatch: data.onSelectMatch,
               ),
             ),
     );

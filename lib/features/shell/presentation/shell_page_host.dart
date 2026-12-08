@@ -20,7 +20,8 @@ import 'package:aurora_music/features/studio/presentation/equalizer_panel.dart';
 import 'package:aurora_music/features/studio/presentation/studio_page.dart';
 import 'package:aurora_music/features/downloads/presentation/video_downloads_page.dart';
 import 'package:aurora_music/features/playback/presentation/vinyl_player.dart';
-import 'package:aurora_music/features/shell/presentation/library_page.dart';
+import 'package:aurora_music/features/shell/presentation/library_theme.dart';
+import 'package:aurora_music/features/shell/presentation/library_page_data.dart';
 import 'package:aurora_music/features/search/presentation/search_theme.dart';
 import 'package:aurora_music/features/search/presentation/search_page_data.dart';
 import 'package:aurora_music/shared/widgets/shell_callbacks.dart';
@@ -269,18 +270,20 @@ class ShellPageHost extends StatelessWidget {
   );
 
   Widget _library(AppController c) => ShellLibraryPage(
-    controller: c,
-    followService: follow,
-    playlist: playlist,
-    likesSelected: likesSelected,
-    onClearSelection: actions.clearSelection,
-    onSelectLikes: actions.selectLikes,
-    onSelectPlaylist: actions.selectPlaylist,
-    onImportSpotify: actions.importSpotify,
-    onCreatePlaylist: actions.createPlaylist,
-    onOpenEntry: actions.openEntry,
-    askText: actions.askText,
-    confirm: actions.confirm,
-    onSelectMatch: actions.matchSpotify,
+    data: LibraryPageData(
+      controller: c,
+      followService: follow,
+      playlist: playlist,
+      likesSelected: likesSelected,
+      onClearSelection: actions.clearSelection,
+      onSelectLikes: actions.selectLikes,
+      onSelectPlaylist: actions.selectPlaylist,
+      onImportSpotify: actions.importSpotify,
+      onCreatePlaylist: actions.createPlaylist,
+      onOpenEntry: actions.openEntry,
+      askText: actions.askText,
+      confirm: actions.confirm,
+      onSelectMatch: actions.matchSpotify,
+    ),
   );
 }
