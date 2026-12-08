@@ -127,8 +127,14 @@ void main() {
       final out = await good.getSuggestions(
         SessionContext(participants: [taste], limit: 12, seed: 1, now: now),
       );
-      expect(out.length, greaterThanOrEqualTo(8));
-      expect(out.map((s) => s.bucket).toSet().length, greaterThan(1));
+      // Only the same-artist (queen) results pass the coherence gate; the
+      // genre/playlist sources have no tags in this fake, so v2 drops them
+      // instead of filling with unrelated tracks.
+      // v2 keeps the per-artist diversity cap, so a single coherent artist
+      // yields three picks instead of six.
+      expect(out.length, 3);
+      expect(out.every((s) => s.track.artist == 'queen'), isTrue);
+      expect(out.every((s) => s.reason.isNotEmpty), isTrue);
 
       final broken = SuggestionsApi(
         memory: RecsMemory(persist: false),

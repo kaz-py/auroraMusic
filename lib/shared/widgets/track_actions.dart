@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -130,6 +132,26 @@ class TrackActions {
     _say('Sonará a continuación');
   }
 
+  /// «No me gusta»: the DJ never offers it again and it is skipped if playing.
+  Future<void> dislike(Track track) async {
+    await app.dislikeTrack(track);
+    _say(
+      'No volverá a sonar en el DJ',
+      undoLabel: 'Deshacer',
+      undo: () => unawaited(app.undoDislike(track)),
+    );
+  }
+
+  /// «No recomendar este artista»: artist veto with undo.
+  Future<void> vetoArtist(Track track) async {
+    await app.vetoArtist(track.artist);
+    _say(
+      'No recomendaremos a ${track.artist}',
+      undoLabel: 'Deshacer',
+      undo: () => unawaited(app.undoVetoArtist(track.artist)),
+    );
+  }
+
   /// Añade a la Jam activa (lotes y límites los gestiona JamController).
   void addToJam(List<Track> tracks) {
     final jam = activeJam;
@@ -209,6 +231,18 @@ class TrackActions {
         label: liked ? 'Quitar de favoritos' : 'Añadir a favoritos',
         icon: liked ? Icons.favorite : Icons.favorite_border,
         run: () => app.toggleFavorite(track),
+        disabledReason: null,
+      ),
+      (
+        label: 'No me gusta',
+        icon: Icons.thumb_down_alt_outlined,
+        run: () => dislike(track),
+        disabledReason: null,
+      ),
+      (
+        label: 'No recomendar este artista',
+        icon: Icons.person_off_outlined,
+        run: () => vetoArtist(track),
         disabledReason: null,
       ),
       (

@@ -122,6 +122,53 @@ class DjFiltersPanel extends StatelessWidget {
               'Tu biblioteca todavía no tiene géneros. Solo usamos los metadatos disponibles.',
             ),
           ),
+        if (controller.vetoedArtists.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          const Text(
+            'Artistas vetados',
+            style: TextStyle(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final artist in controller.vetoedArtists)
+                InputChip(
+                  label: Text(artist),
+                  onDeleted: () => controller.undoVetoArtist(artist),
+                  deleteButtonTooltipMessage: 'Deshacer',
+                ),
+            ],
+          ),
+        ],
+        if (controller.dislikedTracks.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          const Text(
+            'Canciones con «No me gusta»',
+            style: TextStyle(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 6),
+          for (final track in controller.dislikedTracks)
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                track.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(
+                track.artist,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: TextButton(
+                onPressed: () => controller.undoDislike(track),
+                child: const Text('Deshacer'),
+              ),
+            ),
+        ],
       ],
     );
   }

@@ -1,0 +1,21 @@
+{
+  "now_ms": 1790000000000,
+  "tracks": [
+    {"id":"a","artist":"Alpha","title":"Night Drive","genres":["synthwave"],"tags":["retro"],"decade":1980},
+    {"id":"b","artist":"Beta","title":"Morning Coffee","genres":["jazz"],"tags":["acoustic"],"decade":1990},
+    {"id":"c","artist":"Gamma","title":"Neon Signal","genres":["synthwave"],"tags":["retro"],"decade":1980},
+    {"id":"d","artist":"Delta","title":"Quiet Rain","genres":["ambient"],"tags":["calm"],"decade":2000},
+    {"id":"e","artist":"Epsilon","title":"Night Drive II","genres":["synthwave"],"tags":["retro"],"decade":1980},
+    {"id":"f","artist":"Zeta","title":"Loud Noise","genres":["metal"],"tags":["heavy"],"decade":2010}
+  ],
+  "history": [
+    {"id":"a","at_ms":1789999000000,"fraction_heard":1,"heard_seconds":200},
+    {"id":"c","at_ms":1789998000000,"fraction_heard":1,"heard_seconds":190},
+    {"id":"b","at_ms":1789997000000,"fraction_heard":1,"heard_seconds":180},
+    {"id":"d","at_ms":1789996000000,"skip":true,"fraction_heard":0.1,"heard_seconds":10}
+  ],
+  "favorites": ["a"],
+  "playlist": ["b"],
+  "dislikes": ["f"],
+  "vetoed_artists": ["Zeta"]
+}

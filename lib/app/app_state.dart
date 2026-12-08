@@ -8,6 +8,7 @@ import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/core/online_status.dart';
 import 'package:aurora_music/core/source_backend.dart';
 import 'package:aurora_music/features/dj/application/ai_dj.dart';
+import 'package:aurora_music/features/dj/application/dj_feedback.dart';
 import 'package:aurora_music/features/dj/application/dj_modes.dart';
 import 'package:aurora_music/features/dj/application/recommendations.dart';
 import 'package:aurora_music/features/dj/application/suggestions_api.dart';
@@ -203,4 +204,8 @@ class AppState {
   DjMode djMode = DjMode.discover;
   double djDiversity = djDefaultDiversity;
   bool djArtistCooldown = true;
+
+  // --- dj feedback ---
+  DjFeedback djFeedback = DjFeedback.empty;
+  List<String> djSeedArtists = const [];
 }

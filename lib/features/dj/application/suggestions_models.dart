@@ -3,9 +3,6 @@ import 'package:aurora_music/features/dj/application/ai_dj.dart';
 import 'package:aurora_music/features/dj/application/dj_modes.dart';
 import 'package:aurora_music/features/dj/application/recommendations.dart';
 
-/// Weight of artist coherence in the relevance score.
-const djCoherenceWeight = 1.2;
-
 class ParticipantTaste {
   const ParticipantTaste(this.id, this.profile, {this.weight = 1});
   final String id;
@@ -31,6 +28,7 @@ class SessionContext {
     this.seed,
     this.remember = true,
     this.heardShare,
+    this.dislikedKeys = const {},
   });
   final List<ParticipantTaste> participants;
   final DjMode mode;
@@ -51,6 +49,9 @@ class SessionContext {
   /// Share (0..1) of already-heard tracks per batch; `library` defines what
   /// counts as heard. null = no quota (Jam behavior).
   final double? heardShare;
+
+  /// Track keys the user disliked; never offered again.
+  final Set<String> dislikedKeys;
 }
 
 class Suggestion {
@@ -104,24 +105,17 @@ class SuggestionsDiagnostics {
   int picked = 0;
   double memoryTier = 1; // 1 = full window, 0 = no memory filter
   bool coherenceRelaxed = false;
+
+  /// Which ranker produced the batch; always `v2` now.
+  String ranker = 'v2';
   Map<RecBucket, int> gatheredByBucket = {};
   Map<RecBucket, int> pickedByBucket = {};
   final ladder = <String>[];
 
   @override
   String toString() =>
-      'recs gathered=$gathered(${gatheredByBucket.entries.map((e) => '${e.key.name}:${e.value}').join(',')}) '
+      'recs[$ranker] gathered=$gathered(${gatheredByBucket.entries.map((e) => '${e.key.name}:${e.value}').join(',')}) '
       'filters=$afterFilters coherence=$afterCoherence'
       '${coherenceRelaxed ? '(relaxed)' : ''} memory=$afterMemory@$memoryTier '
       'picked=$picked ladder=$ladder';
 }
-
-/// A ranked suggestion before it becomes a [Suggestion] with its comment.
-typedef RecsPick = ({
-  Track track,
-  String reason,
-  String? forParticipant,
-  RecBucket bucket,
-  double coherence,
-  String coherenceReason,
-});

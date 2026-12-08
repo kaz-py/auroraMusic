@@ -245,6 +245,7 @@ class QueueEngine {
               extraCandidates: extra,
               limit: limit,
               heardShare: djHeardShare(state.djMode),
+              dislikedKeys: state.djFeedback.dislikedKeys,
             ),
           )
           .timeout(state.refillEngineTimeout);
@@ -448,9 +449,28 @@ class QueueEngine {
     // One signal per playback: duplicate completion events must not skew taste.
     if (_djSignalGeneration == state.playGeneration) return;
     _djSignalGeneration = state.playGeneration;
+    final duration = state.jamPlaybackActive
+        ? Duration.zero
+        : ctx.audio.duration;
+    final position = state.jamPlaybackActive
+        ? Duration.zero
+        : ctx.audio.position;
+    final complete = signal == DjSignal.complete;
+    final fraction = complete
+        ? 1.0
+        : duration > Duration.zero
+        ? (position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0)
+        : 0.0;
     state.djEvents = [
       ...state.djEvents,
-      DjEvent(signal, track.id, DateTime.now(), artist: djPrimaryArtist(track)),
+      DjEvent(
+        signal,
+        track.id,
+        DateTime.now(),
+        artist: djPrimaryArtist(track),
+        heardSeconds: position.inMilliseconds / 1000,
+        fractionHeard: fraction,
+      ),
     ];
     if (state.djEvents.length > djMaxEvents) {
       state.djEvents = state.djEvents.sublist(
@@ -469,8 +489,15 @@ class QueueEngine {
 
   TasteProfile tasteProfile() {
     final byId = {for (final track in state.tracks) track.id: track};
+    final seedKeys = {
+      for (final artist in state.djSeedArtists) coherenceNorm(artist),
+    };
+    final seedTracks = [
+      for (final track in state.tracks)
+        if (seedKeys.contains(coherenceNorm(djPrimaryArtist(track)))) track,
+    ];
     return buildTasteProfile(
-      favorites: [for (final id in state.favoriteIds) ?byId[id]],
+      favorites: [for (final id in state.favoriteIds) ?byId[id], ...seedTracks],
       playlistTracks: [
         for (final id in state.playlists.expand((p) => p.trackIds).toSet())
           ?byId[id],
@@ -479,6 +506,8 @@ class QueueEngine {
       events: state.djEvents,
       known: byId,
       now: DateTime.now(),
+      disliked: state.djFeedback.disliked,
+      vetoedArtists: state.djFeedback.vetoedArtists,
     );
   }
 }

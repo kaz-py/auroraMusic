@@ -40,7 +40,9 @@ void main() {
   int searches = 0;
 
   setUp(() async {
-    app = await createTestController(tracks: [a, b, c]);
+    // The library is persisted newest-first, so seed it in reverse to keep
+    // the v2 prior order (a, b, c) this UI story expects.
+    app = await createTestController(tracks: [c, b, a]);
     searches = 0;
   });
   tearDown(() => closeTestController(app));
