@@ -183,7 +183,7 @@ const layerAllowlist = <LayerAllowlistEntry>[
     reason: 'search page opens the Spotify browser panel',
   ),
   (
-    source: 'lib/features/search/presentation/search_page.dart',
+    source: 'lib/features/search/presentation/search_page_data.dart',
     target: 'lib/features/jam/presentation/spotify_auto_add.dart',
     reason: 'search page reuses the Jam Spotify auto-add action',
   ),

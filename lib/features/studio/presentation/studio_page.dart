@@ -1,3 +1,6 @@
+import 'package:aurora_music/shared/theme/aurora_tokens.dart';
+import 'package:aurora_music/features/studio/presentation/studio_page_data.dart';
+import 'package:aurora_music/features/studio/presentation/studio_theme.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -123,7 +126,21 @@ class _StudioPageState extends State<StudioPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Focus(
+  Widget build(BuildContext context) =>
+      studioThemes[themeKindOf(context)]!.buildPage(
+        context,
+        StudioPageData(
+          createController: widget.createController,
+          library: widget.library,
+          search: widget.search,
+          onClose: widget.onClose,
+          studio: _studio,
+          buildDefault: _buildDefault,
+        ),
+      );
+
+  /// The shared layout every theme starts from.
+  Widget _buildDefault(BuildContext context) => Focus(
     autofocus: true,
     focusNode: _keyboardFocus,
     onKeyEvent: _onKey,

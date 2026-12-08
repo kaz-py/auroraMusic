@@ -20,7 +20,7 @@ export 'package:aurora_music/features/playback/presentation/mini_player/mini_pla
 export 'package:aurora_music/features/playback/presentation/mini_player/mini_player_gestures.dart'
     show MiniPlayerGestures;
 export 'package:aurora_music/shared/widgets/mini_player_model.dart'
-    show MiniPlayerActions, MiniPlayerState, MuteMemory;
+    show MiniPlayerActions, MiniPlayerQueueEntry, MiniPlayerState, MuteMemory;
 export 'package:aurora_music/features/playback/presentation/mini_player/mini_player_theme.dart'
     show MiniPlayerBuilder, MiniPlayerTheme;
 
@@ -67,6 +67,7 @@ class MiniPlayerHost extends StatelessWidget {
     this.onOpenMini,
     this.mute,
     this.themes = miniPlayerThemes,
+    this.suppressFor,
   });
 
   final AppController controller;
@@ -97,6 +98,12 @@ class MiniPlayerHost extends StatelessWidget {
   final MuteMemory? mute;
 
   final Map<String, MiniPlayerTheme> themes;
+
+  /// Lets a theme hide the floating capsule when it draws its own player
+  /// elsewhere (e.g. in a sidebar). Receives the active theme key and the
+  /// [rail] flag; `null` (the default) never suppresses.
+  final bool Function(BuildContext context, String kind, {required bool rail})?
+  suppressFor;
 
   /// Clave del tema vigente según el `ThemeData` activo.
   static String kindOf(BuildContext context) => themeKindOf(context).name;
@@ -132,6 +139,9 @@ class MiniPlayerHost extends StatelessWidget {
         final slush = kind == 'slush';
         final mine = placementFor(slush: slush, rail: rail);
         if (mine != placement) return const SizedBox.shrink();
+        if (suppressFor?.call(context, kind, rail: rail) ?? false) {
+          return const SizedBox.shrink();
+        }
 
         final openVinyl = onOpenPlayer;
         final state = MiniPlayerState.fromController(c, jam: jam);

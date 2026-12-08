@@ -1,17 +1,9 @@
 import 'package:flutter/material.dart';
 
-import 'package:aurora_music/app/app_controller.dart';
-import 'package:aurora_music/core/desktop_shell.dart';
-import 'package:aurora_music/features/discord/application/duvet_presence.dart';
-import 'package:aurora_music/features/remote/application/remote_control_service.dart';
-import 'package:aurora_music/features/shortcuts/application/shortcut_service.dart';
 import 'package:aurora_music/shared/theme/brasa_theme.dart';
 import 'package:aurora_music/shared/theme/modern_theme.dart';
 import 'package:aurora_music/shared/theme/modern_widgets.dart';
-import 'package:aurora_music/features/updater/application/update_controller.dart';
-import 'package:aurora_music/features/voice/application/voice_command_service.dart';
 import 'package:aurora_music/features/settings/presentation/settings_layout.dart';
-import 'package:aurora_music/shared/widgets/shell_callbacks.dart';
 import 'package:aurora_music/shared/widgets/shell_chip.dart';
 import 'package:aurora_music/shared/widgets/shell_page_layout.dart';
 import 'package:aurora_music/features/settings/presentation/settings_account_sections.dart';
@@ -21,6 +13,7 @@ import 'package:aurora_music/features/settings/presentation/settings_about_secti
 import 'package:aurora_music/features/settings/presentation/settings_context.dart';
 import 'package:aurora_music/features/settings/presentation/settings_library_sections.dart';
 import 'package:aurora_music/features/settings/presentation/settings_playback_sections.dart';
+import 'package:aurora_music/features/settings/presentation/settings_page_data.dart';
 
 /// Settings tab labels, also shown by the shell scope.
 const shellSettingsTabs = [
@@ -80,60 +73,27 @@ int _settingsTabOf(String title) => switch (title) {
 
 /// Settings composition: every section builder grouped by tab and rendered by
 /// [SettingsLayout] with the active theme's titles, chips and cards.
-class ShellSettingsPage extends StatelessWidget {
-  const ShellSettingsPage({
-    super.key,
-    required this.controller,
-    required this.updates,
-    required this.voice,
-    required this.remote,
-    required this.desktop,
-    required this.duvet,
-    required this.shortcuts,
-    required this.miniWindow,
-    required this.onSetMiniWindow,
-    required this.onManageDownloads,
-    required this.onSearch,
-    required this.selectedTab,
-    required this.onSelectTab,
-    required this.expanded,
-    required this.openSerial,
-    required this.confirm,
-  });
+class SettingsDefaultLayout extends StatelessWidget {
+  const SettingsDefaultLayout({super.key, required this.data});
 
-  final AppController controller;
-  final UpdateController updates;
-  final VoiceCommandService voice;
-  final RemoteControlService remote;
-  final DesktopShell desktop;
-  final DuvetPresence duvet;
-  final ShortcutService shortcuts;
-  final bool miniWindow;
-  final ValueChanged<bool> onSetMiniWindow;
-  final VoidCallback onManageDownloads;
-  final VoidCallback onSearch;
-  final int selectedTab;
-  final ValueChanged<int> onSelectTab;
-  final Map<String, bool> expanded;
-  final int openSerial;
-  final ShellConfirm confirm;
+  final SettingsPageData data;
 
   @override
   Widget build(BuildContext context) {
     final ctx = ShellSettingsContext(
       context: context,
-      controller: controller,
-      updates: updates,
-      voice: voice,
-      remote: remote,
-      desktop: desktop,
-      duvet: duvet,
-      shortcuts: shortcuts,
-      miniWindow: miniWindow,
-      onSetMiniWindow: onSetMiniWindow,
-      onManageDownloads: onManageDownloads,
-      onSearch: onSearch,
-      confirm: confirm,
+      controller: data.controller,
+      updates: data.updates,
+      voice: data.voice,
+      remote: data.remote,
+      desktop: data.desktop,
+      duvet: data.duvet,
+      shortcuts: data.shortcuts,
+      miniWindow: data.miniWindow,
+      onSetMiniWindow: data.onSetMiniWindow,
+      onManageDownloads: data.onManageDownloads,
+      onSearch: data.onSearch,
+      confirm: data.confirm,
     );
     final allSections = <SettingsSection>[
       profileSection(ctx),
@@ -181,8 +141,8 @@ class ShellSettingsPage extends StatelessWidget {
         'Ventana, atajos, herramientas y diagnóstico.',
         'Versión de Aurora.',
       ],
-      selected: selectedTab,
-      onSelect: onSelectTab,
+      selected: data.selectedTab,
+      onSelect: data.onSelectTab,
       sections: [
         for (final s in allSections)
           SettingsSection(
@@ -193,8 +153,8 @@ class ShellSettingsPage extends StatelessWidget {
             builder: s.builder,
           ),
       ],
-      expanded: expanded,
-      openSerial: openSerial,
+      expanded: data.expanded,
+      openSerial: data.openSerial,
       sectionTitle: (title, subtitle) =>
           ShellSectionTitle(title: title, subtitle: subtitle),
       chip: (label, selected, onTap) =>

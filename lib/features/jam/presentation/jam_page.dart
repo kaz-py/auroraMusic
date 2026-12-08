@@ -1,3 +1,6 @@
+import 'package:aurora_music/shared/theme/aurora_tokens.dart';
+import 'package:aurora_music/features/jam/presentation/jam_page_data.dart';
+import 'package:aurora_music/features/jam/presentation/jam_theme.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -127,7 +130,18 @@ class _JamPageState extends State<JamPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      jamThemes[themeKindOf(context)]!.buildPage(
+        context,
+        JamPageData(
+          controller: widget.controller,
+          jam: widget.jam,
+          buildDefault: _buildDefault,
+        ),
+      );
+
+  /// The shared layout every theme starts from.
+  Widget _buildDefault(BuildContext context) {
     final c = _jam;
     final session = c?.service;
     final active =

@@ -3,13 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/core/source_backend.dart';
-import 'package:aurora_music/features/library/application/follow_service.dart';
+import 'package:aurora_music/features/search/presentation/search_page_data.dart';
 import 'package:aurora_music/shared/theme/brasa_theme.dart';
 import 'package:aurora_music/shared/theme/modern_theme.dart';
 import 'package:aurora_music/shared/theme/slush_theme.dart';
 import 'package:aurora_music/shared/widgets/artwork.dart';
 import 'package:aurora_music/shared/widgets/follow_widgets.dart';
-import 'package:aurora_music/features/jam/presentation/spotify_auto_add.dart';
 import 'package:aurora_music/features/import/presentation/spotify_browser_panel.dart';
 import 'package:aurora_music/shared/widgets/track_actions.dart';
 import 'package:aurora_music/shared/widgets/shell_chip.dart';
@@ -17,48 +16,26 @@ import 'package:aurora_music/shared/widgets/shell_empty_state.dart';
 import 'package:aurora_music/shared/widgets/shell_page_layout.dart';
 import 'package:aurora_music/shared/widgets/shell_track_tile.dart';
 
-/// Search section: source tabs (YouTube audio / Spotify metadata), the audio
-/// search pages (recent searches, results and detail) and the Spotify browser.
-class ShellSearchPage extends StatelessWidget {
-  const ShellSearchPage({
-    super.key,
-    required this.controller,
-    required this.searchController,
-    required this.searchFocus,
-    required this.spotifySearch,
-    required this.onSpotifySearchChanged,
-    required this.onSearchChanged,
-    required this.onSubmit,
-    required this.spotifyAdder,
-    required this.onImportPlaylist,
-    required this.followService,
-    required this.onSelectMatch,
-  });
+/// Default (shared) layout of the search section: source tabs (YouTube audio /
+/// Spotify metadata), the audio search pages (recent searches, results and
+/// detail) and the Spotify browser. Themes call it until they get their own.
+class SearchDefaultLayout extends StatelessWidget {
+  const SearchDefaultLayout({super.key, required this.data});
 
-  final AppController controller;
-  final TextEditingController searchController;
-  final FocusNode searchFocus;
-  final bool spotifySearch;
-  final ValueChanged<bool> onSpotifySearchChanged;
-  final VoidCallback onSearchChanged;
-  final ValueChanged<String> onSubmit;
-  final SpotifyAutoAdder spotifyAdder;
-  final VoidCallback onImportPlaylist;
-  final FollowService followService;
-  final ValueChanged<Track> onSelectMatch;
+  final SearchPageData data;
 
   @override
   Widget build(BuildContext context) {
     final chips = [
       ShellChip(
         label: 'Audio · YouTube',
-        selected: !spotifySearch,
-        onTap: () => onSpotifySearchChanged(false),
+        selected: !data.spotifySearch,
+        onTap: () => data.onSpotifySearchChanged(false),
       ),
       ShellChip(
         label: 'Metadatos · Spotify',
-        selected: spotifySearch,
-        onTap: () => onSpotifySearchChanged(true),
+        selected: data.spotifySearch,
+        onTap: () => data.onSpotifySearchChanged(true),
       ),
     ];
     final column = Column(
@@ -80,8 +57,8 @@ class ShellSearchPage extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: spotifySearch
-              ? SpotifyBrowserPanel(adder: spotifyAdder)
+          child: data.spotifySearch
+              ? SpotifyBrowserPanel(adder: data.spotifyAdder)
               : _audioSearchPage(context),
         ),
       ],
@@ -90,7 +67,7 @@ class ShellSearchPage extends StatelessWidget {
   }
 
   Widget _audioSearchPage(BuildContext context) {
-    final c = controller;
+    final c = data.controller;
     final pad = shellPagePadding(context);
     return Column(
       children: [
@@ -99,8 +76,8 @@ class ShellSearchPage extends StatelessWidget {
           Padding(
             padding: EdgeInsets.fromLTRB(pad, 8, pad, 8),
             child: TextField(
-              controller: searchController,
-              focusNode: searchFocus,
+              controller: data.searchController,
+              focusNode: data.searchFocus,
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 labelText: 'Canción, artista o enlace',
@@ -108,7 +85,7 @@ class ShellSearchPage extends StatelessWidget {
                 suffixIcon: IconButton(
                   tooltip: 'Buscar',
                   icon: const Icon(Icons.arrow_forward),
-                  onPressed: () => onSubmit(searchController.text),
+                  onPressed: () => data.onSubmit(data.searchController.text),
                 ),
                 border: isBrasa(context)
                     ? OutlineInputBorder(
@@ -119,8 +96,8 @@ class ShellSearchPage extends StatelessWidget {
                     ? null
                     : const OutlineInputBorder(),
               ),
-              onSubmitted: onSubmit,
-              onChanged: (_) => onSearchChanged(),
+              onSubmitted: data.onSubmit,
+              onChanged: (_) => data.onSearchChanged(),
             ),
           ),
         Padding(
@@ -151,7 +128,7 @@ class ShellSearchPage extends StatelessWidget {
           child: Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
-              onPressed: onImportPlaylist,
+              onPressed: data.onImportPlaylist,
               icon: const Icon(Icons.playlist_add),
               label: const Text('Importar una lista por enlace'),
             ),
@@ -168,8 +145,8 @@ class ShellSearchPage extends StatelessWidget {
                 final hasSidebar = constraints.maxWidth >= 900;
                 final results = c.searchDetail != null
                     ? _searchDetail(context, c, c.searchDetail!)
-                    : searchFocus.hasFocus &&
-                          searchController.text.trim().isEmpty
+                    : data.searchFocus.hasFocus &&
+                          data.searchController.text.trim().isEmpty
                     ? _recentSearchList(context, c)
                     : _searchResults(context, c);
                 if (!hasSidebar) return results;
@@ -227,9 +204,9 @@ class ShellSearchPage extends StatelessWidget {
                 onPressed: () => c.removeRecentSearch(query),
               ),
               onTap: () {
-                searchController.text = query;
-                searchFocus.unfocus();
-                onSubmit(query);
+                data.searchController.text = query;
+                data.searchFocus.unfocus();
+                data.onSubmit(query);
               },
             ),
       ],
@@ -305,7 +282,7 @@ class ShellSearchPage extends StatelessWidget {
                     track: c.searchResults[i],
                     items: c.searchResults,
                     searchResult: true,
-                    onSelectMatch: onSelectMatch,
+                    onSelectMatch: data.onSelectMatch,
                   );
           }
           return Padding(
@@ -390,7 +367,7 @@ class ShellSearchPage extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: FollowButton(
-              service: followService,
+              service: data.followService,
               name: entry.title,
               browseId: entry.browseId,
               imageUrl: entry.artworkUrl,
@@ -422,7 +399,7 @@ class ShellSearchPage extends StatelessWidget {
             controller: c,
             track: tracks[i - 1],
             items: tracks,
-            onSelectMatch: onSelectMatch,
+            onSelectMatch: data.onSelectMatch,
           );
         }
         return SizedBox(

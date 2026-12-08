@@ -1,3 +1,6 @@
+import 'package:aurora_music/shared/theme/aurora_tokens.dart';
+import 'package:aurora_music/features/dj/presentation/dj_discovery_page_data.dart';
+import 'package:aurora_music/features/dj/presentation/dj_discovery_theme.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -73,7 +76,19 @@ class _DjDiscoveryPageState extends State<DjDiscoveryPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
+  Widget build(BuildContext context) =>
+      djDiscoveryThemes[themeKindOf(context)]!.buildPage(
+        context,
+        DjDiscoveryPageData(
+          controller: widget.controller,
+          onSearch: widget.onSearch,
+          discovery: _discovery,
+          buildDefault: _buildDefault,
+        ),
+      );
+
+  /// The shared layout every theme starts from.
+  Widget _buildDefault(BuildContext context) => ListenableBuilder(
     listenable: _discovery,
     builder: (context, _) {
       final c = widget.controller;

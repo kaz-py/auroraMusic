@@ -13,6 +13,7 @@ import 'package:aurora_music/features/jam/presentation/jam_page.dart';
 import 'package:aurora_music/features/queue/presentation/queue_panel.dart';
 import 'package:aurora_music/features/shell/presentation/shell_chrome.dart';
 import 'package:aurora_music/features/shell/presentation/shell_sections.dart';
+import 'package:aurora_music/features/import/presentation/spotify_import_panel.dart';
 import 'package:aurora_music/features/jam/presentation/spotify_auto_add.dart';
 import 'package:aurora_music/features/downloads/presentation/downloads_studio_page.dart';
 import 'package:aurora_music/features/studio/application/studio_factory.dart';
@@ -20,8 +21,10 @@ import 'package:aurora_music/features/studio/presentation/equalizer_panel.dart';
 import 'package:aurora_music/features/studio/presentation/studio_page.dart';
 import 'package:aurora_music/features/downloads/presentation/video_downloads_page.dart';
 import 'package:aurora_music/features/playback/presentation/vinyl_player.dart';
-import 'package:aurora_music/features/shell/presentation/library_page.dart';
-import 'package:aurora_music/features/search/presentation/search_page.dart';
+import 'package:aurora_music/features/shell/presentation/library_theme.dart';
+import 'package:aurora_music/features/shell/presentation/library_page_data.dart';
+import 'package:aurora_music/features/search/presentation/search_theme.dart';
+import 'package:aurora_music/features/search/presentation/search_page_data.dart';
 import 'package:aurora_music/shared/widgets/shell_callbacks.dart';
 
 /// Shell callbacks used while composing the pages.
@@ -226,6 +229,8 @@ class ShellPageHost extends StatelessWidget {
           },
           onClose: () => actions.navigate(0),
         );
+      case spotifyImportSection:
+        return _framed(context, SpotifyImportPanel(controller: c));
       case 9:
       case 11:
         return const SizedBox.shrink();
@@ -252,32 +257,36 @@ class ShellPageHost extends StatelessWidget {
   );
 
   Widget _searchPage(AppController c) => ShellSearchPage(
-    controller: c,
-    searchController: search,
-    searchFocus: searchFocus,
-    spotifySearch: spotifySearch,
-    onSpotifySearchChanged: actions.setSpotifySearch,
-    onSearchChanged: actions.searchChanged,
-    onSubmit: actions.submitSearch,
-    spotifyAdder: adder,
-    onImportPlaylist: actions.importPlaylist,
-    followService: follow,
-    onSelectMatch: actions.matchSpotify,
+    data: SearchPageData(
+      controller: c,
+      searchController: search,
+      searchFocus: searchFocus,
+      spotifySearch: spotifySearch,
+      onSpotifySearchChanged: actions.setSpotifySearch,
+      onSearchChanged: actions.searchChanged,
+      onSubmit: actions.submitSearch,
+      spotifyAdder: adder,
+      onImportPlaylist: actions.importPlaylist,
+      followService: follow,
+      onSelectMatch: actions.matchSpotify,
+    ),
   );
 
   Widget _library(AppController c) => ShellLibraryPage(
-    controller: c,
-    followService: follow,
-    playlist: playlist,
-    likesSelected: likesSelected,
-    onClearSelection: actions.clearSelection,
-    onSelectLikes: actions.selectLikes,
-    onSelectPlaylist: actions.selectPlaylist,
-    onImportSpotify: actions.importSpotify,
-    onCreatePlaylist: actions.createPlaylist,
-    onOpenEntry: actions.openEntry,
-    askText: actions.askText,
-    confirm: actions.confirm,
-    onSelectMatch: actions.matchSpotify,
+    data: LibraryPageData(
+      controller: c,
+      followService: follow,
+      playlist: playlist,
+      likesSelected: likesSelected,
+      onClearSelection: actions.clearSelection,
+      onSelectLikes: actions.selectLikes,
+      onSelectPlaylist: actions.selectPlaylist,
+      onImportSpotify: actions.importSpotify,
+      onCreatePlaylist: actions.createPlaylist,
+      onOpenEntry: actions.openEntry,
+      askText: actions.askText,
+      confirm: actions.confirm,
+      onSelectMatch: actions.matchSpotify,
+    ),
   );
 }
