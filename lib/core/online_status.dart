@@ -51,7 +51,8 @@ class OnlineStatus extends ChangeNotifier {
   Timer? _retry;
   final _recovered = <void Function()>[];
 
-  OnlineMode get mode => !enabled || _prefs.getString(modeKey) == OnlineMode.off.name
+  OnlineMode get mode =>
+      !enabled || _prefs.getString(modeKey) == OnlineMode.off.name
       ? OnlineMode.off
       : OnlineMode.auto;
 
@@ -121,11 +122,12 @@ class OnlineStatus extends ChangeNotifier {
     if (config == null) return false; // no configuration: cloud stays off
     final client = HttpClient()..connectionTimeout = timeout;
     try {
-      final response = await (await client
-              .getUrl(config.cloudBase.resolve('/health'))
-              .timeout(timeout))
-          .close()
-          .timeout(timeout);
+      final response =
+          await (await client
+                  .getUrl(config.cloudBase.resolve('/health'))
+                  .timeout(timeout))
+              .close()
+              .timeout(timeout);
       await response.drain<void>();
       // 5xx = paused or down; any other response is a live server.
       return response.statusCode < 500;
