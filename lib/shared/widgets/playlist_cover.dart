@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/shared/widgets/artwork.dart';
-import 'package:aurora_music/features/library/presentation/playlist_views/playlist_view_mode.dart';
+import 'package:aurora_music/shared/widgets/playlist_color.dart';
 
 /// Portada de una playlist: mosaico de hasta 4 portadas, una sola, o una
 /// ilustración con degradado e inicial cuando no hay pistas.

@@ -7,9 +7,10 @@ import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/shared/theme/brasa_theme.dart';
 import 'package:aurora_music/shared/theme/modern_theme.dart';
 import 'package:aurora_music/shared/theme/slush_theme.dart';
-import 'package:aurora_music/features/library/presentation/playlist_views/playlist_cover.dart';
+import 'package:aurora_music/shared/widgets/playlist_cover.dart';
 import 'package:aurora_music/features/library/presentation/playlist_views/playlist_photo_menu.dart';
 import 'package:aurora_music/features/library/presentation/playlist_views/playlist_view_mode.dart';
+import 'package:aurora_music/shared/widgets/playlist_color.dart';
 
 /// Grid responsivo de playlists como casetes con carcasa, etiqueta y bobinas.
 class PlaylistCassettes extends StatelessWidget {
