@@ -1,18 +1,16 @@
 import 'package:flutter/foundation.dart';
 
-/// Servicios que dependen de Supabase: cuenta y sincronización en la nube,
-/// amigos y Jam por internet. **Desactivados temporalmente** (el proyecto
-/// superó el plan gratuito). Para volver a activarlos basta con poner `true`:
-/// el código sigue completo, y Aurora lo detecta y reconecta solo cuando el
-/// servidor responde. Mientras tanto la Jam por red local (QR) y la
-/// transferencia de biblioteca por QR siguen funcionando.
-const bool kSupabaseEnabled = false;
+/// Services that depend on the cloud backend: account and cloud sync, friends
+/// and online Jam. Enabled by default; a build without the `--dart-define`
+/// credentials reports a clear message and Aurora keeps working locally,
+/// including LAN Jam (QR) and library transfer by QR.
+const bool kCloudEnabled = true;
 
 bool? _testOverride;
 
-/// Lo que usa la aplicación: [kSupabaseEnabled], salvo en pruebas.
-bool get supabaseServicesEnabled => _testOverride ?? kSupabaseEnabled;
+/// What the application uses: [kCloudEnabled], except in tests.
+bool get cloudServicesEnabled => _testOverride ?? kCloudEnabled;
 
-/// Solo para pruebas: fuerza el interruptor (`null` = el valor real).
+/// Test-only override of the switch (`null` = the real value).
 @visibleForTesting
-set supabaseServicesOverride(bool? value) => _testOverride = value;
+set cloudServicesOverride(bool? value) => _testOverride = value;

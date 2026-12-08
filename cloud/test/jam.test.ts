@@ -5,10 +5,10 @@ import { resetDatabase } from "./db";
 import type { TestKeys } from "./helpers";
 import {
   api,
-  installTestJwks,
+  installTestSession,
   registerUser,
-  resetAuth,
-  signToken,
+  resetSessionAuth,
+  signSessionToken,
 } from "./helpers";
 
 const CODE_PATTERN = /^[A-HJ-NP-Z2-9]{6}$/;
@@ -73,8 +73,8 @@ describe("Jam rooms and signaling", () => {
 
   beforeEach(async () => {
     await resetDatabase();
-    resetAuth();
-    keys = (await installTestJwks()).keys;
+    resetSessionAuth();
+    keys = (await installTestSession()).keys;
     alice = await registerUser(keys, "user_alice", "alice");
     bob = await registerUser(keys, "user_bob", "bob");
     carol = await registerUser(keys, "user_carol", "carol");

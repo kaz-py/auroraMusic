@@ -41,7 +41,7 @@ SettingsSection profileSection(ShellSettingsContext ctx) {
 }
 
 SettingsSection? accountSection(ShellSettingsContext ctx) {
-  if (!supabaseServicesEnabled) return null;
+  if (!cloudServicesEnabled) return null;
   return SettingsSection(
     title: 'Cuenta',
     subtitle: 'Sincroniza tu biblioteca entre dispositivos',

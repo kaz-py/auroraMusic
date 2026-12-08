@@ -4,16 +4,14 @@ import 'package:aurora_music/features/account/data/account_service.dart';
 import 'package:aurora_music/features/friends/data/friends_data.dart';
 import 'package:aurora_music/features/friends/application/friends_service.dart';
 
-/// Amigos, ligado a la sesión de [accountServiceProvider].
+/// Friends, bound to the session of [accountServiceProvider].
 final friendsServiceProvider = ChangeNotifierProvider<FriendsService>((ref) {
   final account = ref.read(accountServiceProvider);
   return FriendsService(
     auth: account,
     currentUid: () => account.profile?.id,
-    dataFor: (uid) {
-      final client = account.client;
-      return client == null ? null : SupabaseFriendsData(client, uid);
-    },
+    dataFor: (uid) =>
+        account.api == null ? null : CloudFriendsData(account.api!),
     avatarUrl: account.avatarUrlFor,
   );
 });

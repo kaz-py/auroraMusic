@@ -52,7 +52,7 @@ const _settingsKeywords = <String, String>{
   'Last.fm': 'scrobble historial',
   'Movimiento': 'animaciones reducir',
   'Acerca de': 'versión información licencia',
-  'Servicios en línea': 'servicios en línea supabase jam modo local',
+  'Servicios en línea': 'servicios en línea nube jam modo local',
   'Transferir por QR':
       'qr red local lan pasar biblioteca dispositivo sincronizar',
 };

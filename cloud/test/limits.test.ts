@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setRateLimitersForTests } from "../src/limits";
 import {
   api,
-  installTestJwks,
-  resetAuth,
-  signToken,
+  installTestSession,
+  resetSessionAuth,
+  signSessionToken,
   type TestKeys,
 } from "./helpers";
 import { fixedLimiter, resetRateLimiters } from "./rate";
@@ -14,8 +14,8 @@ describe("rate limiting", () => {
   let keys: TestKeys;
 
   beforeEach(async () => {
-    resetAuth();
-    keys = (await installTestJwks()).keys;
+    resetSessionAuth();
+    keys = (await installTestSession()).keys;
   });
 
   afterEach(() => {
@@ -24,7 +24,7 @@ describe("rate limiting", () => {
 
   it("rejects over the general per-user budget", async () => {
     setRateLimitersForTests({ general: fixedLimiter(false) });
-    const token = await signToken(keys, "user_general");
+    const token = await signSessionToken(keys, "user_general");
     const response = await api("/me", { token });
     expect(response.status).toBe(429);
     expect(response.headers.get("Retry-After")).toBe("60");
@@ -33,7 +33,7 @@ describe("rate limiting", () => {
 
   it("rejects writes over the per-minute budget", async () => {
     setRateLimitersForTests({ write: fixedLimiter(false) });
-    const token = await signToken(keys, "user_write");
+    const token = await signSessionToken(keys, "user_write");
     const response = await api("/messages/user_other", {
       method: "POST",
       token,
@@ -45,7 +45,7 @@ describe("rate limiting", () => {
 
   it("rejects room creation over its budget", async () => {
     setRateLimitersForTests({ rooms: fixedLimiter(false) });
-    const token = await signToken(keys, "user_rooms");
+    const token = await signSessionToken(keys, "user_rooms");
     const response = await api("/jam/rooms", { method: "POST", token });
     expect(response.status).toBe(429);
     expect(await response.json()).toEqual({ error: "limit", limit: "rooms" });

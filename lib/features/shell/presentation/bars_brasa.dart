@@ -262,7 +262,7 @@ Widget brasaSidebar(StudioSidebar side, BuildContext context) {
                 tip: 'Descargas locales',
                 shortcut: key(ShortcutId.downloads, 'Ctrl+4'),
               ),
-              if (supabaseServicesEnabled)
+              if (cloudServicesEnabled)
                 tile(
                   14,
                   side.friendsBadge > 0

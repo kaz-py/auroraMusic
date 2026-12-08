@@ -9,10 +9,10 @@ import 'package:aurora_music/features/jam/application/jam_models.dart'
 import 'package:aurora_music/features/library/data/library_database.dart';
 import 'package:aurora_music/features/account/data/sync_store.dart';
 
-/// Transferencia de la biblioteca (favoritos, listas, historial y gusto del DJ)
-/// entre dos dispositivos **de la misma red**, sin pasar por el servidor en la
-/// nube: el origen muestra un QR, el destino lo escanea y baja solo lo que
-/// cambió desde la última vez. No gasta ni una petición del plan de Supabase.
+/// Library transfer (favorites, playlists, history and DJ taste) between two
+/// devices on the **same network**, without the cloud server: the source shows
+/// a QR, the target scans it and downloads only what changed since the last
+/// time. It spends no cloud quota requests.
 
 const lanSyncPrefix = 'aurora-sync:';
 const _kinds = ['favorites', 'playlists', 'history', 'taste'];

@@ -6,6 +6,7 @@ import { env } from "cloudflare:test";
  */
 export async function resetDatabase(): Promise<void> {
   await env.DB.batch([
+    env.DB.prepare("DELETE FROM sessions"),
     env.DB.prepare("DELETE FROM jam_members"),
     env.DB.prepare("DELETE FROM jam_rooms"),
     env.DB.prepare("DELETE FROM usage_daily"),

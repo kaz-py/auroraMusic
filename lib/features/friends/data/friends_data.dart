@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 
-import 'package:supabase/supabase.dart';
+import 'package:flutter/widgets.dart';
 
-/// Capa de datos de Amigos (filas crudas). La implementación real habla con
-/// Supabase; los tests usan una falsa.
+import 'package:aurora_music/features/account/data/cloud_api.dart';
+
+/// Data layer for Friends (raw rows). The real implementation talks to the
+/// Aurora Worker; tests use a fake.
 abstract class FriendsData {
   Future<List<Map<String, dynamic>>> searchProfiles(
     String prefix, {
@@ -12,9 +15,10 @@ abstract class FriendsData {
   });
   Future<List<Map<String, dynamic>>> profilesByIds(List<String> ids);
   Future<List<Map<String, dynamic>>> listRequests();
-  Future<void> insertRequest(String toId);
+  Future<void> insertRequest(String toId, {String? username});
   Future<void> setRequestStatus(String id, String status);
   Future<void> deleteRequest(String id);
+  Future<void> removeFriend(String userId);
   Future<void> insertShare(
     String toId,
     String kind,
@@ -22,8 +26,7 @@ abstract class FriendsData {
     String? note,
   );
 
-  /// Envíos en los dos sentidos, del más nuevo al más viejo. Con [peer], solo
-  /// los de esa conversación.
+  /// Sends in both directions, newest first. With [peer], only that thread.
   Future<List<Map<String, dynamic>>> listShares({
     required int limit,
     DateTime? before,
@@ -32,21 +35,57 @@ abstract class FriendsData {
   Future<void> markSeen(List<String> ids);
   Future<int> countUnseen();
 
-  /// Escucha altas/cambios dirigidos a este usuario. [onRequest] se llama con
-  /// (evento, fila) para solicitudes; [onShare] con la fila nueva. Devuelve la
-  /// función que cierra el canal.
+  /// Watches new friend requests with a slow foreground poll. Messages are not
+  /// polled (a conversation is fetched when opened). Returns the cancel handle.
   Future<Future<void> Function()> subscribe({
     required void Function(String event, Map<String, dynamic> row) onRequest,
     required void Function(Map<String, dynamic> row) onShare,
   });
 }
 
-final _uuid = RegExp(r'^[0-9a-fA-F-]{36}$');
+/// Worker-backed [FriendsData].
+///
+/// Pending requests use `GET /friends/requests`; accepted friends carry fresh
+/// presence. Messages are fetched per friend on demand (never polled), and
+/// "seen" is kept in memory as the Worker does not store it.
+class CloudFriendsData implements FriendsData {
+  CloudFriendsData(
+    this.api, {
+    bool Function()? foreground,
+    this.pollEvery = const Duration(seconds: 60),
+  }) : _foreground = foreground ?? appIsForeground;
 
-class SupabaseFriendsData implements FriendsData {
-  SupabaseFriendsData(this._client, this._uid);
-  final SupabaseClient _client;
-  final String _uid;
+  final CloudApi api;
+  final Duration pollEvery;
+  final bool Function() _foreground;
+  final _profiles = <String, Map<String, dynamic>>{};
+  final _seen = <String>{};
+  final _unseen = <String>{};
+  final _cached = <Map<String, dynamic>>[];
+  Timer? _timer;
+  bool _polling = false;
+  Set<String> _pendingIds = const {};
+  void Function(String event, Map<String, dynamic> row)? _onRequest;
+
+  String get _uid => api.auth.identity?.id ?? '';
+
+  void setForeground(bool value) {
+    if (!value) {
+      _timer?.cancel();
+      _timer = null;
+    } else {
+      _ensureTimer();
+    }
+  }
+
+  void _ensureTimer() {
+    if (_timer != null) return;
+    // The timer may keep ticking in the background; _poll() skips network
+    // calls there, and resumes on its own when the app returns to the front.
+    _timer = Timer.periodic(pollEvery, (_) {
+      if (_foreground()) unawaited(_poll());
+    });
+  }
 
   @override
   Future<List<Map<String, dynamic>>> searchProfiles(
@@ -54,50 +93,135 @@ class SupabaseFriendsData implements FriendsData {
     required String excludeId,
     int limit = 20,
   }) async {
-    // Escapa los comodines de LIKE para que el prefijo sea literal.
-    final safe = prefix.replaceAllMapped(RegExp(r'[\\%_]'), (m) => '\\${m[0]}');
-    final rows = await _client
-        .from('profiles')
-        .select('id,username,avatar_path')
-        .ilike('username', '$safe%')
-        .neq('id', excludeId)
-        .order('username')
-        .limit(limit);
-    return List<Map<String, dynamic>>.from(rows);
+    final json = await api.getJson(
+      '/users/search',
+      query: {'q': prefix.trim()},
+    );
+    final users = (json['users'] as List?)?.whereType<Map>() ?? const [];
+    return [
+      for (final user in users)
+        if (user['user_id'] is String && user['user_id'] != excludeId)
+          _cacheProfile(user),
+    ].take(limit).toList();
   }
 
   @override
-  Future<List<Map<String, dynamic>>> profilesByIds(List<String> ids) async {
-    if (ids.isEmpty) return const [];
-    final rows = await _client
-        .from('profiles')
-        .select('id,username,avatar_path')
-        .inFilter('id', ids);
-    return List<Map<String, dynamic>>.from(rows);
-  }
+  Future<List<Map<String, dynamic>>> profilesByIds(List<String> ids) async => [
+    for (final id in ids)
+      if (_profiles[id] != null) _profiles[id]!,
+  ];
 
   @override
   Future<List<Map<String, dynamic>>> listRequests() async {
-    final rows = await _client
-        .from('friend_requests')
-        .select()
-        .order('created_at', ascending: false)
-        .limit(500);
-    return List<Map<String, dynamic>>.from(rows);
+    final friends = await _friends(force: true);
+    final pending = await _pending();
+    return [
+      for (final friend in friends)
+        {
+          'id': 'friend:${friend['id']}',
+          'from_id': _uid,
+          'to_id': friend['id'],
+          'status': 'accepted',
+          'created_at': _iso(0),
+        },
+      ...pending,
+    ];
+  }
+
+  Future<List<Map<String, dynamic>>> _friends({bool force = false}) async {
+    if (!force && _cached.isNotEmpty) return _cached;
+    final json = await api.getJson('/friends');
+    final friends = (json['friends'] as List?)?.whereType<Map>() ?? const [];
+    _cached
+      ..clear()
+      ..addAll([
+        for (final friend in friends)
+          if (friend['id'] is String)
+            {
+              ..._cacheProfile({
+                'user_id': friend['id'],
+                'username': friend['username'],
+                'avatar_url': friend['avatar_url'],
+              }),
+              'presence': friend['presence'],
+            },
+      ]);
+    return _cached;
+  }
+
+  Future<List<Map<String, dynamic>>> _pending() async {
+    final json = await api.getJson('/friends/requests');
+    final requests = (json['requests'] as List?)?.whereType<Map>() ?? const [];
+    final rows = <Map<String, dynamic>>[];
+    for (final request in requests) {
+      if (request['id'] is! String) continue;
+      final other = request['other_id'];
+      if (other is String) {
+        _cacheProfile({
+          'user_id': other,
+          'username': request['other_username'],
+          'avatar_url': request['other_avatar_url'],
+        });
+      }
+      rows.add({
+        'id': request['id'],
+        'from_id': request['from_id'],
+        'to_id': request['to_id'],
+        'status': request['status'],
+        'created_at': _iso(
+          request['created_at'] is num
+              ? (request['created_at'] as num).toInt()
+              : 0,
+        ),
+      });
+    }
+    _pendingIds = {for (final row in rows) row['id'] as String};
+    return rows;
+  }
+
+  Map<String, dynamic> _cacheProfile(Map user) {
+    final id = user['user_id'] ?? user['id'];
+    final username = user['username'];
+    if (id is! String || username is! String) {
+      return {'id': id is String ? id : '', 'username': username ?? ''};
+    }
+    final avatar = user['avatar_url'];
+    final row = {
+      'id': id,
+      'username': username,
+      'avatar_path': avatar is String ? avatar : null,
+      'avatar_url': avatar is String ? avatar : null,
+    };
+    _profiles[id] = row;
+    return row;
   }
 
   @override
-  Future<void> insertRequest(String toId) => _client
-      .from('friend_requests')
-      .insert({'from_id': _uid, 'to_id': toId, 'status': 'pending'});
+  Future<void> insertRequest(String toId, {String? username}) async {
+    final name = username ?? _profiles[toId]?['username'];
+    if (name is! String || name.isEmpty) {
+      throw const CloudApiException('user_not_found', 404);
+    }
+    await api.postJson('/friends/requests', body: {'username': name});
+  }
 
   @override
-  Future<void> setRequestStatus(String id, String status) =>
-      _client.from('friend_requests').update({'status': status}).eq('id', id);
+  Future<void> setRequestStatus(String id, String status) async {
+    final action = switch (status) {
+      'accepted' => 'accept',
+      'declined' => 'decline',
+      _ => throw ArgumentError.value(status, 'status'),
+    };
+    await api.postJson('/friends/requests/$id/$action');
+  }
 
   @override
   Future<void> deleteRequest(String id) =>
-      _client.from('friend_requests').delete().eq('id', id);
+      api.deleteJson('/friends/requests/$id');
+
+  @override
+  Future<void> removeFriend(String userId) =>
+      api.deleteJson('/friends/$userId');
 
   @override
   Future<void> insertShare(
@@ -105,13 +229,15 @@ class SupabaseFriendsData implements FriendsData {
     String kind,
     Map<String, Object?> payload,
     String? note,
-  ) => _client.from('shared_tracks').insert({
-    'from_id': _uid,
-    'to_id': toId,
-    'kind': kind,
-    'track': payload,
-    'note': note,
-  });
+  ) async {
+    final body = kind == 'jam'
+        ? '${payload['code'] ?? ''}'
+        : jsonEncode({
+            ...payload,
+            if (note != null && note.isNotEmpty) 'note': note,
+          });
+    await api.postJson('/messages/$toId', body: {'kind': kind, 'body': body});
+  }
 
   @override
   Future<List<Map<String, dynamic>>> listShares({
@@ -119,76 +245,144 @@ class SupabaseFriendsData implements FriendsData {
     DateTime? before,
     String? peer,
   }) async {
-    // `peer` entra en un filtro `or` en texto: solo un uuid, sin inyección.
-    if (peer != null && !_uuid.hasMatch(peer)) {
-      throw ArgumentError.value(peer, 'peer');
+    final capped = limit.clamp(1, 50);
+    if (peer != null) {
+      return _messagesFor(peer, capped, before);
     }
-    var q = _client
-        .from('shared_tracks')
-        .select()
-        .or(
-          peer == null
-              ? 'from_id.eq.$_uid,to_id.eq.$_uid'
-              : 'and(from_id.eq.$_uid,to_id.eq.$peer),'
-                    'and(from_id.eq.$peer,to_id.eq.$_uid)',
-        );
-    if (before != null) {
-      q = q.lt('created_at', before.toUtc().toIso8601String());
+    final friends = await _friends();
+    final all = <Map<String, dynamic>>[];
+    for (final friend in friends.take(20)) {
+      final id = friend['id'];
+      if (id is! String) continue;
+      try {
+        all.addAll(await _messagesFor(id, capped.clamp(1, 20), before));
+      } catch (_) {
+        // One broken thread must not hide the others.
+      }
     }
-    final rows = await q.order('created_at', ascending: false).limit(limit);
-    return List<Map<String, dynamic>>.from(rows);
+    all.sort((a, b) => '${b['created_at']}'.compareTo('${a['created_at']}'));
+    return all.take(capped).toList();
+  }
+
+  Future<List<Map<String, dynamic>>> _messagesFor(
+    String peer,
+    int limit,
+    DateTime? before,
+  ) async {
+    final json = await api.getJson(
+      '/messages/$peer',
+      query: {
+        'limit': '$limit',
+        if (before != null)
+          'before': '${before.toUtc().millisecondsSinceEpoch}',
+      },
+    );
+    final messages = (json['messages'] as List?)?.whereType<Map>() ?? const [];
+    return [
+      for (final message in messages)
+        if (message['id'] is String) _messageRow(message),
+    ];
+  }
+
+  Map<String, dynamic> _messageRow(Map message) {
+    final id = message['id'] as String;
+    final kind = message['kind'] is String ? message['kind'] as String : 'text';
+    final body = message['body'] is String ? message['body'] as String : '';
+    Object? payload;
+    String? note;
+    if (kind == 'jam') {
+      payload = {'code': body};
+    } else if (kind == 'text') {
+      payload = {'text': body};
+    } else {
+      try {
+        final decoded = jsonDecode(body);
+        if (decoded is Map) {
+          final map = Map<String, dynamic>.from(decoded);
+          final removed = map.remove('note');
+          note = removed is String ? removed : null;
+          payload = map;
+        }
+      } catch (_) {
+        payload = null;
+      }
+    }
+    if (message['from_id'] != _uid && !_seen.contains(id)) _unseen.add(id);
+    return {
+      'id': id,
+      'from_id': message['from_id'],
+      'to_id': message['to_id'],
+      'kind': kind,
+      'track': payload,
+      'note': note,
+      'created_at': _iso(
+        message['created_at'] is num
+            ? (message['created_at'] as num).toInt()
+            : 0,
+      ),
+      'seen': _seen.contains(id) || message['from_id'] == _uid,
+    };
   }
 
   @override
   Future<void> markSeen(List<String> ids) async {
-    if (ids.isEmpty) return;
-    await _client
-        .from('shared_tracks')
-        .update({'seen': true})
-        .eq('to_id', _uid)
-        .inFilter('id', ids);
+    _seen.addAll(ids);
+    _unseen.removeAll(ids);
   }
 
   @override
-  Future<int> countUnseen() => _client
-      .from('shared_tracks')
-      .count(CountOption.exact)
-      .eq('to_id', _uid)
-      .eq('seen', false);
+  Future<int> countUnseen() async => _unseen.length;
 
   @override
   Future<Future<void> Function()> subscribe({
     required void Function(String event, Map<String, dynamic> row) onRequest,
     required void Function(Map<String, dynamic> row) onShare,
   }) async {
-    PostgresChangeFilter eq(String col) => PostgresChangeFilter(
-      type: PostgresChangeFilterType.eq,
-      column: col,
-      value: _uid,
-    );
-    final channel = _client.channel('friends:$_uid');
-    for (final col in const ['to_id', 'from_id']) {
-      channel.onPostgresChanges(
-        event: PostgresChangeEvent.all,
-        schema: 'public',
-        table: 'friend_requests',
-        filter: eq(col),
-        callback: (p) => onRequest(
-          p.eventType.name,
-          p.eventType == PostgresChangeEvent.delete ? p.oldRecord : p.newRecord,
-        ),
-      );
+    _onRequest = onRequest;
+    _ensureTimer();
+    void cancel() {
+      _timer?.cancel();
+      _timer = null;
+      _polling = false;
+      _onRequest = null;
     }
-    channel.onPostgresChanges(
-      event: PostgresChangeEvent.insert,
-      schema: 'public',
-      table: 'shared_tracks',
-      filter: eq('to_id'),
-      callback: (p) => onShare(p.newRecord),
-    );
-    channel.subscribe();
-    return () async {
-      await _client.removeChannel(channel);
-    };
+
+    return () async => cancel();
+  }
+
+  Future<void> _poll() async {
+    if (_polling || !_foreground()) return;
+    _polling = true;
+    try {
+      await _friends(force: true);
+      final before = _pendingIds;
+      final pending = await _pending();
+      final callback = _onRequest;
+      if (callback != null) {
+        for (final row in pending) {
+          final id = row['id'];
+          if (id is String && !before.contains(id)) callback('insert', row);
+        }
+      }
+    } catch (_) {
+      // Presence is best effort.
+    } finally {
+      _polling = false;
+    }
+  }
+
+  static String _iso(int millis) => DateTime.fromMillisecondsSinceEpoch(
+    millis,
+    isUtc: true,
+  ).toIso8601String();
+}
+
+/// Real app lifecycle state; logic-only callers can inject a fake.
+bool appIsForeground() {
+  try {
+    final state = WidgetsBinding.instance.lifecycleState;
+    return state == null || state == AppLifecycleState.resumed;
+  } catch (_) {
+    return true;
   }
 }

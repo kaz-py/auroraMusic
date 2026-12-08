@@ -34,6 +34,11 @@ export const CHECKS: Record<CheckName, CheckDef> = {
     description: "The user joined this room code.",
     tables: ["jam_members"],
   },
+  sessionToken: {
+    sql: `SELECT 1 AS ok FROM sessions WHERE token_hash = ? LIMIT 1`,
+    description: "The opaque refresh token matches a stored SHA-256 hash.",
+    tables: ["sessions"],
+  },
 };
 
 export async function areFriends(

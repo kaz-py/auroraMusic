@@ -9,7 +9,11 @@ export interface Env {
   RATE_WRITE?: RateLimitBinding;
   RATE_ROOMS?: RateLimitBinding;
   RATE_UNAUTH?: RateLimitBinding;
-  CLERK_ISSUER: string;
-  CLERK_JWKS_URL: string;
-  CLERK_AUDIENCE?: string;
+  /**
+   * HMAC secret for Aurora session access tokens. Wrangler secret, at least
+   * 32 bytes. Never commit a real value.
+   */
+  SESSION_SIGNING_KEY: string;
+  /** Discord API origin, overridable in tests. */
+  DISCORD_API_BASE?: string;
 }

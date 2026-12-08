@@ -185,6 +185,7 @@ class JamGuestPeer implements JamPeer {
     required this.code,
     required this.uid,
     required this.hostUid,
+    this.name = 'Invitado',
     this.silence = const Duration(seconds: 25),
     this.hostGrace = const Duration(seconds: 12),
     this.netGrace = const Duration(seconds: 10),
@@ -192,6 +193,9 @@ class JamGuestPeer implements JamPeer {
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
   final DateTime Function() _now;
+
+  /// Visible name announced in `hello` (the Worker no longer stores it).
+  final String name;
 
   /// Tiempo que se espera a que vuelva la red tras reanudar la app antes de
   /// rendirse (en primer plano un corte cierra el par al instante).
@@ -229,8 +233,13 @@ class JamGuestPeer implements JamPeer {
   Future<void> start() async {
     _subs.add(
       channel.incoming.listen((e) {
-        // `f` en `down` lo declara quien publica (los coanfitriones también
+        // `f` in `down` lo declara quien publica (los coanfitriones también
         // pueden): solo se acepta lo que dice venir del anfitrión.
+        // WebRTC does not expose the host id before the first answer: learn it
+        // from the first frame that is not ours.
+        if (hostUid == 'unknown' && e.from != uid && e.from.isNotEmpty) {
+          hostUid = e.from;
+        }
         if (e.from != hostUid) return;
         if (e.to != uid && e.to != '*') return;
         // Avisos de control (`bg`, `rehello`): solo para este par, no llegan
@@ -269,7 +278,7 @@ class JamGuestPeer implements JamPeer {
     );
     await channel.track();
     _rearm();
-    await transport.command(code, 'hello', const {});
+    await transport.command(code, 'hello', {'name': name});
   }
 
   /// Tras un `handoff` legítimo los mensajes pasan a venir del nuevo anfitrión.
@@ -298,7 +307,9 @@ class JamGuestPeer implements JamPeer {
   bool _followBackground(String text) {
     if (text == jamRehelloText) {
       if (!_paused) {
-        transport.command(code, 'hello', const {}).catchError((Object _) {});
+        transport
+            .command(code, 'hello', {'name': name})
+            .catchError((Object _) {});
       }
       return true;
     }
@@ -362,7 +373,9 @@ class JamGuestPeer implements JamPeer {
     if (!channel.isOnline) {
       _netTimer ??= Timer(netGrace, () => _drop('network'));
     } else {
-      transport.command(code, 'hello', const {}).catchError((Object _) {});
+      transport
+          .command(code, 'hello', {'name': name})
+          .catchError((Object _) {});
     }
   }
 

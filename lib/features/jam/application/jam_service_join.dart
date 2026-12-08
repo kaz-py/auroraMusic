@@ -297,6 +297,7 @@ extension JamServiceJoin on JamService {
       code: room.code,
       uid: uid,
       hostUid: room.hostUid,
+      name: localName,
     );
     await guest.start();
     startBeat();

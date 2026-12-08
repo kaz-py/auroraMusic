@@ -1,23 +1,24 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:aurora_music/features/library/data/library_database.dart';
 import 'package:aurora_music/features/account/data/account_service.dart';
+import 'package:aurora_music/features/account/data/request_budget.dart';
 import 'package:aurora_music/features/account/data/sync_store.dart';
 
-/// Acceso al servidor (falsificable en pruebas).
+/// Remote store used by [SyncService] (falsifiable in tests).
 abstract class SyncRemote {
-  /// Filas de [table] con updated_at >= [since] (el borde se repite a propósito:
-  /// un lote comparte marca de tiempo y puede partirse entre páginas) (texto tal cual lo devolvió el servidor).
+  /// Rows of [table] with updated_at >= [since] (the edge repeats on purpose:
+  /// a batch shares a timestamp and may split across pages).
   Future<List<Map<String, dynamic>>> pull(
     String table,
     String? since,
     int limit,
   );
 
-  /// Sube [rows] y devuelve, por fila, su clave y el updated_at del servidor.
+  /// Uploads [rows] and returns each row key with its server updated_at.
   Future<List<Map<String, dynamic>>> push(
     String table,
     String conflict,
@@ -25,39 +26,26 @@ abstract class SyncRemote {
   );
 }
 
-class SupabaseSyncRemote implements SyncRemote {
-  SupabaseSyncRemote(this._accounts);
-  final AccountService _accounts;
-
-  String get _uid => _accounts.client!.auth.currentUser!.id;
-
+/// Used when no cloud account is configured: syncing becomes a no-op.
+class _NoopSyncRemote implements SyncRemote {
+  const _NoopSyncRemote();
   @override
   Future<List<Map<String, dynamic>>> pull(
     String table,
     String? since,
     int limit,
-  ) {
-    var q = _accounts.client!.from(table).select().eq('user_id', _uid);
-    if (since != null) q = q.gte('updated_at', since);
-    return q.order('updated_at').limit(limit);
-  }
-
+  ) => Future.value(const []);
   @override
   Future<List<Map<String, dynamic>>> push(
     String table,
     String conflict,
     List<Map<String, dynamic>> rows,
-  ) => _accounts.client!
-      .from(table)
-      .upsert([
-        for (final r in rows) {...r, 'user_id': _uid},
-      ], onConflict: conflict)
-      .select('${conflict.replaceFirst('user_id,', '')},updated_at');
+  ) => Future.value(const []);
 }
 
 class _Kind {
   const _Kind(this.table, this.key);
-  final String table, key; // key = columna clave (taste: user_id)
+  final String table, key; // key = key column (taste: user_id)
   String get conflict => key == 'user_id' ? 'user_id' : 'user_id,$key';
 }
 
@@ -68,27 +56,27 @@ const _kindDefs = {
   'taste': _Kind('user_taste', 'user_id'),
 };
 
-class SyncService extends ChangeNotifier {
+class SyncService extends ChangeNotifier with WidgetsBindingObserver {
   SyncService({
     required this.accounts,
     required this.database,
     required this.preferences,
     required this.onPulled,
     SyncRemote? remote,
-    // Cada cambio local espera 30 s (agrupa ráfagas: favoritos, reproducciones…)
-    // antes de subir; así no hay una escritura al servidor por cada acción.
-    this.debounce = const Duration(seconds: 30),
-    this.pullEvery = const Duration(minutes: 10),
+    // Local changes wait 5 minutes (groups bursts: favorites, plays...) before
+    // uploading, as the cloud contract requires.
+    this.debounce = const Duration(minutes: 5),
+    this.pullEvery = const Duration(minutes: 30),
     this.slowKindsEvery = const Duration(minutes: 10),
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now,
-       _remote = remote ?? SupabaseSyncRemote(accounts);
+       _remote = remote ?? const _NoopSyncRemote();
 
   final AccountService accounts;
   final LibraryDatabase database;
   final SharedPreferences preferences;
 
-  /// Se llama cuando la sincronización cambió datos locales (recargar memoria).
+  /// Called when syncing changed local data (reload memory).
   final Future<void> Function() onPulled;
   final Duration debounce, pullEvery, slowKindsEvery;
   final DateTime Function() _clock;
@@ -100,13 +88,54 @@ class SyncService extends ChangeNotifier {
   DateTime? lastSync;
   String? lastError;
   Timer? _timer;
+  Timer? _pullTimer;
   String? _lastUid;
   bool _again = false;
+  bool _foreground = true;
+  bool _observing = false;
+
+  /// True when the daily client budget stopped syncing until tomorrow.
+  bool get paused => lastError == CloudBudgetExceeded.message;
 
   void start() {
     database.onLocalChange = _schedule;
     accounts.addListener(_onAccount);
+    try {
+      WidgetsBinding.instance.addObserver(this);
+      _observing = true;
+      _foreground =
+          WidgetsBinding.instance.lifecycleState == null ||
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    } catch (_) {
+      // Logic-only tests without a binding: foreground is the default.
+    }
+    _startPullTimer();
     _onAccount();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final foreground = state == AppLifecycleState.resumed;
+    if (foreground == _foreground) return;
+    _foreground = foreground;
+    _startPullTimer();
+    if (!foreground) {
+      _timer?.cancel();
+      _timer = null;
+      return;
+    }
+    // Local changes made in the background wait for this first foreground sync.
+    if (_lastUid != null) unawaited(syncNow(pull: true));
+  }
+
+  /// Foreground-only pull timer; it never runs while the app is hidden.
+  void _startPullTimer() {
+    _pullTimer?.cancel();
+    _pullTimer = null;
+    if (!_foreground) return;
+    _pullTimer = Timer.periodic(pullEvery, (_) {
+      if (_foreground && _lastUid != null) unawaited(syncNow(pull: true));
+    });
   }
 
   void _onAccount() {
@@ -123,13 +152,13 @@ class SyncService extends ChangeNotifier {
   }
 
   void _schedule() {
-    if (_lastUid == null) return;
+    if (_lastUid == null || !_foreground) return;
     _timer?.cancel();
     _timer = Timer(debounce, () => unawaited(syncNow()));
   }
 
-  /// Sincroniza. Sin [pull] explícito, baja lo nuevo del servidor como mucho
-  /// cada [pullEvery]: tras un cambio local solo se sube lo pendiente.
+  /// Synchronises. Without an explicit [pull], new remote data is fetched at
+  /// most every [pullEvery]: a local change only uploads pending rows.
   Future<void> syncNow({bool? pull}) async {
     final uid = accounts.profile?.id;
     if (uid == null) return;
@@ -146,6 +175,8 @@ class SyncService extends ChangeNotifier {
           pull ?? (last == null || _clock().difference(last) >= pullEvery);
       await runSync(uid, pull: doPull);
       lastSync = DateTime.now();
+    } on CloudBudgetExceeded {
+      lastError = CloudBudgetExceeded.message;
     } catch (e) {
       lastError = mapAccountError(e).message;
     } finally {
@@ -158,11 +189,11 @@ class SyncService extends ChangeNotifier {
     }
   }
 
-  /// Un ciclo completo: bajar lo nuevo, resolver, subir lo pendiente.
+  /// One full cycle: download new rows, resolve, upload pending ones.
   @visibleForTesting
   Future<void> runSync(String uid, {bool pull = true}) async {
     if (preferences.getString('sync.lastUser') != uid) {
-      // Otra cuenta en este dispositivo: se une lo local con lo de esa cuenta.
+      // Another account on this device: union local data with that account.
       await database.markAllSyncDirty();
     }
     await database.seedSyncMeta();
@@ -220,9 +251,8 @@ class SyncService extends ChangeNotifier {
   String _keyOf(_Kind def, String uid, Map<String, dynamic> r) =>
       def.key == 'user_id' ? '1' : r[def.key] as String;
 
-  /// El historial y el gusto del DJ cambian con cada reproducción y no urgen:
-  /// salvo en una sincronización completa, se suben como mucho cada
-  /// [slowKindsEvery].
+  /// History and DJ taste change on every play and are not urgent: except on a
+  /// full sync, they upload at most every [slowKindsEvery].
   static const _slowKinds = {'history', 'taste'};
 
   Future<void> _push(String kind, {bool force = false}) async {
@@ -244,7 +274,7 @@ class SyncService extends ChangeNotifier {
         if (m == null) continue;
         final row = await database.buildSyncRow(kind, key, m.deleted);
         if (row == null) continue;
-        rows.add(row);
+        rows.add({...row, 'updated_at': m.updatedAt});
         sent[key] = m.updatedAt;
       }
       if (rows.isEmpty) continue;
@@ -267,6 +297,12 @@ class SyncService extends ChangeNotifier {
   @override
   void dispose() {
     _timer?.cancel();
+    _pullTimer?.cancel();
+    if (_observing) {
+      try {
+        WidgetsBinding.instance.removeObserver(this);
+      } catch (_) {}
+    }
     accounts.removeListener(_onAccount);
     database.onLocalChange = null;
     super.dispose();

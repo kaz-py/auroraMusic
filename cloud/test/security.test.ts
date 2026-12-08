@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import {
   api,
-  installTestJwks,
-  resetAuth,
-  signToken,
+  installTestSession,
+  resetSessionAuth,
+  signSessionToken,
   type TestKeys,
 } from "./helpers";
 import { resetDatabase } from "./db";
@@ -14,8 +14,8 @@ describe("HTTP security defaults", () => {
 
   beforeEach(async () => {
     await resetDatabase();
-    resetAuth();
-    keys = (await installTestJwks()).keys;
+    resetSessionAuth();
+    keys = (await installTestSession()).keys;
   });
 
   it("disables CORS and method overrides", async () => {
@@ -27,7 +27,7 @@ describe("HTTP security defaults", () => {
   });
 
   it("rejects missing, malformed and oversized JSON bodies", async () => {
-    const token = await signToken(keys, "user_body");
+    const token = await signSessionToken(keys, "user_body");
     const wrongType = await api("/me", {
       method: "PUT",
       token,
@@ -53,7 +53,7 @@ describe("HTTP security defaults", () => {
   });
 
   it("returns 404 for unknown routes and 405 for wrong methods", async () => {
-    const token = await signToken(keys, "user_routes");
+    const token = await signSessionToken(keys, "user_routes");
     expect((await api("/nope", { token })).status).toBe(404);
     const wrongMethod = await api("/sync", {
       method: "DELETE",
@@ -64,13 +64,13 @@ describe("HTTP security defaults", () => {
   });
 
   it("does not accept a query token outside the WebSocket route", async () => {
-    const token = await signToken(keys, "user_query");
+    const token = await signSessionToken(keys, "user_query");
     const response = await api(`/me?token=${encodeURIComponent(token)}`);
     expect(response.status).toBe(401);
   });
 
   it("requires a profile before any user-owned write", async () => {
-    const token = await signToken(keys, "user_no_profile");
+    const token = await signSessionToken(keys, "user_no_profile");
     const cases = [
       api("/presence", {
         method: "PUT",
@@ -114,7 +114,7 @@ describe("HTTP security defaults", () => {
   });
 
   it("rejects unsafe ids after URL decoding", async () => {
-    const token = await signToken(keys, "user_ids");
+    const token = await signSessionToken(keys, "user_ids");
     const response = await api("/messages/user%2Fbob", { token });
     expect(response.status).toBe(400);
   });

@@ -15,7 +15,7 @@ List<(int, IconData, String, Color)> slushMoreItems() => [
   (3, Icons.download_outlined, 'Descargas', Slush.lime),
   (12, Icons.mic_none_rounded, 'Artistas', Slush.yellow),
   (9, Icons.groups_outlined, 'Jam', Slush.mint),
-  if (supabaseServicesEnabled) (14, Icons.people_outline, 'Amigos', Slush.pink),
+  if (cloudServicesEnabled) (14, Icons.people_outline, 'Amigos', Slush.pink),
   (4, Icons.album_outlined, 'Modo Vinilo', Slush.lilacHero),
   (5, Icons.queue_music, 'Cola de reproducción', Slush.lilacHero),
   (6, Icons.notes_rounded, 'Letras', Slush.yellow),

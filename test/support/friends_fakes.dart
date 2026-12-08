@@ -46,19 +46,26 @@ class FakeData implements FriendsData {
   @override
   Future<List<Map<String, dynamic>>> listRequests() async => [...requests];
   @override
-  Future<void> insertRequest(String toId) async => requests.add({
-    'id': 'r${requests.length}',
-    'from_id': me,
-    'to_id': toId,
-    'status': 'pending',
-    'created_at': DateTime.now().toUtc().toIso8601String(),
-  });
+  Future<void> insertRequest(String toId, {String? username}) async =>
+      requests.add({
+        'id': 'r${requests.length}',
+        'from_id': me,
+        'to_id': toId,
+        'status': 'pending',
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+      });
   @override
   Future<void> setRequestStatus(String id, String status) async =>
       requests.firstWhere((r) => r['id'] == id)['status'] = status;
   @override
   Future<void> deleteRequest(String id) async =>
       requests.removeWhere((r) => r['id'] == id);
+  @override
+  Future<void> removeFriend(String userId) async => requests.removeWhere(
+    (r) =>
+        r['status'] == 'accepted' &&
+        (r['from_id'] == userId || r['to_id'] == userId),
+  );
   @override
   Future<void> insertShare(
     String toId,

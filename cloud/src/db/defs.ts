@@ -5,7 +5,7 @@ import type { TableName } from "./policies";
  * rule that makes it safe. A test walks `QUERIES` and fails when a statement
  * touching user data has no owner predicate and no named check.
  */
-export type CheckName = "areFriends" | "jamCode" | "roomMember";
+export type CheckName = "areFriends" | "jamCode" | "roomMember" | "sessionToken";
 
 export type Policy =
   | { readonly kind: "owner" }

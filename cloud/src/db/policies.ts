@@ -18,7 +18,7 @@ export const TABLE_POLICIES = {
     read: "Own row; id, username and avatar_url are public for user search.",
     insert: "Own user_id only, through PUT /me.",
     update: "Own user_id only, through PUT /me.",
-    delete: "No route; removed when the Clerk user is deleted.",
+    delete: "No route; removed when the Discord account is deleted.",
   },
   friend_requests: {
     read: "Only the sender or the recipient.",
@@ -61,6 +61,12 @@ export const TABLE_POLICIES = {
     insert: "Self, with a known room code that has not expired.",
     update: "No route.",
     delete: "Self, host kick, or room expiry cascade.",
+  },
+  sessions: {
+    read: "Own user_id only; token lookup goes through the sessionToken hash check.",
+    insert: "Own user_id only, after a verified Discord sign-in.",
+    update: "Own user_id only, when rotating a refresh token.",
+    delete: "Owner sign-out, replay revocation, oldest-session eviction or the expiry cron.",
   },
   usage_daily: {
     read: "Server-side quota checks only.",

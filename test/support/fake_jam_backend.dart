@@ -4,7 +4,7 @@ import 'package:aurora_music/features/jam/application/jam_models.dart';
 import 'package:aurora_music/features/jam/data/transport/jam_transport.dart';
 
 /// Servidor falso en memoria: imita lo que valida el SQL real (pertenencia,
-/// silencio, bloqueos, límites de invitados). No prueba Supabase.
+/// silencio, bloqueos, límites de invitados). No prueba la nube.
 class FakeJamBackend {
   final rooms = <String, FakeRoom>{};
   var _next = 0;
@@ -57,6 +57,9 @@ class FakeChannel implements JamChannel {
   Stream<bool> get online => _on.stream;
   @override
   bool get isOnline => _online;
+
+  @override
+  String? get failure => null;
 
   void deliver(JamEnvelope e) {
     if (_online) scheduleMicrotask(() => _in.isClosed ? null : _in.add(e));

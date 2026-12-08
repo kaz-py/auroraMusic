@@ -44,6 +44,12 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="aurora" android:host="jam"/>
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="aurora" android:host="auth-callback"/>
+            </intent-filter>
         </activity>
         <service android:name=".AuroraPlaybackService"
             android:foregroundServiceType="mediaPlayback" android:exported="true">

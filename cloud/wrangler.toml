@@ -7,11 +7,10 @@ compatibility_date = "2026-08-01"
 workers_dev = true
 
 [vars]
-# Clerk instance placeholder. Use your own issuer and JWKS URL.
-CLERK_ISSUER = "https://your-instance.clerk.accounts.dev"
-CLERK_JWKS_URL = "https://your-instance.clerk.accounts.dev/.well-known/jwks.json"
-# Optional: check `aud` or `azp` too. Leave empty to accept any audience.
-CLERK_AUDIENCE = ""
+# Discord API origin used once per sign-in to read /users/@me.
+DISCORD_API_BASE = "https://discord.com/api"
+# SESSION_SIGNING_KEY is a secret (at least 32 bytes), not a var:
+#   npx wrangler secret put SESSION_SIGNING_KEY
 
 [[d1_databases]]
 binding = "DB"

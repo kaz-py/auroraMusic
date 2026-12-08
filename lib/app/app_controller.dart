@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:aurora_music/features/account/data/account_service.dart';
 import 'package:aurora_music/features/account/application/sync_service.dart';
+import 'package:aurora_music/features/account/application/presence_service.dart';
 import 'package:aurora_music/app/app_context.dart';
 import 'package:aurora_music/app/app_state.dart';
 import 'package:aurora_music/app/dj_coordinator.dart';
@@ -165,8 +166,8 @@ class AppController extends ChangeNotifier {
     if (!_state.disposed) notifyListeners();
   }
 
-  /// Online server (Supabase) reachable? Decides whether accounts, friends and
-  /// the online Jam are used or Aurora stays local.
+  /// Online cloud server reachable? Decides whether accounts, friends and the
+  /// online Jam are used or Aurora stays local.
   OnlineStatus get online =>
       _state.online ??= OnlineStatus(preferences: preferences);
 
@@ -376,6 +377,10 @@ class AppController extends ChangeNotifier {
     _state.recentTracks = _library.lookup(await database.readHistory());
     _notify();
   }
+
+  // --- account/cloud ---
+  /// Foreground presence heartbeat; null until the cloud is configured.
+  CloudPresenceService? presence;
 
   Future<void> initialize({bool mediaControls = true}) =>
       _lifecycle.initialize(mediaControls: mediaControls);

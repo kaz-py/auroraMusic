@@ -2,29 +2,41 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:aurora_music/core/cloud_config.dart';
 import 'package:aurora_music/app/app_controller.dart';
-import 'package:aurora_music/features/account/data/account_service.dart';
+import 'package:aurora_music/features/account/application/presence_service.dart';
 import 'package:aurora_music/features/account/application/sync_service.dart';
+import 'package:aurora_music/features/account/data/account_service.dart';
+import 'package:aurora_music/features/account/data/cloud_sync_remote.dart';
 
-/// Crea cuenta + sincronización y las enlaza al controlador: con sesión, el
-/// nombre mostrado es el usuario y el avatar de la nube sustituye al local.
+/// Creates account + sync + presence and links them to the controller: with a
+/// session, the displayed name is the cloud username and its avatar replaces the
+/// local one.
 Future<void> connectAccount(AppController c) async {
-  // Servicios en línea desactivados (kSupabaseEnabled): no se crea ni el
-  // cliente de Supabase; el resto de Aurora no depende de ello.
+  // Cloud services disabled (kCloudEnabled): no account is created; the rest of
+  // Aurora does not depend on it.
   if (!c.online.enabled) return;
-  final accounts = AccountService();
-  final sync = SyncService(
-    accounts: accounts,
-    database: c.database,
-    preferences: c.preferences,
-    onPulled: c.reloadLibrary,
-  );
+  final config = CloudConfig.fromEnvironment;
+  final accounts = AccountService(config: config);
   c.accounts = accounts;
-  c.sync = sync;
+  final api = accounts.api;
+  if (api != null) {
+    c.sync = SyncService(
+      accounts: accounts,
+      database: c.database,
+      preferences: c.preferences,
+      onPulled: c.reloadLibrary,
+      remote: CloudSyncRemote(api: api, preferences: c.preferences),
+    );
+    c.presence = CloudPresenceService(api: api);
+  }
   String? lastAvatar;
   accounts.addListener(() {
     final p = accounts.profile;
-    if (p == null) return;
+    if (p == null) {
+      c.presence?.setForeground(false);
+      return;
+    }
     if (p.username.isNotEmpty) unawaited(c.setProfileName(p.username));
     final url = p.avatarUrl;
     if (url != null && url != lastAvatar) {
@@ -36,22 +48,26 @@ Future<void> connectAccount(AppController c) async {
       );
     }
   });
-  // Nada de esto espera a la red: sin servidor (proyecto pausado, sin cuota o
-  // sin conexión) Aurora arranca igual y lo reintenta sola cuando vuelva.
+  // Sync reacts to sign-in on its own; presence waits for a signed session.
+  c.sync?.start();
+  // Nothing here waits for the network: without a server (paused, no quota or
+  // no connection) Aurora starts the same and retries on its own.
   Future<void> connect() async {
     if (!await c.online.available()) return;
     await accounts.init().timeout(
       const Duration(seconds: 10),
       onTimeout: () {},
     );
-    sync.start();
+    if (!accounts.signedIn) return;
+    await accounts.ensureProfile();
+    c.presence?.start();
   }
 
   c.online.onRecovered(() => unawaited(connect()));
   unawaited(connect());
 }
 
-/// Descarga el PNG público del avatar (solo https, ≤ 64 KiB).
+/// Downloads the public avatar PNG (https only, ≤ 64 KiB).
 Future<Uint8List?> _downloadAvatar(String url) async {
   final uri = Uri.tryParse(url);
   if (uri == null || uri.scheme != 'https') return null;

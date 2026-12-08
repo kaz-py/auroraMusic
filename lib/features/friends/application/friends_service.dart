@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:supabase/supabase.dart' show PostgrestException;
 
 import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/features/account/data/cloud_api.dart';
 import 'package:aurora_music/features/jam/application/jam_models.dart'
     show jamNormalizeCode;
 import 'package:aurora_music/features/friends/data/friends_data.dart';
@@ -248,10 +248,11 @@ class FriendsService extends ChangeNotifier {
     final id = row['id'];
     final name = row['username'];
     if (id is! String || name is! String) return null;
+    final avatar = row['avatar_url'] ?? row['avatar_path'];
     return FriendUser(
       id: id,
       username: name,
-      avatarUrl: _avatarUrl(row['avatar_path'] as String?),
+      avatarUrl: _avatarUrl(avatar is String ? avatar : null),
     );
   }
 
@@ -500,9 +501,13 @@ class FriendsService extends ChangeNotifier {
     final data = _data, uid = _boundUid;
     if (q.length < 3 || data == null || uid == null) return const [];
     final rows = await data.searchProfiles(q, excludeId: uid);
-    return [
+    final users = [
       for (final r in rows) ?_userFrom(r),
     ].where((u) => u.id != uid).toList();
+    for (final user in users) {
+      _profiles[user.id] = user;
+    }
+    return users;
   }
 
   /// Estado de relación con [userId] para la búsqueda.
@@ -520,13 +525,16 @@ class FriendsService extends ChangeNotifier {
       await body(data);
       await refresh();
       return null;
-    } on PostgrestException catch (e) {
-      if (e.code == '23505') return 'Ya hay una solicitud con esa persona.';
-      if (e.code == '42501') return 'No tienes permiso para hacer eso.';
-      if (e.message.contains('Demasiados')) {
-        return 'Demasiados envíos; prueba en un rato.';
-      }
-      return 'No se pudo completar. Inténtalo de nuevo.';
+    } on CloudApiException catch (e) {
+      return switch (e.code) {
+        'request_exists' => 'Ya hay una solicitud con esa persona.',
+        'cannot_friend_self' => 'No puedes añadirte a ti mismo.',
+        'user_not_found' => 'No existe ese usuario.',
+        'not_friends' => 'Esa persona ya no está en tus amigos.',
+        'profile_required' => 'Falta tu perfil de la nube. Vuelve a entrar.',
+        'limit' => 'Demasiados envíos; prueba en un rato.',
+        _ => e.message ?? 'No se pudo completar. Inténtalo de nuevo.',
+      };
     } catch (_) {
       return 'Sin conexión. Inténtalo de nuevo.';
     }
@@ -536,7 +544,8 @@ class FriendsService extends ChangeNotifier {
     if (userId == _boundUid) {
       return Future.value('No puedes añadirte a ti mismo.');
     }
-    return _run((d) => d.insertRequest(userId));
+    final username = _profiles[userId]?.username;
+    return _run((d) => d.insertRequest(userId, username: username));
   }
 
   Future<String?> accept(String requestId) =>
@@ -550,16 +559,8 @@ class FriendsService extends ChangeNotifier {
       _run((d) => d.deleteRequest(requestId));
 
   Future<String?> removeFriend(String userId) async {
-    // La fila de amistad se localiza entre las solicitudes aceptadas.
     return _run((d) async {
-      final uid = _boundUid;
-      final rows = await d.listRequests();
-      for (final r in rows) {
-        final pair = {r['from_id'], r['to_id']};
-        if (r['status'] == 'accepted' && pair.containsAll([uid, userId])) {
-          await d.deleteRequest(r['id'] as String);
-        }
-      }
+      await d.removeFriend(userId);
     });
   }
 

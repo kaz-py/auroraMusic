@@ -2,17 +2,17 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:aurora_music/features/jam/application/jam_models.dart';
 
-/// Tope de un mensaje de canal. Supabase Realtime admite 256 KB por mensaje en
-/// el plan gratis; dejamos margen.
+/// Cap of a channel message. The WebRTC data channel is reliable; keep a
+/// generous margin over the protocol's own limits.
 const jamMaxEnvelopeBytes = 200 * 1024;
 
-/// Mensaje entre anfitrión y pares. Anfitrión→invitados viaja en el canal
-/// `down` (solo el anfitrión puede publicar); invitados→anfitrión llega por el
-/// canal `up`, que **publica el servidor** (RPC jam_cmd) con `from` verificado.
+/// Message between host and peers. Host→guest travels on the `jam` DataChannel
+/// (only the host publishes); guest→host arrives through the same channel and
+/// the host verifies `from` against the peer that sent it.
 class JamEnvelope {
   const JamEnvelope({required this.from, required this.to, required this.text});
 
-  /// uid de quien envía (auth.uid() en Supabase).
+  /// uid de quien envía (Aurora session `sub`).
   final String from;
 
   /// uid destinatario o `*` (todos).
@@ -55,6 +55,10 @@ abstract class JamChannel {
   Future<void> send(JamEnvelope envelope);
   Future<void> track();
   Future<void> close();
+
+  /// Real transport failure (for example an ICE error) when [isOnline] is
+  /// false. Null when there is nothing more to say.
+  String? get failure;
 }
 
 class JamRoomInfo {
@@ -97,16 +101,20 @@ String jamRemoteMessage(String code) => switch (code) {
   'muted' => 'El anfitrión te silenció en esta Jam.',
   'payload' => 'Datos de Jam inválidos.',
   'network' => 'Sin conexión con el servicio de Jam.',
+  'ice' =>
+    'Sin conexión directa (ICE): no se pudo establecer el canal con la Jam. '
+        'Prueba otra red o usa la Jam por red local (código QR).',
   _ => 'No se pudo completar la acción de Jam.',
 };
 
 class JamRemoteException extends JamException {
-  JamRemoteException(this.code) : super(jamRemoteMessage(code));
+  JamRemoteException(this.code, [String? message])
+    : super(message ?? jamRemoteMessage(code));
   final String code;
 }
 
-/// Servicio remoto. Todas las operaciones privilegiadas son RPC del servidor
-/// que validan auth.uid(), rol, sala y límites (docs/jam_supabase.sql).
+/// Remote service. The cloud implementation relays WebRTC signaling and keeps
+/// validation on the host, as the LAN Jam does.
 abstract class JamTransport {
   /// Falso si faltan credenciales; [unavailableReason] explica por qué.
   bool get available;

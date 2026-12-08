@@ -1,16 +1,21 @@
 import { SELF } from "cloudflare:test";
 import { expect } from "vitest";
 
-import { resetJwksCacheForTests, setJwksFetcherForTests } from "../src/auth/jwks";
+import { setDiscordFetcherForTests } from "../src/auth/discord";
+import {
+  SESSION_ISSUER,
+  SESSION_TOKEN_TYPE,
+  signAccessToken,
+} from "../src/auth/session";
 
-export const TEST_ISSUER = "https://clerk.test";
-export const TEST_KID = "test-key-1";
+export const TEST_ISSUER = SESSION_ISSUER;
+export const TEST_SESSION_KEY =
+  "aurora-test-session-signing-key-at-least-32-bytes-long";
 
 const TEXT_ENCODER = new TextEncoder();
 
 export interface TestKeys {
-  privateKey: CryptoKey;
-  publicJwk: JsonWebKey;
+  signingKey: string;
 }
 
 function base64Url(value: ArrayBuffer | Uint8Array): string {
@@ -31,97 +36,75 @@ export function unsignedToken(
   return `${encodeSegment(header)}.${encodeSegment(payload)}.`;
 }
 
-async function createTestKeys(): Promise<TestKeys> {
-  const pair = (await crypto.subtle.generateKey(
-    {
-      name: "RSASSA-PKCS1-v1_5",
-      modulusLength: 2048,
-      publicExponent: new Uint8Array([1, 0, 1]),
-      hash: "SHA-256",
-    },
-    true,
-    ["sign", "verify"],
-  )) as CryptoKeyPair;
-  const jwk = (await crypto.subtle.exportKey("jwk", pair.publicKey)) as JsonWebKey;
-  return {
-    privateKey: pair.privateKey,
-    publicJwk: {
-      ...jwk,
-      kid: TEST_KID,
-      alg: "RS256",
-      use: "sig",
-    } as unknown as JsonWebKey,
-  };
-}
-
 export interface TokenOptions {
   iss?: string;
   exp?: number;
   nbf?: number;
-  aud?: string | string[];
-  azp?: string;
-  kid?: string;
-  alg?: string;
   now?: number;
+  alg?: string;
+  headerTyp?: string;
+  typ?: string;
 }
 
-export async function signToken(
+/** Signs a session access token with the test key (mirrors the Worker). */
+export async function signSessionToken(
   keys: TestKeys,
   userId: string,
   options: TokenOptions = {},
 ): Promise<string> {
+  if (
+    options.iss === undefined &&
+    options.exp === undefined &&
+    options.nbf === undefined &&
+    options.alg === undefined &&
+    options.headerTyp === undefined &&
+    options.typ === undefined
+  ) {
+    return await signAccessToken(userId, keys.signingKey, options.now);
+  }
   const now = options.now ?? Math.floor(Date.now() / 1000);
   const header = {
-    alg: options.alg ?? "RS256",
-    typ: "JWT",
-    kid: options.kid ?? TEST_KID,
+    alg: options.alg ?? "HS256",
+    typ: options.headerTyp ?? "at+jwt",
   };
   const payload: Record<string, unknown> = {
     iss: options.iss ?? TEST_ISSUER,
     sub: userId,
     iat: now - 10,
     exp: options.exp ?? now + 3600,
+    typ: options.typ ?? SESSION_TOKEN_TYPE,
   };
   if (options.nbf !== undefined) payload.nbf = options.nbf;
-  if (options.aud !== undefined) payload.aud = options.aud;
-  if (options.azp !== undefined) payload.azp = options.azp;
   const signingInput = `${encodeSegment(header)}.${encodeSegment(payload)}`;
   if (options.alg === "none") return `${signingInput}.`;
+  if (options.alg !== undefined && options.alg !== "HS256") {
+    return `${signingInput}.${base64Url(TEXT_ENCODER.encode("not-a-signature"))}`;
+  }
+  const key = await crypto.subtle.importKey(
+    "raw",
+    TEXT_ENCODER.encode(keys.signingKey),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
   const signature = await crypto.subtle.sign(
-    "RSASSA-PKCS1-v1_5",
-    keys.privateKey,
+    "HMAC",
+    key,
     TEXT_ENCODER.encode(signingInput),
   );
-  return `${signingInput}.${base64Url(signature)}`;
+  return `${signingInput}.${base64Url(new Uint8Array(signature))}`;
 }
 
-export interface JwksHandle {
+export interface SessionHandle {
   keys: TestKeys;
-  fetchCount: () => number;
-  install: () => void;
 }
 
-export async function installTestJwks(keys?: TestKeys): Promise<JwksHandle> {
-  const resolved = keys ?? (await createTestKeys());
-  let count = 0;
-  setJwksFetcherForTests(async () => {
-    count += 1;
-    return { keys: [resolved.publicJwk] };
-  });
-  return {
-    keys: resolved,
-    fetchCount: () => count,
-    install: () => {
-      setJwksFetcherForTests(async () => {
-        count += 1;
-        return { keys: [resolved.publicJwk] };
-      });
-    },
-  };
+export async function installTestSession(): Promise<SessionHandle> {
+  return { keys: { signingKey: TEST_SESSION_KEY } };
 }
 
-export function resetAuth(): void {
-  resetJwksCacheForTests();
+export function resetSessionAuth(): void {
+  setDiscordFetcherForTests(null);
 }
 
 export interface ApiOptions {
@@ -162,7 +145,7 @@ export async function registerUser(
   userId: string,
   username: string,
 ): Promise<string> {
-  const token = await signToken(keys, userId);
+  const token = await signSessionToken(keys, userId);
   const response = await api("/me", {
     method: "PUT",
     token,

@@ -230,7 +230,7 @@ Future<AppController> createTestController({
     preferences: prefs,
     supportDirectory: directory,
   );
-  // En producción los servicios en línea están apagados (kSupabaseEnabled);
+  // En producción los servicios en línea están activados (kCloudEnabled);
   // las pruebas de Jam en línea, cuenta y amigos los necesitan encendidos.
   controller.online = OnlineStatus(
     preferences: prefs,

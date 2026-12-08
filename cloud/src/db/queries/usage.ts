@@ -28,4 +28,9 @@ export class UsageQueries {
         delta.rooms ?? 0,
       );
   }
+
+  /** Counts one authenticated request outside a larger write batch. */
+  async bump(now: number, delta: UsageDelta = {}): Promise<void> {
+    await this.statement(now, delta).run();
+  }
 }
