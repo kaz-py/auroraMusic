@@ -4,6 +4,7 @@ import 'package:aurora_music/features/settings/presentation/offline_settings_pan
 import 'package:aurora_music/features/library/presentation/playlist_views/playlist_view_mode_tile.dart';
 import 'package:aurora_music/features/settings/presentation/settings_layout.dart';
 import 'package:aurora_music/features/settings/presentation/settings_context.dart';
+import 'package:aurora_music/shared/widgets/spotify_import_entry.dart';
 
 SettingsSection playlistViewSection(ShellSettingsContext ctx) =>
     SettingsSection(
@@ -51,6 +52,7 @@ SettingsSection storageSection(ShellSettingsContext ctx) {
             icon: const Icon(Icons.library_add_outlined),
             label: const Text('Importar archivos'),
           ),
+          SpotifyImportEntry(controller: c),
         ],
       ),
       const SizedBox(height: 8),
