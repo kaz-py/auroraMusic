@@ -55,7 +55,7 @@ fn decode_head(input: &str, headers: Vec<(String, String)>, secs: usize) -> Resu
     while mono.len() < rate as usize * secs {
         chunk.clear();
         let more = stream.next_chunk(&mut chunk).map_err(|e| anyhow!("{e}"))?;
-        mono.extend(chunk.chunks_exact(2).map(|f| (f[0] + f[1]) * 0.5));
+        mono.extend(chunk.as_chunks::<2>().0.iter().map(|f| (f[0] + f[1]) * 0.5));
         if !more {
             break;
         }
