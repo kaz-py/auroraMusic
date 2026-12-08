@@ -13,6 +13,7 @@ import 'api/database.dart';
 import 'api/dj.dart';
 import 'api/lyrics_align.dart';
 import 'api/media.dart';
+import 'api/mixer.dart';
 import 'api/playback.dart';
 import 'api/sources.dart';
 import 'api/voice.dart';
@@ -142,7 +143,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DjRankRequest dco_decode_box_autoadd_dj_rank_request(dynamic raw);
 
   @protected
+  DjRankRequestV2 dco_decode_box_autoadd_dj_rank_request_v_2(dynamic raw);
+
+  @protected
+  DjTasteSignalsV2 dco_decode_box_autoadd_dj_taste_signals_v_2(dynamic raw);
+
+  @protected
+  DjTokenStatsV2 dco_decode_box_autoadd_dj_token_stats_v_2(dynamic raw);
+
+  @protected
   DjTrack dco_decode_box_autoadd_dj_track(dynamic raw);
+
+  @protected
+  DjTrackInputV2 dco_decode_box_autoadd_dj_track_input_v_2(dynamic raw);
 
   @protected
   double dco_decode_box_autoadd_f_64(dynamic raw);
@@ -163,7 +176,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_box_autoadd_u_32(dynamic raw);
 
   @protected
+  BigInt dco_decode_box_autoadd_u_64(dynamic raw);
+
+  @protected
   VoiceIntent dco_decode_box_autoadd_voice_intent(dynamic raw);
+
+  @protected
+  CrossfadeCurve dco_decode_crossfade_curve(dynamic raw);
+
+  @protected
+  DeckId dco_decode_deck_id(dynamic raw);
+
+  @protected
+  DeckSnapshot dco_decode_deck_snapshot(dynamic raw);
 
   @protected
   DjEventInput dco_decode_dj_event_input(dynamic raw);
@@ -175,19 +200,52 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DjPick dco_decode_dj_pick(dynamic raw);
 
   @protected
+  DjPickV2 dco_decode_dj_pick_v_2(dynamic raw);
+
+  @protected
+  DjPlayEventV2 dco_decode_dj_play_event_v_2(dynamic raw);
+
+  @protected
   DjProfile dco_decode_dj_profile(dynamic raw);
 
   @protected
   DjRankCandidate dco_decode_dj_rank_candidate(dynamic raw);
 
   @protected
+  DjRankCandidateV2 dco_decode_dj_rank_candidate_v_2(dynamic raw);
+
+  @protected
   DjRankRequest dco_decode_dj_rank_request(dynamic raw);
+
+  @protected
+  DjRankRequestV2 dco_decode_dj_rank_request_v_2(dynamic raw);
+
+  @protected
+  DjRankResultV2 dco_decode_dj_rank_result_v_2(dynamic raw);
+
+  @protected
+  DjTasteProfileV2 dco_decode_dj_taste_profile_v_2(dynamic raw);
+
+  @protected
+  DjTasteSignalsV2 dco_decode_dj_taste_signals_v_2(dynamic raw);
+
+  @protected
+  DjTokenCount dco_decode_dj_token_count(dynamic raw);
+
+  @protected
+  DjTokenStatsV2 dco_decode_dj_token_stats_v_2(dynamic raw);
 
   @protected
   DjTrack dco_decode_dj_track(dynamic raw);
 
   @protected
+  DjTrackInputV2 dco_decode_dj_track_input_v_2(dynamic raw);
+
+  @protected
   DownloadRow dco_decode_download_row(dynamic raw);
+
+  @protected
+  EqBand dco_decode_eq_band(dynamic raw);
 
   @protected
   EqBandParams dco_decode_eq_band_params(dynamic raw);
@@ -226,10 +284,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<DjPick> dco_decode_list_dj_pick(dynamic raw);
 
   @protected
+  List<DjPickV2> dco_decode_list_dj_pick_v_2(dynamic raw);
+
+  @protected
+  List<DjPlayEventV2> dco_decode_list_dj_play_event_v_2(dynamic raw);
+
+  @protected
   List<DjRankCandidate> dco_decode_list_dj_rank_candidate(dynamic raw);
 
   @protected
+  List<DjRankCandidateV2> dco_decode_list_dj_rank_candidate_v_2(dynamic raw);
+
+  @protected
+  List<DjTokenCount> dco_decode_list_dj_token_count(dynamic raw);
+
+  @protected
   List<DjTrack> dco_decode_list_dj_track(dynamic raw);
+
+  @protected
+  List<DjTrackInputV2> dco_decode_list_dj_track_input_v_2(dynamic raw);
 
   @protected
   List<DownloadRow> dco_decode_list_download_row(dynamic raw);
@@ -295,10 +368,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<VoicePhrases> dco_decode_list_voice_phrases(dynamic raw);
 
   @protected
+  List<WaveformPoint> dco_decode_list_waveform_point(dynamic raw);
+
+  @protected
+  LoadedTrack dco_decode_loaded_track(dynamic raw);
+
+  @protected
   LyricsAlignment dco_decode_lyrics_alignment(dynamic raw);
 
   @protected
   MediaResult dco_decode_media_result(dynamic raw);
+
+  @protected
+  MixerSnapshot dco_decode_mixer_snapshot(dynamic raw);
 
   @protected
   NearestRow dco_decode_nearest_row(dynamic raw);
@@ -311,6 +393,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DjTrack? dco_decode_opt_box_autoadd_dj_track(dynamic raw);
+
+  @protected
+  DjTrackInputV2? dco_decode_opt_box_autoadd_dj_track_input_v_2(dynamic raw);
 
   @protected
   double? dco_decode_opt_box_autoadd_f_64(dynamic raw);
@@ -329,6 +414,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw);
 
   @protected
   VoiceIntent? dco_decode_opt_box_autoadd_voice_intent(dynamic raw);
@@ -382,6 +470,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_u_32(dynamic raw);
 
   @protected
+  BigInt dco_decode_u_64(dynamic raw);
+
+  @protected
   int dco_decode_u_8(dynamic raw);
 
   @protected
@@ -401,6 +492,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   VoicePhrases dco_decode_voice_phrases(dynamic raw);
+
+  @protected
+  WaveformPoint dco_decode_waveform_point(dynamic raw);
 
   @protected
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
@@ -501,7 +595,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  DjRankRequestV2 sse_decode_box_autoadd_dj_rank_request_v_2(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DjTasteSignalsV2 sse_decode_box_autoadd_dj_taste_signals_v_2(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DjTokenStatsV2 sse_decode_box_autoadd_dj_token_stats_v_2(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   DjTrack sse_decode_box_autoadd_dj_track(SseDeserializer deserializer);
+
+  @protected
+  DjTrackInputV2 sse_decode_box_autoadd_dj_track_input_v_2(
+    SseDeserializer deserializer,
+  );
 
   @protected
   double sse_decode_box_autoadd_f_64(SseDeserializer deserializer);
@@ -522,7 +636,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
+  BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer);
+
+  @protected
   VoiceIntent sse_decode_box_autoadd_voice_intent(SseDeserializer deserializer);
+
+  @protected
+  CrossfadeCurve sse_decode_crossfade_curve(SseDeserializer deserializer);
+
+  @protected
+  DeckId sse_decode_deck_id(SseDeserializer deserializer);
+
+  @protected
+  DeckSnapshot sse_decode_deck_snapshot(SseDeserializer deserializer);
 
   @protected
   DjEventInput sse_decode_dj_event_input(SseDeserializer deserializer);
@@ -534,19 +660,58 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DjPick sse_decode_dj_pick(SseDeserializer deserializer);
 
   @protected
+  DjPickV2 sse_decode_dj_pick_v_2(SseDeserializer deserializer);
+
+  @protected
+  DjPlayEventV2 sse_decode_dj_play_event_v_2(SseDeserializer deserializer);
+
+  @protected
   DjProfile sse_decode_dj_profile(SseDeserializer deserializer);
 
   @protected
   DjRankCandidate sse_decode_dj_rank_candidate(SseDeserializer deserializer);
 
   @protected
+  DjRankCandidateV2 sse_decode_dj_rank_candidate_v_2(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   DjRankRequest sse_decode_dj_rank_request(SseDeserializer deserializer);
+
+  @protected
+  DjRankRequestV2 sse_decode_dj_rank_request_v_2(SseDeserializer deserializer);
+
+  @protected
+  DjRankResultV2 sse_decode_dj_rank_result_v_2(SseDeserializer deserializer);
+
+  @protected
+  DjTasteProfileV2 sse_decode_dj_taste_profile_v_2(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DjTasteSignalsV2 sse_decode_dj_taste_signals_v_2(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DjTokenCount sse_decode_dj_token_count(SseDeserializer deserializer);
+
+  @protected
+  DjTokenStatsV2 sse_decode_dj_token_stats_v_2(SseDeserializer deserializer);
 
   @protected
   DjTrack sse_decode_dj_track(SseDeserializer deserializer);
 
   @protected
+  DjTrackInputV2 sse_decode_dj_track_input_v_2(SseDeserializer deserializer);
+
+  @protected
   DownloadRow sse_decode_download_row(SseDeserializer deserializer);
+
+  @protected
+  EqBand sse_decode_eq_band(SseDeserializer deserializer);
 
   @protected
   EqBandParams sse_decode_eq_band_params(SseDeserializer deserializer);
@@ -587,12 +752,35 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<DjPick> sse_decode_list_dj_pick(SseDeserializer deserializer);
 
   @protected
+  List<DjPickV2> sse_decode_list_dj_pick_v_2(SseDeserializer deserializer);
+
+  @protected
+  List<DjPlayEventV2> sse_decode_list_dj_play_event_v_2(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<DjRankCandidate> sse_decode_list_dj_rank_candidate(
     SseDeserializer deserializer,
   );
 
   @protected
+  List<DjRankCandidateV2> sse_decode_list_dj_rank_candidate_v_2(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<DjTokenCount> sse_decode_list_dj_token_count(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<DjTrack> sse_decode_list_dj_track(SseDeserializer deserializer);
+
+  @protected
+  List<DjTrackInputV2> sse_decode_list_dj_track_input_v_2(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<DownloadRow> sse_decode_list_download_row(SseDeserializer deserializer);
@@ -668,10 +856,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<WaveformPoint> sse_decode_list_waveform_point(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  LoadedTrack sse_decode_loaded_track(SseDeserializer deserializer);
+
+  @protected
   LyricsAlignment sse_decode_lyrics_alignment(SseDeserializer deserializer);
 
   @protected
   MediaResult sse_decode_media_result(SseDeserializer deserializer);
+
+  @protected
+  MixerSnapshot sse_decode_mixer_snapshot(SseDeserializer deserializer);
 
   @protected
   NearestRow sse_decode_nearest_row(SseDeserializer deserializer);
@@ -684,6 +883,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DjTrack? sse_decode_opt_box_autoadd_dj_track(SseDeserializer deserializer);
+
+  @protected
+  DjTrackInputV2? sse_decode_opt_box_autoadd_dj_track_input_v_2(
+    SseDeserializer deserializer,
+  );
 
   @protected
   double? sse_decode_opt_box_autoadd_f_64(SseDeserializer deserializer);
@@ -704,6 +908,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer);
 
   @protected
   VoiceIntent? sse_decode_opt_box_autoadd_voice_intent(
@@ -765,6 +972,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_u_32(SseDeserializer deserializer);
 
   @protected
+  BigInt sse_decode_u_64(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_u_8(SseDeserializer deserializer);
 
   @protected
@@ -784,6 +994,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   VoicePhrases sse_decode_voice_phrases(SseDeserializer deserializer);
+
+  @protected
+  WaveformPoint sse_decode_waveform_point(SseDeserializer deserializer);
 
   @protected
   void sse_encode_AnyhowException(
@@ -906,7 +1119,31 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_dj_rank_request_v_2(
+    DjRankRequestV2 self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_dj_taste_signals_v_2(
+    DjTasteSignalsV2 self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_dj_token_stats_v_2(
+    DjTokenStatsV2 self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_dj_track(DjTrack self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_dj_track_input_v_2(
+    DjTrackInputV2 self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_f_64(double self, SseSerializer serializer);
@@ -936,10 +1173,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_voice_intent(
     VoiceIntent self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_crossfade_curve(
+    CrossfadeCurve self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_deck_id(DeckId self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_deck_snapshot(DeckSnapshot self, SseSerializer serializer);
 
   @protected
   void sse_encode_dj_event_input(DjEventInput self, SseSerializer serializer);
@@ -951,6 +1203,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_dj_pick(DjPick self, SseSerializer serializer);
 
   @protected
+  void sse_encode_dj_pick_v_2(DjPickV2 self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_dj_play_event_v_2(
+    DjPlayEventV2 self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_dj_profile(DjProfile self, SseSerializer serializer);
 
   @protected
@@ -960,13 +1221,61 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_dj_rank_candidate_v_2(
+    DjRankCandidateV2 self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_dj_rank_request(DjRankRequest self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_dj_rank_request_v_2(
+    DjRankRequestV2 self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_dj_rank_result_v_2(
+    DjRankResultV2 self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_dj_taste_profile_v_2(
+    DjTasteProfileV2 self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_dj_taste_signals_v_2(
+    DjTasteSignalsV2 self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_dj_token_count(DjTokenCount self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_dj_token_stats_v_2(
+    DjTokenStatsV2 self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_dj_track(DjTrack self, SseSerializer serializer);
 
   @protected
+  void sse_encode_dj_track_input_v_2(
+    DjTrackInputV2 self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_download_row(DownloadRow self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_eq_band(EqBand self, SseSerializer serializer);
 
   @protected
   void sse_encode_eq_band_params(EqBandParams self, SseSerializer serializer);
@@ -1017,13 +1326,43 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_dj_pick(List<DjPick> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_dj_pick_v_2(
+    List<DjPickV2> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_dj_play_event_v_2(
+    List<DjPlayEventV2> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_dj_rank_candidate(
     List<DjRankCandidate> self,
     SseSerializer serializer,
   );
 
   @protected
+  void sse_encode_list_dj_rank_candidate_v_2(
+    List<DjRankCandidateV2> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_dj_token_count(
+    List<DjTokenCount> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_dj_track(List<DjTrack> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_dj_track_input_v_2(
+    List<DjTrackInputV2> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_download_row(
@@ -1143,6 +1482,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_waveform_point(
+    List<WaveformPoint> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_loaded_track(LoadedTrack self, SseSerializer serializer);
+
+  @protected
   void sse_encode_lyrics_alignment(
     LyricsAlignment self,
     SseSerializer serializer,
@@ -1150,6 +1498,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_media_result(MediaResult self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_mixer_snapshot(MixerSnapshot self, SseSerializer serializer);
 
   @protected
   void sse_encode_nearest_row(NearestRow self, SseSerializer serializer);
@@ -1163,6 +1514,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_dj_track(
     DjTrack? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_dj_track_input_v_2(
+    DjTrackInputV2? self,
     SseSerializer serializer,
   );
 
@@ -1192,6 +1549,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_voice_intent(
@@ -1272,6 +1632,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_u_32(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_u_64(BigInt self, SseSerializer serializer);
+
+  @protected
   void sse_encode_u_8(int self, SseSerializer serializer);
 
   @protected
@@ -1291,6 +1654,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_voice_phrases(VoicePhrases self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_waveform_point(WaveformPoint self, SseSerializer serializer);
 }
 
 // Section: wire_class
