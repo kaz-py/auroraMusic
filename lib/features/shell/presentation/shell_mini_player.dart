@@ -17,6 +17,8 @@ Widget buildShellMiniPlayer({
   required VoidCallback onOpenQueue,
   required VoidCallback onOpenLyrics,
   required VoidCallback? onOpenMini,
+  bool Function(BuildContext context, String kind, {required bool rail})?
+  suppressFor,
 }) => MiniPlayerHost(
   controller: controller,
   section: section,
@@ -29,4 +31,5 @@ Widget buildShellMiniPlayer({
   onOpenLyrics: onOpenLyrics,
   onOpenMini: onOpenMini,
   mute: mute,
+  suppressFor: suppressFor,
 );

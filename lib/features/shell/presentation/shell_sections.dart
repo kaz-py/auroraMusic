@@ -6,6 +6,10 @@ import 'package:aurora_music/shared/theme/aurora_tokens.dart';
 /// Stable id of the live two-deck mixer page.
 const studioSection = 15;
 
+/// Stable id of the Spotify import page (reachable from theme menus; it is not
+/// part of the primary navigation).
+const spotifyImportSection = 16;
+
 /// The mixer only exists on desktop builds; Android hides the Studio entry.
 bool studioAvailableFor(TargetPlatform platform) =>
     platform == TargetPlatform.windows || platform == TargetPlatform.linux;
@@ -30,6 +34,7 @@ const shellSectionTitles = <int, String>{
   13: 'Ecualizador',
   14: 'Amigos',
   studioSection: 'Studio',
+  spotifyImportSection: 'Importar de Spotify',
 };
 const shellSectionIcons = <int, IconData>{
   0: Icons.home_outlined,
@@ -47,6 +52,7 @@ const shellSectionIcons = <int, IconData>{
   13: Icons.equalizer,
   14: Icons.people_outline,
   studioSection: Icons.graphic_eq,
+  spotifyImportSection: Icons.library_add_outlined,
 };
 const _primarySections = [0, 1, 8, 2, 3, studioSection];
 

@@ -13,6 +13,7 @@ import 'package:aurora_music/features/jam/presentation/jam_page.dart';
 import 'package:aurora_music/features/queue/presentation/queue_panel.dart';
 import 'package:aurora_music/features/shell/presentation/shell_chrome.dart';
 import 'package:aurora_music/features/shell/presentation/shell_sections.dart';
+import 'package:aurora_music/features/import/presentation/spotify_import_panel.dart';
 import 'package:aurora_music/features/jam/presentation/spotify_auto_add.dart';
 import 'package:aurora_music/features/downloads/presentation/downloads_studio_page.dart';
 import 'package:aurora_music/features/studio/application/studio_factory.dart';
@@ -228,6 +229,8 @@ class ShellPageHost extends StatelessWidget {
           },
           onClose: () => actions.navigate(0),
         );
+      case spotifyImportSection:
+        return _framed(context, SpotifyImportPanel(controller: c));
       case 9:
       case 11:
         return const SizedBox.shrink();

@@ -12,6 +12,24 @@ import 'package:aurora_music/features/studio/presentation/equalizer_panel.dart'
 import 'package:aurora_music/features/studio/presentation/studio_transport.dart'
     show transportJamAudio;
 
+/// Number of upcoming queue entries exposed to themes (see
+/// [MiniPlayerState.upcoming]).
+const miniPlayerUpcomingCount = 3;
+
+/// One upcoming queue entry: what a theme needs to draw an "up next" row.
+@immutable
+class MiniPlayerQueueEntry {
+  const MiniPlayerQueueEntry({required this.track});
+
+  final Track track;
+
+  String get title => track.title;
+  String get artist => track.artist;
+
+  /// Cover image URL, if the track has one.
+  String? get artworkUrl => track.artworkUrl;
+}
+
 /// Lo que un mini reproductor necesita pintar, derivado de [AppController]
 /// (y de la Jam si la hay). Sin widgets ni plataforma: los temas solo leen.
 ///
@@ -46,6 +64,7 @@ class MiniPlayerState {
     this.jamVoteSkip = false,
     this.equalizerUnavailableReason,
     this.duration = Duration.zero,
+    this.upcoming = const [],
   });
 
   /// Pista que suena (en Jam, la de la sesión). `null`: nada cargado.
@@ -115,6 +134,11 @@ class MiniPlayerState {
 
   /// Por qué no hay ecualizador (motor web o dispositivo); `null` si lo hay.
   final String? equalizerUnavailableReason;
+
+  /// Next tracks of the personal queue, at most [miniPlayerUpcomingCount], in
+  /// play order. Empty with shuffle (the order is not known), with Jam audio
+  /// or when nothing follows.
+  final List<MiniPlayerQueueEntry> upcoming;
 
   bool get muted => volume <= 0;
   bool get hasQueue => queueLength > 0;
@@ -189,6 +213,15 @@ class MiniPlayerState {
           ? null
           : 'este dispositivo no lo admite',
       lyricsAvailable: track != null,
+      upcoming: jamAudio || jamOwns || c.shuffle || c.queueIndex < 0
+          ? const []
+          : [
+              for (final next
+                  in c.queue
+                      .skip(c.queueIndex + 1)
+                      .take(miniPlayerUpcomingCount))
+                MiniPlayerQueueEntry(track: next),
+            ],
     );
   }
 }
