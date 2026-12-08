@@ -397,7 +397,7 @@ class ModernGlassChip extends StatelessWidget {
           widthFactor: 1,
           child: ModernGlass(
             radius: 999,
-            fill: active ? c.accentSoft : null,
+            borderColor: active ? c.accent : null,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             child: Row(
               mainAxisSize: MainAxisSize.min,

@@ -20,7 +20,7 @@ class ModernBottomNav extends StatelessWidget {
     final primary = primarySections(AuroraThemeKind.modern, mobile: true);
     const labels = {0: 'Inicio', 1: 'Buscar', 2: 'Biblioteca', 3: 'Descargas'};
     return Material(
-      color: c.canvas.withValues(alpha: .86),
+      color: Colors.transparent,
       child: DecoratedBox(
         decoration: BoxDecoration(
           border: Border(top: BorderSide(color: c.border)),
@@ -100,8 +100,9 @@ class _Tab extends StatelessWidget {
                   height: 30,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: selected ? c.accentSoft : Colors.transparent,
+                    color: Colors.transparent,
                     borderRadius: BorderRadius.circular(15),
+                    border: selected ? Border.all(color: c.accent) : null,
                   ),
                   child: Badge(
                     isLabelVisible: badge > 0,
@@ -220,7 +221,7 @@ class _SheetRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Material(
-        color: selected ? c.accentSoft : Colors.transparent,
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
@@ -236,9 +237,9 @@ class _SheetRow extends StatelessWidget {
                     height: 40,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: c.glass,
+                      color: Colors.transparent,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: c.border),
+                      border: Border.all(color: selected ? c.accent : c.border),
                     ),
                     child: Badge(
                       isLabelVisible: badge > 0,

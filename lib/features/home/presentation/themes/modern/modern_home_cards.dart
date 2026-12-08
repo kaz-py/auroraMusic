@@ -47,48 +47,44 @@ class ModernHomeHero extends StatelessWidget {
         ? c.tracks
         : <Track>[track];
     return RepaintBoundary(
-      child: ModernCoverTint(
-        track: track,
-        builder: (context, tint) => ModernGlass(
-          radius: 24,
-          tint: tint,
-          padding: EdgeInsets.all(compact ? 16 : 24),
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final stacked = box.maxWidth < 280 || (compact && scaled);
-              final side = stacked
-                  ? (box.maxWidth < 200 ? box.maxWidth : 200.0)
-                  : compact
-                  ? 120.0
-                  : 156.0;
-              final cover = DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: _coverShadow,
-                ),
-                child: Artwork(track: track, size: side, radius: 16),
-              );
-              final info = _HeroInfo(
-                data: data,
-                track: track,
-                queue: queue,
-                compact: compact,
-              );
-              return stacked
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [cover, const SizedBox(height: 16), info],
-                    )
-                  : Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        cover,
-                        SizedBox(width: compact ? 16 : 24),
-                        Expanded(child: info),
-                      ],
-                    );
-            },
-          ),
+      child: ModernGlass(
+        radius: 24,
+        padding: EdgeInsets.all(compact ? 16 : 24),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final stacked = box.maxWidth < 280 || (compact && scaled);
+            final side = stacked
+                ? (box.maxWidth < 200 ? box.maxWidth : 200.0)
+                : compact
+                ? 120.0
+                : 156.0;
+            final cover = DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: _coverShadow,
+              ),
+              child: Artwork(track: track, size: side, radius: 16),
+            );
+            final info = _HeroInfo(
+              data: data,
+              track: track,
+              queue: queue,
+              compact: compact,
+            );
+            return stacked
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [cover, const SizedBox(height: 16), info],
+                  )
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      cover,
+                      SizedBox(width: compact ? 16 : 24),
+                      Expanded(child: info),
+                    ],
+                  );
+          },
         ),
       ),
     );
@@ -149,31 +145,18 @@ class _HeroInfo extends StatelessWidget {
 
         final play = Tooltip(
           message: playing ? 'Pausar' : 'Reproducir ${track.title}',
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: cr.accent.withValues(alpha: .4),
-                  blurRadius: 24,
-                  offset: const Offset(0, 8),
-                  spreadRadius: -6,
-                ),
-              ],
-            ),
-            child: Material(
-              color: cr.accent,
-              shape: const CircleBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: jam ? null : toggle,
-                child: SizedBox.square(
-                  dimension: 48,
-                  child: Icon(
-                    playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                    size: 28,
-                    color: cr.onAccent,
-                  ),
+          child: Material(
+            color: Colors.transparent,
+            shape: CircleBorder(side: BorderSide(color: cr.accent)),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: jam ? null : toggle,
+              child: SizedBox.square(
+                dimension: 48,
+                child: Icon(
+                  playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                  size: 28,
+                  color: jam ? cr.accent.withValues(alpha: .4) : cr.accent,
                 ),
               ),
             ),
@@ -519,9 +502,9 @@ class _ModeChip extends StatelessWidget {
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? cr.chip : cr.glass,
+        color: Colors.transparent,
         shape: StadiumBorder(
-          side: selected ? BorderSide.none : BorderSide(color: cr.border),
+          side: BorderSide(color: selected ? cr.accent : cr.border),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -536,7 +519,7 @@ class _ModeChip extends StatelessWidget {
                 style: Cristal.ui(
                   13,
                   weight: 700,
-                  color: selected ? cr.onChip : cr.text2,
+                  color: selected ? cr.accent : cr.text2,
                 ),
               ),
             ),

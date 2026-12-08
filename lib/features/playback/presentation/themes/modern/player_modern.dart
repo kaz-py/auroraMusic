@@ -229,7 +229,10 @@ class _DesktopPlayer extends StatelessWidget {
     style: SegmentedButton.styleFrom(
       foregroundColor: p.text2,
       selectedForegroundColor: p.accent,
-      selectedBackgroundColor: p.accentSoft,
+      backgroundColor: Colors.transparent,
+      selectedBackgroundColor: Colors.transparent,
+      disabledBackgroundColor: Colors.transparent,
+      overlayColor: Colors.transparent,
       side: BorderSide(color: p.border),
       visualDensity: VisualDensity.compact,
       minimumSize: const Size(44, 40),

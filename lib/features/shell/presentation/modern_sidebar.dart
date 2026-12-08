@@ -184,7 +184,7 @@ class ModernSidebar extends StatelessWidget {
             alignment: Alignment.centerLeft,
             children: [
               Material(
-                color: active ? c.accentSoft : Colors.transparent,
+                color: Colors.transparent,
                 borderRadius: BorderRadius.circular(8),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(8),
@@ -339,12 +339,13 @@ class _Count extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 6),
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: c.accent,
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: c.accent),
       ),
       child: Text(
         '$n',
-        style: Cristal.mono(10.5, weight: 700, color: c.onAccent),
+        style: Cristal.mono(10.5, weight: 700, color: c.accent),
       ),
     );
   }
@@ -422,7 +423,7 @@ class _Footer extends StatelessWidget {
             vertical: 8,
           ),
           decoration: BoxDecoration(
-            color: c.glass,
+            color: Colors.transparent,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: c.border),
           ),

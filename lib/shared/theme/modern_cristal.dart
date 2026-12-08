@@ -159,9 +159,10 @@ bool modernReduceEffects(BuildContext context) =>
 // Cristal
 // ---------------------------------------------------------------------------
 
-/// Superficie de cristal fino: relleno translúcido, borde y brillo interior
-/// superior, sin sombra. No usa `BackdropFilter`: sobre el aura (degradados
-/// suaves) el desenfoque no se vería y cuesta en gama baja.
+/// Thin-glass surface: no fill by default, border and inner top glow, no
+/// shadow. It does not use `BackdropFilter`: over the aura (soft gradients)
+/// the blur would not show and it costs on low-end devices. Pieces that keep
+/// a background (player capsule, mini player, sheets) pass [fill].
 class ModernGlass extends StatelessWidget {
   const ModernGlass({
     super.key,
@@ -171,6 +172,7 @@ class ModernGlass extends StatelessWidget {
     this.fill,
     this.tint,
     this.border = true,
+    this.borderColor,
     this.clip = false,
   });
 
@@ -178,12 +180,15 @@ class ModernGlass extends StatelessWidget {
   final double radius;
   final EdgeInsetsGeometry? padding;
 
-  /// Sustituye al relleno estándar (p. ej. `glassHover` para el activo).
+  /// Explicit fill (null = transparent surface).
   final Color? fill;
 
-  /// Tinte de portada que se mezcla bajo el cristal.
+  /// Artwork tint blended under the glass (mini player only).
   final Color? tint;
   final bool border;
+
+  /// Alternative border (e.g. coral for an error banner).
+  final Color? borderColor;
   final bool clip;
 
   @override
@@ -195,10 +200,15 @@ class ModernGlass extends StatelessWidget {
         : Padding(padding: padding!, child: child);
     if (clip) body = ClipRRect(borderRadius: shape, child: body);
     return CustomPaint(
-      foregroundPainter: _GlowPainter(radius, c.glow, c.border, border),
+      foregroundPainter: _GlowPainter(
+        radius,
+        c.glow,
+        borderColor ?? c.border,
+        border,
+      ),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: fill ?? c.glass,
+          color: fill ?? Colors.transparent,
           borderRadius: shape,
           gradient: tint == null
               ? null
@@ -479,7 +489,7 @@ class ModernSignalChip extends StatelessWidget {
     final c = Cristal.of(context);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: c.signalFill,
+        color: Colors.transparent,
         border: Border.all(color: c.signalBorder),
         borderRadius: BorderRadius.circular(8),
       ),

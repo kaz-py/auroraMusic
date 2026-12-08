@@ -427,7 +427,7 @@ class _Header extends StatelessWidget {
         SizedBox(
           width: 280,
           child: Material(
-            color: cr.glass,
+            color: Colors.transparent,
             shape: StadiumBorder(side: BorderSide(color: cr.border)),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -535,11 +535,11 @@ class _FilterChips extends StatelessWidget {
               button: true,
               selected: f == selected,
               child: Material(
-                color: f == selected ? cr.chip : cr.glass,
+                color: Colors.transparent,
                 shape: StadiumBorder(
-                  side: f == selected
-                      ? BorderSide.none
-                      : BorderSide(color: cr.border),
+                  side: BorderSide(
+                    color: f == selected ? cr.accent : cr.border,
+                  ),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
@@ -561,7 +561,7 @@ class _FilterChips extends StatelessWidget {
                           style: Cristal.ui(
                             14,
                             weight: 700,
-                            color: f == selected ? cr.onChip : cr.text2,
+                            color: f == selected ? cr.accent : cr.text2,
                           ),
                         ),
                       ),

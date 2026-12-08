@@ -234,7 +234,7 @@ class _JamChip extends StatelessWidget {
     final c = Cristal.of(context);
     final color = active ? c.signal : c.text2;
     return Material(
-      color: active ? c.signalFill : c.glass,
+      color: Colors.transparent,
       shape: StadiumBorder(
         side: BorderSide(color: active ? c.signalBorder : c.border),
       ),
