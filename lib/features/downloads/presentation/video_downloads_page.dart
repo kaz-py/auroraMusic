@@ -4,9 +4,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
-import 'package:aurora_music/shared/theme/brasa_theme.dart';
-import 'package:aurora_music/shared/theme/modern_theme.dart';
-import 'package:aurora_music/shared/theme/modern_widgets.dart';
+import 'package:aurora_music/shared/theme/aurora_tokens.dart';
+import 'package:aurora_music/features/downloads/presentation/video_download_job.dart';
+import 'package:aurora_music/features/downloads/presentation/video_downloads_page_data.dart';
+import 'package:aurora_music/features/downloads/presentation/video_downloads_theme.dart';
 import 'package:aurora_music/core/source_backend.dart';
 import 'package:aurora_music/features/sources/data/yt_dlp_source.dart';
 
@@ -21,22 +22,12 @@ class VideoDownloadsPage extends StatefulWidget {
   final Directory supportDirectory;
 
   @override
-  State<VideoDownloadsPage> createState() => _VideoDownloadsPageState();
+  State<VideoDownloadsPage> createState() => VideoDownloadJobsPageState();
 }
 
-class _VideoDownload {
-  _VideoDownload(this.id, this.url);
-  final String id;
-  final Uri url;
-  double progress = 0;
-  String? path;
-  String? error;
-  bool active = true;
-}
-
-class _VideoDownloadsPageState extends State<VideoDownloadsPage> {
+class VideoDownloadJobsPageState extends State<VideoDownloadsPage> {
   final _url = TextEditingController();
-  final _jobs = <_VideoDownload>[];
+  final _jobs = <VideoDownloadJob>[];
   String? _validationError;
 
   @override
@@ -69,7 +60,7 @@ class _VideoDownloadsPageState extends State<VideoDownloadsPage> {
       setState(() => _validationError = 'Este video ya se está descargando.');
       return;
     }
-    final job = _VideoDownload(
+    final job = VideoDownloadJob(
       '$id-${DateTime.now().microsecondsSinceEpoch}',
       uri,
     );
@@ -131,7 +122,7 @@ class _VideoDownloadsPageState extends State<VideoDownloadsPage> {
     }
   }
 
-  Future<void> _cancel(_VideoDownload job) async {
+  Future<void> _cancel(VideoDownloadJob job) async {
     try {
       await widget.source.cancel(job.id);
       if (mounted) setState(() => job.active = false);
@@ -142,12 +133,11 @@ class _VideoDownloadsPageState extends State<VideoDownloadsPage> {
     }
   }
 
+  String get _folder =>
+      p.join(widget.supportDirectory.path, 'downloads', 'videos');
+
   Future<void> _openFolder() async {
-    final directory = p.join(
-      widget.supportDirectory.path,
-      'downloads',
-      'videos',
-    );
+    final directory = _folder;
     if (Platform.isWindows || Platform.isLinux) {
       await Directory(directory).create(recursive: true);
       await Process.start(Platform.isWindows ? 'explorer.exe' : 'xdg-open', [
@@ -158,118 +148,17 @@ class _VideoDownloadsPageState extends State<VideoDownloadsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
-        Text(
-          'Descargas de video',
-          style: Theme.of(context).textTheme.headlineMedium,
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Descarga un video público de YouTube como archivo de video.',
-          style: TextStyle(color: colors.onSurfaceVariant),
-        ),
-        const SizedBox(height: 24),
-        TextField(
-          controller: _url,
-          keyboardType: TextInputType.url,
-          textInputAction: TextInputAction.done,
-          onChanged: (_) => setState(() => _validationError = null),
-          onSubmitted: (_) => _start(),
-          decoration: InputDecoration(
-            labelText: 'Enlace del video de YouTube',
-            hintText: 'https://www.youtube.com/watch?v=…',
-            errorText: _validationError,
-            border: const OutlineInputBorder(),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: FilledButton.icon(
-            onPressed: _url.text.trim().isEmpty ? null : _start,
-            icon: const Icon(Icons.download),
-            label: const Text('Descargar video'),
-          ),
-        ),
-        const SizedBox(height: 24),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Carpeta: ${p.join(widget.supportDirectory.path, 'downloads', 'videos')}',
-              ),
-            ),
-            if (Platform.isWindows || Platform.isLinux)
-              IconButton(
-                tooltip: 'Abrir carpeta',
-                onPressed: _openFolder,
-                icon: const Icon(Icons.folder_open),
-              ),
-          ],
-        ),
-        const Divider(height: 24),
-        if (_jobs.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 28),
-            child: Text(
-              'Tus videos descargados aparecerán aquí.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: colors.onSurfaceVariant),
-            ),
-          ),
-        for (final job in _jobs)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    job.path == null
-                        ? job.url.toString()
-                        : p.basename(job.path!),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 12),
-                  if (job.active) ...[
-                    LinearProgressIndicator(
-                      value: job.progress == 0 ? null : job.progress,
-                      minHeight: isBrasa(context) ? 4 : null,
-                      color: isBrasa(context)
-                          ? Brasa.accent
-                          : isModern(context)
-                          ? Tracky.mint
-                          : null,
-                      borderRadius: isBrasa(context)
-                          ? BorderRadius.circular(9999)
-                          : isModern(context)
-                          ? BorderRadius.circular(8)
-                          : null,
-                    ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        onPressed: () => _cancel(job),
-                        icon: const Icon(Icons.close),
-                        label: const Text('Cancelar'),
-                      ),
-                    ),
-                  ] else if (job.error != null)
-                    Text(job.error!, style: TextStyle(color: colors.error))
-                  else
-                    Text(
-                      job.path ?? 'Video descargado',
-                      style: TextStyle(color: colors.onSurfaceVariant),
-                    ),
-                ],
-              ),
-            ),
-          ),
-      ],
+    final data = VideoDownloadsPageData(
+      url: _url,
+      jobs: List.unmodifiable(_jobs),
+      validationError: _validationError,
+      folder: _folder,
+      canOpenFolder: Platform.isWindows || Platform.isLinux,
+      onUrlChanged: (_) => setState(() => _validationError = null),
+      onStart: _start,
+      onCancel: _cancel,
+      onOpenFolder: _openFolder,
     );
+    return videoDownloadsThemes[themeKindOf(context)]!.buildPage(context, data);
   }
 }
