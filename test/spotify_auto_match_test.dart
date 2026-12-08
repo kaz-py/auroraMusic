@@ -1,6 +1,6 @@
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/core/source_backend.dart';
-import 'package:aurora_music/import/spotify_import.dart';
+import 'package:aurora_music/features/import/application/spotify_import.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fakes.dart';

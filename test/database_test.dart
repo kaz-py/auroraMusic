@@ -1,5 +1,5 @@
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/library/library_database.dart';
+import 'package:aurora_music/features/library/data/library_database.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

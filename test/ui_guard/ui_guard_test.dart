@@ -15,12 +15,12 @@
 // Los fallos conocidos viven en `known_issues.dart`; ver docs/ui_guard.md.
 import 'dart:io';
 
-import 'package:aurora_music/app_controller.dart';
+import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/friends/friends_providers.dart';
+import 'package:aurora_music/features/friends/application/friends_providers.dart';
 import 'package:aurora_music/main.dart';
-import 'package:aurora_music/ui/aurora_shell.dart';
-import 'package:aurora_music/ui/shell/shell_nav.dart';
+import 'package:aurora_music/features/shell/presentation/aurora_shell.dart';
+import 'package:aurora_music/features/shell/presentation/shell_nav.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

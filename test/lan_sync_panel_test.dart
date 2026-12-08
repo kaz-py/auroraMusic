@@ -1,7 +1,7 @@
-import 'package:aurora_music/account/lan_sync.dart';
+import 'package:aurora_music/features/account/data/lan_sync.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/ui/jam/jam_qr_code.dart';
-import 'package:aurora_music/ui/lan_sync_panel.dart';
+import 'package:aurora_music/features/jam/presentation/jam_qr_code.dart';
+import 'package:aurora_music/features/account/presentation/lan_sync_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

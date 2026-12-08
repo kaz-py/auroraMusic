@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:aurora_music/theme/slush_theme.dart';
-import 'package:aurora_music/ui/slush/slush_decor.dart';
+import 'package:aurora_music/shared/theme/slush_theme.dart';
+import 'package:aurora_music/shared/widgets/slush_decor.dart';
 
 double _contrast(Color a, Color b) {
   final la = a.computeLuminance(), lb = b.computeLuminance();

@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:aurora_music/ui/studio/studio_navigation.dart';
-import 'package:aurora_music/ui/studio/studio_symbols.dart';
+import 'package:aurora_music/features/studio/presentation/studio_navigation.dart';
+import 'package:aurora_music/shared/widgets/studio_symbols.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

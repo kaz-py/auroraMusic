@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:aurora_music/theme/slush_theme.dart';
+import 'package:aurora_music/shared/theme/slush_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

@@ -1,13 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:aurora_music/app_controller.dart';
-import 'package:aurora_music/audio/eq_model.dart';
+import 'package:aurora_music/app/app_controller.dart';
+import 'package:aurora_music/features/playback/domain/eq_model.dart';
 import 'package:aurora_music/core/audio_backend.dart';
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/core/online_status.dart';
 import 'package:aurora_music/core/source_backend.dart';
-import 'package:aurora_music/library/library_database.dart';
+import 'package:aurora_music/features/library/data/library_database.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

@@ -1,10 +1,10 @@
 import 'dart:convert';
 
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/lastfm/lastfm_client.dart';
-import 'package:aurora_music/lastfm/lastfm_storage.dart';
-import 'package:aurora_music/lastfm/listen.dart';
-import 'package:aurora_music/lastfm/scrobbler.dart';
+import 'package:aurora_music/features/lastfm/data/lastfm_client.dart';
+import 'package:aurora_music/features/lastfm/data/lastfm_storage.dart';
+import 'package:aurora_music/features/lastfm/application/listen.dart';
+import 'package:aurora_music/features/lastfm/application/scrobbler.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 

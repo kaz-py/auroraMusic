@@ -1,10 +1,10 @@
 import 'dart:convert';
 
-import 'package:aurora_music/import/spotify_import.dart';
-import 'package:aurora_music/import/spotify_link_import.dart';
-import 'package:aurora_music/metadata/spotify/spotify_embed.dart';
-import 'package:aurora_music/metadata/spotify/spotify_link.dart';
-import 'package:aurora_music/metadata/spotify/spotify_models.dart';
+import 'package:aurora_music/features/import/application/spotify_import.dart';
+import 'package:aurora_music/features/import/application/spotify_link_import.dart';
+import 'package:aurora_music/features/sources/data/spotify_embed.dart';
+import 'package:aurora_music/features/sources/domain/spotify_link.dart';
+import 'package:aurora_music/features/sources/domain/spotify_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _id = '37i9dQZF1DXcBWIGoYBM5M';

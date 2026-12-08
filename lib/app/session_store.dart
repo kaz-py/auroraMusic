@@ -1,4 +1,4 @@
-import 'app_context.dart';
+import 'package:aurora_music/app/app_context.dart';
 
 /// Persists the play queue, its index and the resume position.
 class SessionStore {

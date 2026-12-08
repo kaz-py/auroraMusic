@@ -1,11 +1,11 @@
 import 'dart:convert';
 
-import 'package:aurora_music/app_controller.dart';
+import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/dj/artist_graph.dart';
-import 'package:aurora_music/dj/suggestions_api.dart';
-import 'package:aurora_music/core/queue_policy.dart';
-import 'package:aurora_music/sources/innertube_source.dart';
+import 'package:aurora_music/features/dj/application/artist_graph.dart';
+import 'package:aurora_music/features/dj/application/suggestions_api.dart';
+import 'package:aurora_music/features/queue/domain/queue_policy.dart';
+import 'package:aurora_music/features/sources/data/innertube_source.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'support/fakes.dart';
 

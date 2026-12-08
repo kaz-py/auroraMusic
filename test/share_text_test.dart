@@ -1,5 +1,5 @@
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/ui/track_actions.dart';
+import 'package:aurora_music/shared/widgets/track_actions.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

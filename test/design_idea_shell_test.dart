@@ -1,13 +1,13 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:aurora_music/app_controller.dart';
+import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/ui/studio/home_introduction.dart';
+import 'package:aurora_music/shared/widgets/home_introduction.dart';
 import 'package:aurora_music/main.dart';
-import 'package:aurora_music/ui/aurora_shell.dart';
-import 'package:aurora_music/ui/jam/jam_page.dart';
-import 'package:aurora_music/ui/mini_player/mini_player_host.dart';
+import 'package:aurora_music/features/shell/presentation/aurora_shell.dart';
+import 'package:aurora_music/features/jam/presentation/jam_page.dart';
+import 'package:aurora_music/features/playback/presentation/mini_player/mini_player_host.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:aurora_music/jam/jam_models.dart';
-import 'package:aurora_music/jam/transport/jam_transport.dart';
+import 'package:aurora_music/features/jam/application/jam_models.dart';
+import 'package:aurora_music/features/jam/data/transport/jam_transport.dart';
 
 /// Servidor falso en memoria: imita lo que valida el SQL real (pertenencia,
 /// silencio, bloqueos, límites de invitados). No prueba Supabase.

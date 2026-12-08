@@ -1,9 +1,9 @@
 // ignore_for_file: avoid_print
 // Manual canary (not run in CI): resolves video ids with each client alone and
 // prints the outcome. Usage: dart run tool/probe_innertube_clients.dart [id...]
-import 'package:aurora_music/sources/stream/player_clients.dart';
-import 'package:aurora_music/sources/stream/resolved_stream.dart';
-import 'package:aurora_music/sources/stream/stream_orchestrator.dart';
+import 'package:aurora_music/features/playback/data/player_clients.dart';
+import 'package:aurora_music/features/playback/domain/resolved_stream.dart';
+import 'package:aurora_music/features/playback/application/stream_orchestrator.dart';
 
 Future<void> main(List<String> args) async {
   final ids = args.isEmpty ? ['dQw4w9WgXcQ'] : args;

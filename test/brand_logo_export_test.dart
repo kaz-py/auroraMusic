@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:aurora_music/ui/brand/aurora_logo.dart';
+import 'package:aurora_music/shared/widgets/aurora_logo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

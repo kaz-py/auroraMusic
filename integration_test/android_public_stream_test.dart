@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:aurora_music/audio/android_music_audio.dart';
+import 'package:aurora_music/features/playback/data/android_music_audio.dart';
 import 'package:aurora_music/core/models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';

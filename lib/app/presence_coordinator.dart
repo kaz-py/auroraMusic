@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import '../core/models.dart';
-import '../discord/discord_presence.dart';
-import '../dj/reco_memory.dart';
-import 'app_context.dart';
-import 'app_state.dart';
-import 'library_store.dart';
+import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/features/discord/application/discord_presence.dart';
+import 'package:aurora_music/features/dj/application/reco_memory.dart';
+import 'package:aurora_music/app/app_context.dart';
+import 'package:aurora_music/app/app_state.dart';
+import 'package:aurora_music/app/library_store.dart';
 
 /// Discord Rich Presence and the Jam hooks that feed it.
 class PresenceCoordinator {

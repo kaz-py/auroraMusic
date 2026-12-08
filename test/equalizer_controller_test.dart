@@ -1,5 +1,5 @@
-import 'package:aurora_music/audio/eq_model.dart';
-import 'package:aurora_music/audio/equalizer_controller.dart';
+import 'package:aurora_music/features/playback/domain/eq_model.dart';
+import 'package:aurora_music/features/playback/application/equalizer_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

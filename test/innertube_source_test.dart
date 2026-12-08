@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/dj/recommendations.dart';
-import 'package:aurora_music/sources/innertube_source.dart';
-import 'package:aurora_music/sources/stream/audio_proxy.dart';
-import 'package:aurora_music/sources/stream/resolved_stream.dart';
-import 'package:aurora_music/sources/stream/stream_orchestrator.dart';
-import 'package:aurora_music/sources/youtube_request_policy.dart';
+import 'package:aurora_music/features/dj/application/recommendations.dart';
+import 'package:aurora_music/features/sources/data/innertube_source.dart';
+import 'package:aurora_music/features/playback/data/audio_proxy.dart';
+import 'package:aurora_music/features/playback/domain/resolved_stream.dart';
+import 'package:aurora_music/features/playback/application/stream_orchestrator.dart';
+import 'package:aurora_music/features/sources/domain/youtube_request_policy.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fakes.dart';

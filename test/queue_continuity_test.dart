@@ -2,15 +2,15 @@
 // pista y aleatorio que no «consume» lo saltado.
 import 'dart:async';
 
-import 'package:aurora_music/app_controller.dart';
+import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/audio_backend.dart';
 import 'package:aurora_music/core/source_backend.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/core/queue_policy.dart';
-import 'package:aurora_music/dj/ai_dj.dart';
-import 'package:aurora_music/dj/reco_memory.dart';
-import 'package:aurora_music/dj/suggestions_api.dart';
-import 'package:aurora_music/sources/innertube_source.dart';
+import 'package:aurora_music/features/queue/domain/queue_policy.dart';
+import 'package:aurora_music/features/dj/application/ai_dj.dart';
+import 'package:aurora_music/features/dj/application/reco_memory.dart';
+import 'package:aurora_music/features/dj/application/suggestions_api.dart';
+import 'package:aurora_music/features/sources/data/innertube_source.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fakes.dart';

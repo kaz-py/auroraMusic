@@ -3,10 +3,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:aurora_music/sources/stream/player_clients.dart';
-import 'package:aurora_music/sources/stream/resolved_stream.dart';
-import 'package:aurora_music/sources/stream/stream_orchestrator.dart';
-import 'package:aurora_music/sources/youtube_request_policy.dart';
+import 'package:aurora_music/features/playback/data/player_clients.dart';
+import 'package:aurora_music/features/playback/domain/resolved_stream.dart';
+import 'package:aurora_music/features/playback/application/stream_orchestrator.dart';
+import 'package:aurora_music/features/sources/domain/youtube_request_policy.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _a = PlayerClient(

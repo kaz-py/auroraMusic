@@ -1,14 +1,14 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:aurora_music/app_controller.dart';
+import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/main.dart';
-import 'package:aurora_music/ui/artist_mode.dart';
-import 'package:aurora_music/lyrics/lyrics_service.dart';
-import 'package:aurora_music/import/spotify_import.dart';
-import 'package:aurora_music/ui/spotify_import_dialog.dart';
-import 'package:aurora_music/theme/atelier_theme.dart';
+import 'package:aurora_music/features/library/presentation/artist_mode.dart';
+import 'package:aurora_music/features/lyrics/application/lyrics_service.dart';
+import 'package:aurora_music/features/import/application/spotify_import.dart';
+import 'package:aurora_music/features/import/presentation/spotify_import_dialog.dart';
+import 'package:aurora_music/shared/theme/atelier_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

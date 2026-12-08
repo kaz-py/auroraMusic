@@ -1,18 +1,18 @@
 import 'dart:async';
 import 'dart:io';
 
-import '../core/models.dart';
-import '../dj/ai_dj.dart';
-import '../dj/recommendations.dart';
-import '../sources/youtube_request_policy.dart';
-import 'app_context.dart';
-import 'app_state.dart';
-import 'dj_coordinator.dart';
-import 'library_store.dart';
-import 'playback_lifecycle.dart';
-import 'queue_engine.dart';
-import 'session_store.dart';
-import 'settings_coordinator.dart';
+import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/features/dj/application/ai_dj.dart';
+import 'package:aurora_music/features/dj/application/recommendations.dart';
+import 'package:aurora_music/features/sources/domain/youtube_request_policy.dart';
+import 'package:aurora_music/app/app_context.dart';
+import 'package:aurora_music/app/app_state.dart';
+import 'package:aurora_music/app/dj_coordinator.dart';
+import 'package:aurora_music/app/library_store.dart';
+import 'package:aurora_music/app/playback_lifecycle.dart';
+import 'package:aurora_music/app/queue_engine.dart';
+import 'package:aurora_music/app/session_store.dart';
+import 'package:aurora_music/app/settings_coordinator.dart';
 
 /// Playback: starting tracks, advancing, recovery and the Jam hand-off.
 class PlaybackController {

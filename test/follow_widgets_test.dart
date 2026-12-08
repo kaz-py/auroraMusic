@@ -1,12 +1,12 @@
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/core/source_backend.dart';
-import 'package:aurora_music/follow/follow_models.dart';
-import 'package:aurora_music/follow/follow_repository.dart';
-import 'package:aurora_music/follow/follow_service.dart';
-import 'package:aurora_music/library/library_database.dart';
-import 'package:aurora_music/ui/artists_page.dart';
-import 'package:aurora_music/ui/follow_widgets.dart';
-import 'package:aurora_music/ui/vinyl_player.dart';
+import 'package:aurora_music/features/library/domain/follow_models.dart';
+import 'package:aurora_music/features/library/data/follow_repository.dart';
+import 'package:aurora_music/features/library/application/follow_service.dart';
+import 'package:aurora_music/features/library/data/library_database.dart';
+import 'package:aurora_music/features/library/presentation/artists_page.dart';
+import 'package:aurora_music/shared/widgets/follow_widgets.dart';
+import 'package:aurora_music/features/playback/presentation/vinyl_player.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

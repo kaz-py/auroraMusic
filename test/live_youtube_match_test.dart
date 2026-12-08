@@ -7,8 +7,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/core/source_backend.dart';
-import 'package:aurora_music/metadata/youtube_match.dart';
-import 'package:aurora_music/sources/innertube_source.dart';
+import 'package:aurora_music/features/sources/application/youtube_match.dart';
+import 'package:aurora_music/features/sources/data/innertube_source.dart';
 
 class _NoDelegate implements SourceBackend {
   @override

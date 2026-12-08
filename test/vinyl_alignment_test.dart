@@ -1,5 +1,5 @@
-import 'package:aurora_music/theme/modern_theme.dart';
-import 'package:aurora_music/ui/vinyl_player.dart';
+import 'package:aurora_music/shared/theme/modern_theme.dart';
+import 'package:aurora_music/features/playback/presentation/vinyl_player.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

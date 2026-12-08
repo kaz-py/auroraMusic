@@ -1,9 +1,9 @@
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/dj/ai_dj.dart';
-import 'package:aurora_music/dj/suggestions_api.dart';
-import 'package:aurora_music/lastfm/lastfm_client.dart';
-import 'package:aurora_music/lastfm/lastfm_recs.dart';
-import 'package:aurora_music/metadata/youtube_match.dart';
+import 'package:aurora_music/features/dj/application/ai_dj.dart';
+import 'package:aurora_music/features/dj/application/suggestions_api.dart';
+import 'package:aurora_music/features/lastfm/data/lastfm_client.dart';
+import 'package:aurora_music/features/dj/application/lastfm_recs.dart';
+import 'package:aurora_music/features/sources/application/youtube_match.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _similar =

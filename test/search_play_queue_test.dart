@@ -1,4 +1,4 @@
-import 'package:aurora_music/app_controller.dart';
+import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 

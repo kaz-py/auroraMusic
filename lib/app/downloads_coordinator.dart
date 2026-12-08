@@ -4,11 +4,11 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
 
-import '../core/models.dart';
-import 'app_context.dart';
-import 'app_state.dart';
-import 'library_store.dart';
-import 'playback_lifecycle.dart';
+import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/app/app_context.dart';
+import 'package:aurora_music/app/app_state.dart';
+import 'package:aurora_music/app/library_store.dart';
+import 'package:aurora_music/app/playback_lifecycle.dart';
 
 /// Download queue, worker and destination folder management.
 class DownloadsCoordinator {

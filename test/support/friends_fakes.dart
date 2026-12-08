@@ -1,5 +1,5 @@
-import 'package:aurora_music/friends/friends_data.dart';
-import 'package:aurora_music/friends/friends_service.dart';
+import 'package:aurora_music/features/friends/data/friends_data.dart';
+import 'package:aurora_music/features/friends/application/friends_service.dart';
 import 'package:flutter/foundation.dart';
 
 class FakeAuth extends ChangeNotifier {

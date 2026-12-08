@@ -1,6 +1,6 @@
-import 'package:aurora_music/terms/terms_acceptance.dart';
-import 'package:aurora_music/terms/terms_screen.dart';
-import 'package:aurora_music/terms/terms_text.dart';
+import 'package:aurora_music/features/terms/data/terms_acceptance.dart';
+import 'package:aurora_music/features/terms/presentation/terms_screen.dart';
+import 'package:aurora_music/features/terms/domain/terms_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

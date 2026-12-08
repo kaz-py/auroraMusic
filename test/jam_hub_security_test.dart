@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:aurora_music/jam/transport/jam_hub.dart';
-import 'package:aurora_music/jam/transport/jam_transport.dart';
+import 'package:aurora_music/features/jam/data/transport/jam_hub.dart';
+import 'package:aurora_music/features/jam/data/transport/jam_transport.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'support/fake_jam_backend.dart';
 

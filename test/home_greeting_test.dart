@@ -1,4 +1,4 @@
-import 'package:aurora_music/ui/studio/home_introduction.dart';
+import 'package:aurora_music/shared/widgets/home_introduction.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

@@ -5,23 +5,25 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
-import '../audio/media_controls.dart';
-import '../core/models.dart';
-import '../dj/ai_dj.dart';
-import '../dj/dj_modes.dart';
-import '../dj/reco_memory.dart';
-import '../dj/recommendations.dart';
-import '../jam/jam_models.dart' show jamCleanName;
-import '../profile/avatar_image.dart';
-import '../sources/stream/stream_orchestrator.dart' show AudioQuality;
-import '../sources/youtube_request_policy.dart';
-import 'app_context.dart';
-import 'app_state.dart';
-import 'library_store.dart';
-import 'playback_controller.dart';
-import 'presence_coordinator.dart';
-import 'session_store.dart';
-import 'settings_coordinator.dart';
+import 'package:aurora_music/features/playback/data/media_controls.dart';
+import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/features/dj/application/ai_dj.dart';
+import 'package:aurora_music/features/dj/application/dj_modes.dart';
+import 'package:aurora_music/features/dj/application/reco_memory.dart';
+import 'package:aurora_music/features/dj/application/recommendations.dart';
+import 'package:aurora_music/features/jam/application/jam_models.dart'
+    show jamCleanName;
+import 'package:aurora_music/features/account/presentation/avatar_image.dart';
+import 'package:aurora_music/features/playback/application/stream_orchestrator.dart'
+    show AudioQuality;
+import 'package:aurora_music/features/sources/domain/youtube_request_policy.dart';
+import 'package:aurora_music/app/app_context.dart';
+import 'package:aurora_music/app/app_state.dart';
+import 'package:aurora_music/app/library_store.dart';
+import 'package:aurora_music/app/playback_controller.dart';
+import 'package:aurora_music/app/presence_coordinator.dart';
+import 'package:aurora_music/app/session_store.dart';
+import 'package:aurora_music/app/settings_coordinator.dart';
 
 /// Startup, audio events, failure recovery and the system media session.
 class PlaybackLifecycle {

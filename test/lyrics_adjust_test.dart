@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/lyrics/lyrics_service.dart';
+import 'package:aurora_music/features/lyrics/application/lyrics_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// LRCLIB simulado: `get` no existe y `search` devuelve una sola versión.

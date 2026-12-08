@@ -1,4 +1,4 @@
-import 'package:aurora_music/lyrics/lyrics_service.dart';
+import 'package:aurora_music/features/lyrics/application/lyrics_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

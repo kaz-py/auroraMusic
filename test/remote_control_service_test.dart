@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:aurora_music/remote/remote_control_server.dart';
-import 'package:aurora_music/remote/remote_control_service.dart';
+import 'package:aurora_music/features/remote/data/remote_control_server.dart';
+import 'package:aurora_music/features/remote/application/remote_control_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

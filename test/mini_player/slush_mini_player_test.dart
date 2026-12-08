@@ -1,9 +1,9 @@
-import 'package:aurora_music/app_controller.dart';
+import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/theme/accent_transition.dart';
-import 'package:aurora_music/theme/slush_theme.dart';
-import 'package:aurora_music/ui/mini_player/mini_player_host.dart';
-import 'package:aurora_music/ui/mini_player/slush_mini_player_v2.dart';
+import 'package:aurora_music/shared/theme/accent_transition.dart';
+import 'package:aurora_music/shared/theme/slush_theme.dart';
+import 'package:aurora_music/features/playback/presentation/mini_player/mini_player_host.dart';
+import 'package:aurora_music/features/playback/presentation/themes/slush/slush_mini_player_v2.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';

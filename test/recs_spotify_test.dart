@@ -1,10 +1,10 @@
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/dj/ai_dj.dart';
-import 'package:aurora_music/dj/reco_memory.dart';
-import 'package:aurora_music/dj/suggestions_api.dart';
-import 'package:aurora_music/jam/jam_suggestions.dart';
-import 'package:aurora_music/metadata/spotify_recs.dart';
-import 'package:aurora_music/metadata/youtube_match.dart';
+import 'package:aurora_music/features/dj/application/ai_dj.dart';
+import 'package:aurora_music/features/dj/application/reco_memory.dart';
+import 'package:aurora_music/features/dj/application/suggestions_api.dart';
+import 'package:aurora_music/features/jam/application/jam_suggestions.dart';
+import 'package:aurora_music/features/sources/application/spotify_recs.dart';
+import 'package:aurora_music/features/sources/application/youtube_match.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final now = DateTime(2026, 10, 17, 12);

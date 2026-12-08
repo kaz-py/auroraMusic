@@ -1,7 +1,7 @@
-import 'package:aurora_music/account/account_wiring.dart';
+import 'package:aurora_music/features/account/application/account_wiring.dart';
 import 'package:aurora_music/core/feature_flags.dart';
 import 'package:aurora_music/core/online_status.dart';
-import 'package:aurora_music/jam/jam_controller.dart';
+import 'package:aurora_music/features/jam/application/jam_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'jam_sync_test.dart' show peer;

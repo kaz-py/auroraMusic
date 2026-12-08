@@ -1,12 +1,13 @@
-import 'package:aurora_music/app_controller.dart';
+import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/jam/jam_controller.dart';
-import 'package:aurora_music/jam/jam_models.dart';
-import 'package:aurora_music/theme/slush_theme.dart';
-import 'package:aurora_music/ui/jam/jam_flows.dart';
-import 'package:aurora_music/ui/jam/jam_qr_code.dart';
-import 'package:aurora_music/ui/jam/jam_session_panel.dart';
-import 'package:aurora_music/ui/slush/slush_jam.dart';
+import 'package:aurora_music/features/jam/application/jam_controller.dart';
+import 'package:aurora_music/features/jam/application/jam_models.dart';
+import 'package:aurora_music/shared/theme/slush_theme.dart';
+import 'package:aurora_music/features/jam/presentation/jam_flows.dart';
+import 'package:aurora_music/features/jam/presentation/jam_qr_code.dart';
+import 'package:aurora_music/features/jam/presentation/jam_session_panel.dart';
+import 'package:aurora_music/features/jam/presentation/themes/slush/slush_jam_active.dart';
+import 'package:aurora_music/features/jam/presentation/themes/slush/slush_jam_idle.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

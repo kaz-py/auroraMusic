@@ -1,5 +1,5 @@
-import 'package:aurora_music/sources/innertube_source.dart';
-import 'package:aurora_music/sources/stream/stream_orchestrator.dart';
+import 'package:aurora_music/features/sources/data/innertube_source.dart';
+import 'package:aurora_music/features/playback/application/stream_orchestrator.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/controller_harness.dart';

@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
-import 'package:aurora_music/jam/jam_models.dart';
-import 'package:aurora_music/jam/jam_service.dart';
+import 'package:aurora_music/features/jam/application/jam_models.dart';
+import 'package:aurora_music/features/jam/application/jam_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'jam_service_test.dart' show rawJam, waitJam;
 import 'jam_sync_test.dart' show eventually, peer;

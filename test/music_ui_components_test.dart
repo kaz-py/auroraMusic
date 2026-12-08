@@ -1,8 +1,8 @@
-import 'package:aurora_music/app_controller.dart';
+import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/ui/playlist_shelf.dart';
-import 'package:aurora_music/ui/dj_filters_panel.dart';
-import 'package:aurora_music/dj/recommendations.dart';
+import 'package:aurora_music/features/library/presentation/playlist_shelf.dart';
+import 'package:aurora_music/features/dj/presentation/dj_filters_panel.dart';
+import 'package:aurora_music/features/dj/application/recommendations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

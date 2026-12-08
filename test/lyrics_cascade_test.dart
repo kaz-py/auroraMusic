@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/lyrics/lyrics_match.dart';
-import 'package:aurora_music/lyrics/lyrics_service.dart';
+import 'package:aurora_music/features/lyrics/domain/lyrics_match.dart';
+import 'package:aurora_music/features/lyrics/application/lyrics_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 typedef _Handler = FutureOr<(int, String)> Function(Uri uri);

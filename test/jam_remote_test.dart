@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/jam/jam_models.dart';
-import 'package:aurora_music/jam/jam_service.dart';
-import 'package:aurora_music/jam/jam_suggestions.dart';
-import 'package:aurora_music/jam/transport/jam_config.dart';
-import 'package:aurora_music/jam/transport/jam_transport.dart';
+import 'package:aurora_music/features/jam/application/jam_models.dart';
+import 'package:aurora_music/features/jam/application/jam_service.dart';
+import 'package:aurora_music/features/jam/application/jam_suggestions.dart';
+import 'package:aurora_music/features/jam/data/transport/jam_config.dart';
+import 'package:aurora_music/features/jam/data/transport/jam_transport.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'support/fake_jam_backend.dart';
 

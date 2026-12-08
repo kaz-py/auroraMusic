@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:aurora_music/dj/artist_graph.dart';
+import 'package:aurora_music/features/dj/application/artist_graph.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

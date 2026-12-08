@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:aurora_music/audio/rust_music_audio.dart';
+import 'package:aurora_music/features/playback/data/rust_music_audio.dart';
 import 'package:aurora_music/bridge/api/playback.dart' as rust;
 import 'package:aurora_music/core/models.dart';
 import 'package:flutter_test/flutter_test.dart';
