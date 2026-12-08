@@ -67,7 +67,7 @@ void main() {
     final (remote, http, _) = await _remote(
       handler: (call) async {
         expect(call.method, 'GET');
-        expect(call.url.path, '/v1/sync/snapshot');
+        expect(call.url.path, '/sync/snapshot');
         if (call.headers['If-None-Match'] == null) {
           return CloudHttpResponse(
             200,

@@ -10,7 +10,7 @@ import 'package:aurora_music/features/account/data/cloud_http.dart';
 import 'package:aurora_music/features/account/data/snapshot_budget.dart';
 import 'package:aurora_music/features/account/domain/snapshot.dart';
 
-/// [SnapshotRemote] backed by `GET/PUT /v1/sync/snapshot`.
+/// [SnapshotRemote] backed by `GET/PUT /sync/snapshot`.
 ///
 /// The server stores one gzip file per user. ETag carries the version, so a
 /// cached client gets a 304 without downloading the body again.
@@ -25,7 +25,7 @@ class CloudSnapshotRemote implements SnapshotRemote {
        deviceId = deviceId ?? _deviceIdFor(preferences),
        _clock = clock ?? DateTime.now;
 
-  static const String path = '/v1/sync/snapshot';
+  static const String path = '/sync/snapshot';
 
   final CloudApi api;
   final SharedPreferences preferences;
