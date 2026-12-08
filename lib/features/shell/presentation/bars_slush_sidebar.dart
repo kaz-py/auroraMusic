@@ -99,7 +99,7 @@ Widget slushSidebar(StudioSidebar side, BuildContext context) {
                             kbd(ShortcutId.downloads, 'Ctrl+4'),
                             tooltip: 'Descargas locales',
                           ),
-                          if (supabaseServicesEnabled)
+                          if (cloudServicesEnabled)
                             _NavPill(
                               side,
                               14,

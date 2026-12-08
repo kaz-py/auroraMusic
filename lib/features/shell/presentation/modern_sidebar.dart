@@ -67,7 +67,7 @@ class ModernSidebar extends StatelessWidget {
       (6, 'Letras', ShortcutId.lyrics, ''),
       (13, 'Ecualizador', ShortcutId.equalizer, ''),
       (9, 'Jam', ShortcutId.jam, ''),
-      if (supabaseServicesEnabled) (14, 'Amigos', null, ''),
+      if (cloudServicesEnabled) (14, 'Amigos', null, ''),
       (5, 'Cola', ShortcutId.queue, ''),
     ]);
     final playlists = controller.playlists;

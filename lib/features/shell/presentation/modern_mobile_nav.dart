@@ -145,7 +145,7 @@ Future<void> showModernMoreSheet(BuildContext context, ShellScope scope) {
     (13, 'Ecualizador', 0),
     (5, 'Cola de reproducción', 0),
     (9, 'Jam', 0),
-    if (supabaseServicesEnabled) (14, 'Amigos', scope.friendsBadge),
+    if (cloudServicesEnabled) (14, 'Amigos', scope.friendsBadge),
     (11, 'Descargar vídeos', 0),
     (7, 'Ajustes', 0),
   ];

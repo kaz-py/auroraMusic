@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 
 import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/audio_backend.dart';
+import 'package:aurora_music/core/cloud_auth_links.dart';
 import 'package:aurora_music/core/desktop_shell.dart';
 import 'package:aurora_music/features/discord/application/duvet_presence.dart';
 import 'package:aurora_music/core/linux_memory.dart';
@@ -273,8 +274,12 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
   void _listenForJamLinks() {
     void open(String raw) {
       final link = RegExp(r'aurora://[^\s"]+').firstMatch(raw)?.group(0);
-      if (link != null && jamCodeFromLaunchArgument(link) != null) {
+      if (link == null) return;
+      if (jamCodeFromLaunchArgument(link) != null) {
         unawaited(_joinJamLink(link));
+      } else {
+        // `aurora://auth-callback?...` for the Discord OAuth flow.
+        CloudAuthLinks.handle(link);
       }
     }
 

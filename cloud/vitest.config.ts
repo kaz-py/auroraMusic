@@ -18,8 +18,9 @@ export default defineConfig({
         },
         bindings: {
           TEST_MIGRATIONS: migrations,
-          CLERK_ISSUER: "https://clerk.test",
-          CLERK_JWKS_URL: "https://clerk.test/.well-known/jwks.json",
+          SESSION_SIGNING_KEY:
+            "aurora-test-session-signing-key-at-least-32-bytes-long",
+          DISCORD_API_BASE: "https://discord.test/api",
         },
       },
     }),

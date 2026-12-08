@@ -9,13 +9,13 @@ import 'support/fake_jam_backend.dart';
 import 'support/fakes.dart';
 
 void main() {
-  // Aquí se prueba el comportamiento real de producción: apagado.
-  setUp(() => supabaseServicesOverride = false);
-  tearDown(() => supabaseServicesOverride = true);
+  // This exercises the real production switch: cloud enabled by default.
+  setUp(() => cloudServicesOverride = false);
+  tearDown(() => cloudServicesOverride = true);
 
-  test('el interruptor general de producción está apagado', () {
-    // Si se vuelve a activar Supabase, este test recuerda revisar lo demás.
-    expect(kSupabaseEnabled, isFalse);
+  test('el interruptor general de producción está activado', () {
+    // If the cloud is turned off again, this test reminds us to revisit.
+    expect(kCloudEnabled, isTrue);
   });
 
   test('apagado, ni se prueba el servidor ni se crea la cuenta', () async {
@@ -35,7 +35,7 @@ void main() {
     await connectAccount(c);
 
     expect(probes, 0);
-    expect(c.accounts, isNull, reason: 'no se creó el cliente de Supabase');
+    expect(c.accounts, isNull, reason: 'no se creó la cuenta de la nube');
     expect(c.sync, isNull);
   });
 

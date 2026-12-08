@@ -231,7 +231,7 @@ Future<void> showBrasaMoreSheet(BuildContext context, ShellScope scope) {
     (12, 'Artistas', shellSectionIcons[12]!),
     (11, 'Descargar vídeos', shellSectionIcons[11]!),
     (9, 'Jam', shellSectionIcons[9]!),
-    if (supabaseServicesEnabled)
+    if (cloudServicesEnabled)
       (
         14,
         scope.friendsBadge > 0 ? 'Amigos (${scope.friendsBadge})' : 'Amigos',

@@ -3,7 +3,7 @@ import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/features/jam/application/jam_models.dart';
 import 'package:aurora_music/features/jam/application/jam_service.dart';
 import 'package:aurora_music/features/jam/application/jam_suggestions.dart';
-import 'package:aurora_music/features/jam/data/transport/jam_config.dart';
+import 'package:aurora_music/core/cloud_config.dart';
 import 'package:aurora_music/features/jam/data/transport/jam_transport.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'support/fake_jam_backend.dart';
@@ -444,47 +444,14 @@ void main() {
 
   group('configuración', () {
     test('sin credenciales el modo remoto se desactiva con mensaje', () {
-      expect(JamSupabaseConfig.tryParse('', ''), isNull);
-      expect(
-        JamSupabaseConfig.validate('', ''),
-        contains('AURORA_SUPABASE_URL'),
-      );
+      expect(CloudConfig.tryParse('', ''), isNull);
+      expect(CloudConfig.validate('', ''), contains('AURORA_CLOUD_URL'));
     });
-    test('rechaza http, clave secreta y service_role', () {
-      expect(
-        JamSupabaseConfig.validate('http://x.supabase.co', 'sb_publishable_x'),
-        isNotNull,
-      );
-      expect(
-        JamSupabaseConfig.validate('https://x.supabase.co', 'sb_secret_x'),
-        isNotNull,
-      );
-      // Coma pegada al copiar la URL: el host no resuelve.
-      expect(
-        JamSupabaseConfig.validate(
-          'https://x.supabase.co,',
-          'sb_publishable_x',
-        ),
-        isNotNull,
-      );
-      expect(
-        JamSupabaseConfig.validate(
-          'https://x.supabase.co',
-          'sb_publishable_abc',
-        ),
-        isNull,
-      );
-      // JWT con role=service_role (no es una clave real).
-      const payload = 'eyJyb2xlIjoic2VydmljZV9yb2xlIn0';
-      expect(
-        JamSupabaseConfig.validate('https://x.supabase.co', 'aaa.$payload.ccc'),
-        isNotNull,
-      );
-      const anon = 'eyJyb2xlIjoiYW5vbiJ9';
-      expect(
-        JamSupabaseConfig.validate('https://x.supabase.co', 'aaa.$anon.ccc'),
-        isNull,
-      );
+    test('rechaza http y un client id vacío', () {
+      expect(CloudConfig.validate('http://x.test', '1234567890'), isNotNull);
+      expect(CloudConfig.validate('https://x.test', ''), isNotNull);
+      expect(CloudConfig.validate('https://x.test', 'abc'), isNotNull);
+      expect(CloudConfig.validate('https://x.test', '1234567890'), isNull);
     });
   });
 }

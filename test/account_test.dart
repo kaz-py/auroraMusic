@@ -118,43 +118,6 @@ Future<(LibraryDatabase, SyncService, FakeRemote, List<int>)> device(
 }
 
 void main() {
-  group('validators', () {
-    test('email', () {
-      expect(validateEmail('a@b.co'), isNull);
-      expect(validateEmail('a@b'), isNotNull);
-      expect(validateEmail('sin arroba'), isNotNull);
-    });
-    test('username', () {
-      expect(validateUsername('juan_1.x'), isNull);
-      expect(validateUsername('ab'), isNotNull);
-      expect(validateUsername('Mayus'), isNotNull);
-      expect(validateUsername('con espacio'), isNotNull);
-      expect(validateUsername('a' * 25), isNotNull);
-    });
-    test('password min 8', () {
-      expect(validatePassword('1234567'), isNotNull);
-      expect(validatePassword('12345678'), isNull);
-    });
-    test('error mapping', () {
-      expect(
-        mapAccountError(Exception('user_already_exists')).message,
-        contains('correo'),
-      );
-      expect(
-        mapAccountError(Exception('invalid_credentials')).message,
-        contains('incorrectos'),
-      );
-      expect(
-        mapAccountError(Exception('SocketException')).message,
-        contains('conexión'),
-      );
-      expect(
-        mapAccountError(Exception('Database error saving new user')).message,
-        contains('usuario'),
-      );
-    });
-  });
-
   group('avatar', () {
     final png = Uint8List.fromList([1, 2, 3]);
     test('replace uploads, repoints, then deletes previous', () async {

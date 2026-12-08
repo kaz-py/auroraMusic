@@ -456,7 +456,7 @@ class AtelierSidebar extends StatelessWidget {
                     onTap: () => showAtelierSleepSheet(context, c),
                   ),
                   nav(9, 'Jam', StudioSymbols.groups, ''),
-                  if (supabaseServicesEnabled)
+                  if (cloudServicesEnabled)
                     nav(
                       14,
                       'Amigos',

@@ -7,9 +7,8 @@ import 'package:aurora_music/features/queue/domain/queue_policy.dart';
 import 'package:aurora_music/features/jam/application/jam_models.dart';
 import 'package:aurora_music/features/jam/application/jam_service.dart';
 import 'package:aurora_music/features/jam/application/jam_suggestions.dart';
-import 'package:aurora_music/features/jam/data/transport/jam_config.dart';
 import 'package:aurora_music/features/jam/data/transport/jam_transport.dart';
-import 'package:aurora_music/features/jam/data/transport/supabase_jam_transport.dart';
+import 'package:aurora_music/features/jam/data/transport/cloud_jam_transport.dart';
 import 'package:aurora_music/features/jam/application/jam_playback_bridge.dart';
 import 'package:aurora_music/features/jam/application/jam_controller_autoplay.dart';
 import 'package:aurora_music/features/jam/application/jam_controller_playback.dart';
@@ -81,9 +80,10 @@ class JamController extends ChangeNotifier with WidgetsBindingObserver {
   final JamSuggestionAdapter Function()? suggestionAdapter;
   final Duration topUpTimeout;
 
-  /// Online transport (Supabase); unavailable without --dart-define.
+  /// Online transport (cloud Worker + WebRTC); unavailable without
+  /// --dart-define or a signed-in account.
   JamTransport get remote =>
-      transport ??= SupabaseJamTransport(JamSupabaseConfig.fromEnvironment);
+      transport ??= CloudJamTransport(api: app.accounts?.api);
   bool get remoteAvailable => app.online.enabled && remote.available;
   String? get remoteProblem => app.online.enabled
       ? remote.unavailableReason

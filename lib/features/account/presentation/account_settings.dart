@@ -14,6 +14,12 @@ String syncAgo(DateTime? at, [DateTime? now]) {
   return 'Sincronizado hace ${d.inDays} d';
 }
 
+/// Account section: Discord sign-in (OAuth + PKCE), sync status and sign-out.
+///
+/// Discord blurple is used only for the sign-in icon; the button itself follows
+/// the active theme.
+const _discordBlurple = Color(0xFF5865F2);
+
 class AccountSettings extends StatefulWidget {
   const AccountSettings({super.key, required this.controller});
   final AppController controller;
@@ -23,19 +29,8 @@ class AccountSettings extends StatefulWidget {
 }
 
 class _AccountSettingsState extends State<AccountSettings> {
-  final _email = TextEditingController();
-  final _password = TextEditingController();
-  final _username = TextEditingController();
-  bool _creating = false, _busy = false;
+  bool _busy = false;
   String? _error;
-
-  @override
-  void dispose() {
-    _email.dispose();
-    _password.dispose();
-    _username.dispose();
-    super.dispose();
-  }
 
   Future<void> _run(Future<void> Function() action, {String? ok}) async {
     setState(() {
@@ -45,7 +40,6 @@ class _AccountSettingsState extends State<AccountSettings> {
     try {
       await action();
       if (ok != null && mounted) _snack(ok);
-      _password.clear();
     } on AccountException catch (e) {
       _error = e.message;
     } catch (_) {
@@ -57,24 +51,15 @@ class _AccountSettingsState extends State<AccountSettings> {
   void _snack(String text) =>
       showUndoSnackBar(ScaffoldMessenger.maybeOf(context), Text(text));
 
-  Future<void> _changeAvatar(AccountService accounts) async {
-    final c = widget.controller;
-    final before = c.profileAvatar;
-    final error = await c.pickProfileAvatar();
-    if (error != null) return _snack(error);
-    final after = c.profileAvatar;
-    if (after == null || identical(after, before)) return;
-    await _run(() => accounts.setAvatar(after));
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
     final accounts = c.accounts;
     if (accounts == null || !accounts.available) {
       return const Text(
-        'Las cuentas no están configuradas en esta compilación '
-        '(AURORA_SUPABASE_URL y AURORA_SUPABASE_ANON_KEY).',
+        'Los servicios en la nube no están configurados en esta compilación '
+        '(AURORA_CLOUD_URL y AURORA_DISCORD_CLIENT_ID).',
+        key: ValueKey('account-unconfigured'),
       );
     }
     return ListenableBuilder(
@@ -111,7 +96,12 @@ class _AccountSettingsState extends State<AccountSettings> {
                     profile.username,
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
-                  Text(status, key: const ValueKey('account-status')),
+                  Text(
+                    status,
+                    key: const ValueKey('account-status'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ],
               ),
             ),
@@ -126,11 +116,6 @@ class _AccountSettingsState extends State<AccountSettings> {
               onPressed: sync == null || sync.syncing ? null : sync.syncNow,
               icon: const Icon(Icons.sync_rounded),
               label: const Text('Sincronizar ahora'),
-            ),
-            OutlinedButton.icon(
-              onPressed: _busy ? null : () => _changeAvatar(accounts),
-              icon: const Icon(Icons.photo_outlined),
-              label: const Text('Cambiar foto'),
             ),
             OutlinedButton.icon(
               onPressed: _busy || c.profileAvatar == null
@@ -168,84 +153,22 @@ class _AccountSettingsState extends State<AccountSettings> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SegmentedButton<bool>(
-          segments: const [
-            ButtonSegment(value: false, label: Text('Entrar')),
-            ButtonSegment(value: true, label: Text('Crear cuenta')),
-          ],
-          selected: {_creating},
-          onSelectionChanged: (v) => setState(() {
-            _creating = v.first;
-            _error = null;
-          }),
+        const Text(
+          'Inicia sesión con Discord para sincronizar tu biblioteca, ver a tus '
+          'amigos y usar la Jam por internet. Se abre el navegador de tu '
+          'sistema; Aurora nunca ve tu contraseña.',
         ),
         const SizedBox(height: 12),
-        TextField(
-          key: const ValueKey('account-email'),
-          controller: _email,
-          keyboardType: TextInputType.emailAddress,
-          autocorrect: false,
-          decoration: const InputDecoration(labelText: 'Correo'),
-        ),
-        const SizedBox(height: 12),
-        if (_creating) ...[
-          TextField(
-            key: const ValueKey('account-username'),
-            controller: _username,
-            maxLength: 24,
-            autocorrect: false,
-            decoration: const InputDecoration(
-              labelText: 'Usuario',
-              helperText: 'Minúsculas, números, _ y .',
-            ),
+        FilledButton.icon(
+          key: const ValueKey('account-sign-in'),
+          onPressed: _busy ? null : () => _run(accounts.signIn),
+          icon: const Icon(Icons.discord, color: _discordBlurple),
+          label: Text(
+            _busy ? 'Abriendo el navegador…' : 'Iniciar sesión con Discord',
           ),
-          const SizedBox(height: 12),
-        ],
-        TextField(
-          key: const ValueKey('account-password'),
-          controller: _password,
-          obscureText: true,
-          autocorrect: false,
-          enableSuggestions: false,
-          decoration: const InputDecoration(
-            labelText: 'Contraseña',
-            helperText: 'Mínimo 8 caracteres',
-          ),
-          onSubmitted: (_) => _submit(accounts),
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          children: [
-            FilledButton(
-              key: const ValueKey('account-submit'),
-              onPressed: _busy ? null : () => _submit(accounts),
-              child: Text(_creating ? 'Crear cuenta' : 'Entrar'),
-            ),
-            if (!_creating)
-              TextButton(
-                onPressed: _busy
-                    ? null
-                    : () => _run(
-                        () => accounts.resetPassword(_email.text),
-                        ok: 'Si el correo existe, recibirás un enlace.',
-                      ),
-                child: const Text('Olvidé mi contraseña'),
-              ),
-          ],
         ),
         if (_error != null) _errorText(),
       ],
     );
   }
-
-  Future<void> _submit(AccountService accounts) => _run(
-    () => _creating
-        ? accounts.signUp(
-            email: _email.text,
-            password: _password.text,
-            username: _username.text.trim().toLowerCase(),
-          )
-        : accounts.signIn(email: _email.text, password: _password.text),
-  );
 }

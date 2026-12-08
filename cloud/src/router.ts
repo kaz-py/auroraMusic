@@ -113,7 +113,10 @@ export async function handleRequest(
         request,
         env: handlerEnv(env),
         url,
-        user: { id: "", claims: { iss: "", sub: "", exp: 0 } },
+        user: {
+          id: "",
+          claims: { iss: "", sub: "", iat: 0, exp: 0, typ: "" },
+        },
         db: createScopedDb(env, ""),
         params: match.params,
       });

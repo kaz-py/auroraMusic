@@ -1,0 +1,323 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:aurora_music/features/jam/application/jam_models.dart';
+import 'package:aurora_music/features/jam/data/transport/jam_hub.dart';
+import 'package:aurora_music/features/jam/data/transport/jam_signaling.dart';
+import 'package:aurora_music/features/jam/data/transport/jam_transport.dart';
+import 'package:aurora_music/features/jam/data/transport/webrtc_peer.dart';
+
+/// [JamChannel] over WebRTC data channels, starred around the host.
+///
+/// The Durable Object only relays signaling (offer/answer/ICE). Once the `jam`
+/// channel is open the guest closes the signaling socket; the host keeps it for
+/// new guests while the room is live. The `jam` channel carries the existing
+/// protocol frames unchanged, so [JamHubHost] keeps validating them.
+class WebRtcJamChannel implements JamChannel {
+  WebRtcJamChannel({
+    required this.signaling,
+    required this.selfId,
+    required this.asHost,
+    WebRtcPeerFactory? factory,
+    this.guestName = 'Invitado',
+    this.connectTimeout = const Duration(seconds: 30),
+  }) : factory = factory ?? const FlutterWebRtcPeerFactory();
+
+  final JamSignaling signaling;
+  final String selfId;
+  final bool asHost;
+  final WebRtcPeerFactory factory;
+  final String guestName;
+  final Duration connectTimeout;
+
+  final _in = StreamController<JamEnvelope>.broadcast();
+  final _presence = StreamController<JamPresenceEvent>.broadcast();
+  final _online = StreamController<bool>.broadcast();
+  final _chat = StreamController<String>.broadcast();
+
+  final _peers = <String, WebRtcPeer>{};
+  final _names = <String, String>{};
+  final _joinedAt = <String, DateTime>{};
+  final _subscriptions = <StreamSubscription<dynamic>>[];
+
+  bool _isOnline = false;
+  bool _tracked = false;
+  bool _closed = false;
+  String? _failure;
+  String? _hostId;
+  final _guestReady = Completer<void>();
+
+  @override
+  Stream<JamEnvelope> get incoming => _in.stream;
+  @override
+  Stream<JamPresenceEvent> get presence => _presence.stream;
+  @override
+  Stream<bool> get online => _online.stream;
+  @override
+  bool get isOnline => _isOnline && !_closed;
+  @override
+  String? get failure => _failure;
+
+  /// In-memory Jam chat (never persisted).
+  Stream<String> get chat => _chat.stream;
+
+  /// Members the host has seen connect, used by [CloudJamTransport.members].
+  List<JamMemberRow> get members => [
+    for (final entry in _names.entries)
+      JamMemberRow(
+        uid: entry.key,
+        name: entry.value,
+        role: JamRole.guest,
+        muted: false,
+        joinedAt: _joinedAt[entry.key] ?? DateTime.now(),
+      ),
+  ];
+
+  @override
+  Future<void> track() async {
+    if (_tracked) return;
+    _tracked = true;
+    _subscriptions.add(signaling.messages.listen(_onSignal));
+    await signaling.connect();
+    if (asHost) {
+      _setOnline(true);
+      return;
+    }
+    try {
+      await signaling.send(
+        JamSignal(type: 'join', from: '', data: {'name': guestName}),
+      );
+      await _guestReady.future.timeout(connectTimeout);
+      _setOnline(true);
+      // Tell the DO WebRTC succeeded, then drop the signaling socket.
+      unawaited(_finishSignaling());
+    } on JamRemoteException {
+      rethrow;
+    } catch (_) {
+      throw JamRemoteException(
+        'ice',
+        _failure ??
+            'Sin conexión directa (ICE): no se pudo establecer el canal.',
+      );
+    }
+  }
+
+  Future<void> _finishSignaling() async {
+    try {
+      await signaling.send(JamSignal(type: 'connected', from: ''));
+    } catch (_) {}
+    await signaling.close();
+  }
+
+  void _onSignal(JamSignal signal) {
+    if (_closed) return;
+    switch (signal.type) {
+      case 'join':
+        if (!asHost) return;
+        unawaited(_acceptGuest(signal));
+      case 'offer':
+        if (asHost) return;
+        unawaited(_acceptOffer(signal));
+      case 'answer':
+      case 'ice':
+        unawaited(_peers[signal.from]?.handle(signal));
+      case 'kick':
+        _fail('Te expulsaron de la Jam.');
+      case 'connected':
+        break;
+    }
+  }
+
+  Future<void> _acceptGuest(JamSignal signal) async {
+    if (_peers.containsKey(signal.from)) return;
+    final name = _nameFrom(signal);
+    _names[signal.from] = name;
+    _joinedAt[signal.from] = DateTime.now();
+    final peer = factory.create(signal.from);
+    _peers[signal.from] = peer;
+    _bind(signal.from, peer);
+    try {
+      await peer.startAsHost(send: signaling.send);
+    } catch (_) {
+      _dropPeer(
+        signal.from,
+        'Sin conexión directa (ICE): no se pudo crear el canal.',
+      );
+    }
+  }
+
+  Future<void> _acceptOffer(JamSignal signal) async {
+    if (_hostId != null) return;
+    _hostId = signal.from;
+    _names[signal.from] = 'Anfitrión';
+    final peer = factory.create(signal.from);
+    _peers[signal.from] = peer;
+    _bind(signal.from, peer);
+    try {
+      await peer.startAsGuest(offer: signal, send: signaling.send);
+    } catch (_) {
+      _fail('Sin conexión directa (ICE): no se pudo crear el canal.');
+    }
+  }
+
+  void _bind(String peerId, WebRtcPeer peer) {
+    _subscriptions.add(
+      peer.jam.listen((text) {
+        if (_closed) return;
+        if (!asHost) {
+          // The guest only accepts frames from the actual host.
+          if (_hostId == null || peerId != _hostId) return;
+        } else {
+          _learnName(peerId, text);
+        }
+        final envelope = JamEnvelope.tryParse({
+          'f': peerId,
+          't': '*',
+          'm': text,
+        });
+        if (envelope != null && !_in.isClosed) _in.add(envelope);
+      }),
+    );
+    _subscriptions.add(
+      peer.chat.listen((text) {
+        if (!_closed && !_chat.isClosed) _chat.add(text);
+      }),
+    );
+    _subscriptions.add(
+      peer.errors.listen((message) {
+        _failure = message;
+        if (asHost) {
+          _dropPeer(peerId, message);
+        } else {
+          _fail(message);
+        }
+      }),
+    );
+    unawaited(
+      peer.connected
+          .then((_) {
+            if (_closed) return;
+            if (asHost) {
+              if (!_presence.isClosed) {
+                _presence.add(JamPresenceEvent(peerId, joined: true));
+              }
+              _setOnline(true);
+            } else {
+              if (!_guestReady.isCompleted) _guestReady.complete();
+            }
+          })
+          .catchError((Object error) {
+            final message = error is JamException
+                ? error.message
+                : 'Sin conexión directa (ICE): no se pudo establecer el canal.';
+            _failure = message;
+            if (asHost) {
+              _dropPeer(peerId, message);
+            } else {
+              _fail(message);
+            }
+          }),
+    );
+  }
+
+  void _learnName(String peerId, String text) {
+    if (!text.startsWith('{"kind":"hello"') || text.length > 256) return;
+    try {
+      final data = jsonDecode(text);
+      if (data is Map && data['name'] is String) {
+        final name = jamCleanName(data['name'] as String);
+        _names[peerId] = name;
+      }
+    } catch (_) {}
+  }
+
+  String _nameFrom(JamSignal signal) {
+    final data = signal.data;
+    if (data is Map && data['name'] is String) {
+      return jamCleanName(data['name'] as String);
+    }
+    return 'Invitado';
+  }
+
+  void _dropPeer(String peerId, String message) {
+    _failure ??= message;
+    _names.remove(peerId);
+    final peer = _peers.remove(peerId);
+    if (!_presence.isClosed) {
+      _presence.add(JamPresenceEvent(peerId, joined: false));
+    }
+    unawaited(peer?.close());
+  }
+
+  void _fail(String message) {
+    _failure = message;
+    _setOnline(false);
+    if (!asHost && !_guestReady.isCompleted) {
+      _guestReady.completeError(JamRemoteException('ice', message));
+    }
+  }
+
+  void _setOnline(bool value) {
+    if (_closed) return;
+    if (_isOnline == value) return;
+    _isOnline = value;
+    if (!_online.isClosed) _online.add(value);
+  }
+
+  @override
+  Future<void> send(JamEnvelope envelope) async {
+    if (_closed) throw JamRemoteException('network');
+    if (!asHost) {
+      final host = _peers[_hostId];
+      if (host == null) throw JamRemoteException('ice', _failure);
+      await host.sendJam(envelope.text);
+      return;
+    }
+    final targets = envelope.to == '*'
+        ? _peers.values.toList()
+        : [if (_peers[envelope.to] != null) _peers[envelope.to]!];
+    if (targets.isEmpty && envelope.to != '*') {
+      // A peer that has not finished connecting will receive it later.
+      return;
+    }
+    await Future.wait([
+      for (final peer in targets) peer.sendJam(envelope.text),
+    ]);
+  }
+
+  Future<void> sendChat(String text) async {
+    if (_closed) return;
+    final peers = asHost ? _peers.values.toList() : [_peers[_hostId]];
+    for (final peer in peers) {
+      if (peer == null) continue;
+      try {
+        await peer.sendChat(text);
+      } catch (_) {}
+    }
+  }
+
+  /// Closes one guest's channel (host kick).
+  Future<void> closePeer(String uid) async {
+    _dropPeer(uid, 'Te expulsaron de la Jam.');
+  }
+
+  @override
+  Future<void> close() async {
+    if (_closed) return;
+    _closed = true;
+    if (!asHost && !_guestReady.isCompleted) {
+      _guestReady.completeError(JamRemoteException('network'));
+    }
+    for (final subscription in _subscriptions) {
+      await subscription.cancel();
+    }
+    for (final peer in [..._peers.values]) {
+      await peer.close();
+    }
+    _peers.clear();
+    await signaling.close();
+    for (final controller in [_in, _presence, _online, _chat]) {
+      if (!controller.isClosed) await controller.close();
+    }
+  }
+}

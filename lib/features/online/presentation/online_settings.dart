@@ -59,7 +59,7 @@ class _OnlineSettingsState extends State<OnlineSettings> {
             contentPadding: EdgeInsets.zero,
             title: const Text('Usar servicios en línea'),
             subtitle: const Text(
-              'Cuenta, amigos y Jam por internet (Supabase). Si está '
+              'Cuenta, amigos y Jam por internet (nube de Aurora). Si está '
               'apagado, o el servidor no responde, Aurora funciona igual en '
               'modo local.',
             ),

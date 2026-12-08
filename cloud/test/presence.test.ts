@@ -5,10 +5,10 @@ import { PRESENCE_TTL_MS } from "../src/limits";
 import { resetDatabase } from "./db";
 import {
   api,
-  installTestJwks,
+  installTestSession,
   registerUser,
-  resetAuth,
-  signToken,
+  resetSessionAuth,
+  signSessionToken,
   type TestKeys,
 } from "./helpers";
 
@@ -20,8 +20,8 @@ interface FriendList {
 }
 
 async function becomeFriends(keys: TestKeys): Promise<void> {
-  const alice = await signToken(keys, "user_alice");
-  const bob = await signToken(keys, "user_bob");
+  const alice = await signSessionToken(keys, "user_alice");
+  const bob = await signSessionToken(keys, "user_bob");
   const request = await api("/friends/requests", {
     method: "POST",
     token: alice,
@@ -38,8 +38,8 @@ describe("presence", () => {
 
   beforeEach(async () => {
     await resetDatabase();
-    resetAuth();
-    keys = (await installTestJwks()).keys;
+    resetSessionAuth();
+    keys = (await installTestSession()).keys;
     alice = await registerUser(keys, "user_alice", "alice");
     bob = await registerUser(keys, "user_bob", "bob");
     await becomeFriends(keys);
@@ -62,7 +62,7 @@ describe("presence", () => {
   });
 
   it("requires a profile before storing presence", async () => {
-    const stranger = await signToken(keys, "user_stranger");
+    const stranger = await signSessionToken(keys, "user_stranger");
     const response = await api("/presence", {
       method: "PUT",
       token: stranger,

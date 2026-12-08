@@ -1,10 +1,10 @@
 import type { Env } from "../env";
 import { unauthorized } from "../http";
-import { verifyJwt, type JwtClaims } from "./jwt";
+import { verifyAccessToken, type SessionClaims } from "./session";
 
 export interface AuthUser {
   id: string;
-  claims: JwtClaims;
+  claims: SessionClaims;
 }
 
 function bearerToken(value: string | null): string {
@@ -34,11 +34,7 @@ export async function authenticateToken(
   token: string,
   env: Env,
 ): Promise<AuthUser> {
-  const claims = await verifyJwt(token, {
-    issuer: env.CLERK_ISSUER,
-    jwksUrl: env.CLERK_JWKS_URL,
-    audience: env.CLERK_AUDIENCE,
-  });
+  const claims = await verifyAccessToken(token, env.SESSION_SIGNING_KEY);
   return { id: claims.sub, claims };
 }
 

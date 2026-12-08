@@ -27,6 +27,8 @@ class _Stub implements JamChannel {
   @override
   bool get isOnline => up;
   @override
+  String? get failure => null;
+  @override
   Future<void> send(JamEnvelope envelope) async => sent.add(envelope);
   @override
   Future<void> track() async {}

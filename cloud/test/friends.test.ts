@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { resetDatabase } from "./db";
 import {
   api,
-  installTestJwks,
+  installTestSession,
   registerUser,
-  resetAuth,
-  signToken,
+  resetSessionAuth,
+  signSessionToken,
   type TestKeys,
 } from "./helpers";
 
@@ -41,8 +41,8 @@ describe("friends", () => {
 
   beforeEach(async () => {
     await resetDatabase();
-    resetAuth();
-    keys = (await installTestJwks()).keys;
+    resetSessionAuth();
+    keys = (await installTestSession()).keys;
     alice = await registerUser(keys, "user_alice", "alice");
     bob = await registerUser(keys, "user_bob", "bob");
     carol = await registerUser(keys, "user_carol", "carol");

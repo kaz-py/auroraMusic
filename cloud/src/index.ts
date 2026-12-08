@@ -1,3 +1,4 @@
+import { handleAuthRequest } from "./routes/auth";
 import { handleRequest, type RouteDef } from "./router";
 import { friendRoutes } from "./routes/friends";
 import { healthRoutes } from "./routes/health";
@@ -25,6 +26,8 @@ const ROUTES: readonly RouteDef[] = [
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
+    const auth = await handleAuthRequest(request, env);
+    if (auth !== null) return auth;
     return await handleRequest(request, env, ROUTES);
   },
   async scheduled(

@@ -276,7 +276,7 @@ Future<void> showAtelierMoreSheet(BuildContext context, ShellScope scope) {
     (12, 'Artistas', shellSectionIcons[12]!, 0),
     (11, 'Descargar vídeos', shellSectionIcons[11]!, 0),
     (9, 'Jam', shellSectionIcons[9]!, 0),
-    if (supabaseServicesEnabled)
+    if (cloudServicesEnabled)
       (14, 'Amigos', shellSectionIcons[14]!, scope.friendsBadge),
     (4, 'Modo Vinilo', shellSectionIcons[4]!, 0),
     (5, 'Cola de reproducción', shellSectionIcons[5]!, 0),

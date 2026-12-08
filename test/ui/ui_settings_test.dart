@@ -76,7 +76,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('profile-menu-header')), findsNothing);
     // The «Cuenta» section arrives expanded with its content.
-    expect(find.textContaining('Las cuentas no están configuradas'), findsOne);
+    expect(
+      find.textContaining('Los servicios en la nube no están configurados'),
+      findsOne,
+    );
     await tester.tap(find.byTooltip('Perfil y ajustes').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Acerca de').last);

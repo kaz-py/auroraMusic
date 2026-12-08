@@ -1,18 +1,19 @@
 # Cloud backend (`cloud/`)
 
-Cloudflare Workers + D1 + one Durable Object. This folder will replace the
-Supabase backend; it stores no passwords, only Clerk-issued identities. The
-Flutter client is a separate task, so this document describes the HTTP/WS
-contract it must implement.
+Cloudflare Workers + D1 + one Durable Object. It stores no passwords. Sign-in is
+Discord OAuth 2.0 (Authorization Code + PKCE, public client); the Worker reads
+the Discord profile once and then issues its own session tokens. This document
+describes the HTTP/WS contract the Flutter client implements.
 
 ## Layout
 
 ```
 cloud/
-  migrations/0001_init.sql   D1 schema, CHECK constraints and FKs
-  src/index.ts               Worker entry: routes + scheduled handler
+  migrations/0001_init.sql   base D1 schema, CHECK constraints and FKs
+  migrations/0002_sessions.sql  rotating refresh sessions
+  src/index.ts               Worker entry: auth routes + API routes + cron
   src/router.ts              path matching, auth gate, per-user rate limit
-  src/auth/                  Clerk JWT (RS256) and JWKS cache
+  src/auth/                  Discord call, HS256 session tokens, token hashing
   src/db/                    the only place with SQL
     scoped_db.ts             ScopedDb handed to every route handler
     policies.ts              table -> emulated RLS rules
@@ -42,33 +43,87 @@ To deploy for real:
 
 1. Create a D1 database: `npx wrangler d1 create aurora`.
 2. Put its id in `wrangler.toml` (`[[d1_databases]] database_id`).
-3. Replace the Clerk placeholders in `[vars]`: `CLERK_ISSUER` and
-   `CLERK_JWKS_URL`. Set `CLERK_AUDIENCE` only if your Clerk JWT uses a custom
-   audience; leaving it empty skips `aud`/`azp` checks.
-4. Apply the schema: `npm run db:migrate:remote`.
-5. `npm run deploy`.
+3. Set `DISCORD_API_BASE` if you need a proxy; the default is
+   `https://discord.com/api`.
+4. Store the session signing secret (at least 32 random bytes):
+   `npx wrangler secret put SESSION_SIGNING_KEY`.
+5. Apply the schema, including the sessions migration:
+   `npm run db:migrate:remote`.
+6. Create the Discord application described below and configure the client id
+   in the Flutter build.
+7. `npm run deploy`.
+
+### Discord application
+
+In the Discord Developer Portal create an application (or reuse the Rich
+Presence one) and open **OAuth2**:
+
+1. Enable **Public Client** (no client secret is used anywhere).
+2. Add redirects `http://127.0.0.1:53682/callback` and
+   `aurora://auth-callback`.
+3. Copy the Application ID; the Flutter build receives it as
+   `--dart-define=AURORA_DISCORD_CLIENT_ID=...`.
+4. The app only asks for the `identify` scope.
+
+The Flutter client also receives the Worker origin as
+`--dart-define=AURORA_CLOUD_URL=https://...`. The loopback port can be changed
+with `--dart-define=AURORA_DISCORD_LOOPBACK_PORT=...`, but Discord must contain
+that exact redirect URI.
 
 `wrangler.toml` contains placeholders only: no account ids, real database ids,
 cookies or secrets. Never commit those.
 
 ## Authentication
 
-* `GET /health` is the only public route.
-* Every other HTTP route requires `Authorization: Bearer <Clerk session JWT>`.
+Discord authorization:
+
+1. The app opens
+   `https://discord.com/oauth2/authorize?response_type=code&client_id=...&scope=identify&redirect_uri=...&state=...&code_challenge=...&code_challenge_method=S256`.
+2. Desktop receives `code` on `http://127.0.0.1:<port>/callback`; Android on
+   `aurora://auth-callback`. The app validates `state`.
+3. The app exchanges the code at `https://discord.com/api/oauth2/token`
+   (`application/x-www-form-urlencoded`: `grant_type=authorization_code`,
+   `code`, `redirect_uri`, `client_id`, `code_verifier`). No client secret.
+4. The app sends the Discord access token once to `POST /v1/auth/discord`
+   (JSON `{access_token, device_label?}`).
+
+The Worker calls `GET https://discord.com/api/users/@me`, rejects non-200,
+upserts the profile (`user_id = discord:<id>`, `username = global_name ??
+username` sanitized to the profile rules, avatar URL from the Discord CDN) and
+returns its own session:
+
+```json
+{
+  "access_token": "<JWT>",
+  "refresh_token": "<opaque>",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "user": {"id": "discord:...", "username": "...", "avatar_url": "..."}
+}
+```
+
+* Access tokens are HS256 JWTs (`alg: HS256`, header `typ: at+jwt`) signed with
+  the `SESSION_SIGNING_KEY` secret. Claims: `iss` (constant), `sub`, `iat`,
+  `exp` (+1 h) and `typ: aurora-access`. Verification accepts HS256 only and
+  checks `typ`, `iss`, `exp`/`nbf` with 60 s skew.
+* Refresh tokens are 32 random bytes (base64url). Only their SHA-256 hash is
+  stored in `sessions` (`device_label`, `created_at`, `expires_at` +90 days,
+  `rotated_from`, `rotated_at`). `POST /v1/auth/refresh` rotates on every use;
+  reusing an already rotated token revokes every session of that user.
+* `POST /v1/auth/logout` revokes the refresh token. `POST /v1/auth/refresh` and
+  `/v1/auth/logout` are public too, throttled per IP by `RATE_UNAUTH`; all three
+  count in `usage_daily`. A user keeps at most 10 active sessions; the oldest is
+  evicted. The daily cron deletes expired sessions.
+* The Discord access token is discarded by both sides after `/v1/auth/discord`;
+  it is never stored or logged.
+* Every other HTTP route requires `Authorization: Bearer <Aurora access JWT>`.
 * The Jam WebSocket accepts the same token in `?token=` or as one of the
   `Sec-WebSocket-Protocol` values (a comma-separated list; the JWT is the value
   with two dots). Prefer the header in production because URLs can end up in
-  access logs.
-* Verification is RS256 with WebCrypto against the Clerk JWKS. The worker
-  checks `iss`, `exp`, `nbf` (60 s skew) and optional `aud`/`azp`. Any other
-  `alg`, including `none`, is rejected.
-* JWKS keys are cached in module memory for 10 minutes. An unknown `kid`
-  triggers a refetch, but at most once per minute. `sub` is the user id used
-  everywhere in the database.
+  access logs. `sub` is the user id used everywhere in the database.
 
-The client should call `PUT /me` once after login to create its profile
-(username and optional avatar). Routes that create rows owned by the user
-return `409 profile_required` until that call succeeds.
+The Worker creates the profile during `/v1/auth/discord`, so the client does not
+need an extra `PUT /me`; `PUT /me` remains available to edit it.
 
 ## API
 
@@ -79,6 +134,9 @@ large playlists. `POST`/`PUT` require `Content-Type: application/json`.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/health` | liveness, no auth |
+| POST | `/v1/auth/discord` | Discord token → Aurora session (public) |
+| POST | `/v1/auth/refresh` | rotate the refresh token (public) |
+| POST | `/v1/auth/logout` | revoke the refresh token (public) |
 | GET | `/me` | own profile (`404 profile_required` if absent) |
 | PUT | `/me` | upsert `{username, avatar_url?}` |
 | GET | `/users/search?q=` | username prefix, min 3 chars, max 20, public fields |
@@ -146,7 +204,7 @@ explicitly gated by a named check:
 * `jamCode(code)` — the random room code is the capability.
 * `roomMember(code, userId)` — the user joined that room.
 
-`src/db/policies.ts` mirrors the old Supabase policies table by table. There is
+`src/db/policies.ts` describes the isolation rule of every table. There is
 no `friendships` table: an accepted request **is** the friendship, so accepting
 and unfriending are one-row operations. `friend_requests` has a unique index on
 the unordered pair `(min(from_id,to_id), max(from_id,to_id))`. Because of that
@@ -155,7 +213,7 @@ index, a declined pair must delete the old row before a new request can be sent.
 A test (`test/policy.test.ts`) walks every `.ts` file under `src/`, fails if any
 `prepare(` appears outside `src/db/`, and fails if a registered query that
 touches user data has neither an owner predicate nor a declared check. Another
-test compares the tables in `migrations/0001_init.sql` with the policy registry.
+test compares every table created by `migrations/*.sql` with the policy registry.
 
 ## Jam signaling
 
@@ -164,7 +222,7 @@ test compares the tables in `migrations/0001_init.sql` with the policy registry.
 `crypto.getRandomValues`, inserts the host as a member and stores a 2-hour
 expiry. Codes are hashed by the same SQL parameters as everything else.
 
-`GET /jam/rooms/:code/ws` verifies the JWT, checks expiry and capacity, records
+`GET /jam/rooms/:code/ws` verifies the Aurora session JWT, checks expiry and capacity, records
 membership, then forwards the upgrade to the `JamRoom` Durable Object for that
 code. The DO uses the WebSocket Hibernation API and relays only signaling:
 
@@ -250,16 +308,17 @@ older than 90 days, and `usage_daily` rows older than 7 days.
    individually, not whole queues.
 5. **Messages**: do not poll; fetch a conversation when opened and page with
    `before`.
-6. **Errors**: `429` includes `Retry-After`; back off. `401` means the Clerk
-   session must be refreshed. `409 profile_required` means `PUT /me` is needed.
+6. **Errors**: `429` includes `Retry-After`; back off. `401` means the Aurora
+   session must be refreshed once, then sign out. `409 profile_required` means
+   `PUT /me` is needed.
 
 ## Security notes
 
 * CORS is disabled: no `Access-Control-Allow-Origin`; `OPTIONS` returns 405.
 * Every write requires `Content-Type: application/json`; malformed or oversized
   bodies are rejected before parsing.
-* All SQL is parameterized in named statements. Room codes and JWT signature
-  checks are the only capability-style checks.
+* All SQL is parameterized in named statements. Room codes, refresh-token
+  hashes and JWT signatures are the only capability-style checks.
 * No tokens, cookies, user names, message bodies or IPs are logged.
 * The body validation rejects unknown fields, control characters in IDs and
   non-HTTPS avatar/artwork URLs.
@@ -270,8 +329,11 @@ older than 90 days, and `usage_daily` rows older than 7 days.
 `npm test` runs Vitest inside workerd with Miniflare-provided D1 and Durable
 Object storage. Coverage includes:
 
-* JWT: valid, expired, wrong issuer, `alg: none`, bad signature, unknown kid,
-  JWKS refetch throttle.
+* Sessions: valid, missing, expired, wrong issuer, `alg: none`, unsupported
+  algorithm, bad signature, wrong header/claim type, future `nbf`.
+* Discord sign-in: profile upsert, `global_name`, avatar URL, duplicate username
+  suffix, Discord 401 → 401, refresh rotation and replay revocation, logout,
+  ten-session cap, auth rate limit.
 * Profiles, search, friend request lifecycle, messages and TTLs, presence,
   sync conflicts/trims/caps, cron cleanup.
 * Isolation: another user cannot read, accept, delete, message or sync data

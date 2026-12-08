@@ -23,5 +23,6 @@ export async function runCleanup(db: D1Database, now: number): Promise<void> {
     db
       .prepare(SQL.usageDailyExpired.sql)
       .bind(dayKeyBefore(now, USAGE_RETENTION_DAYS)),
+    db.prepare(SQL.sessionExpired.sql).bind(now),
   ]);
 }

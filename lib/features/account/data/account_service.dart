@@ -1,17 +1,20 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:supabase/supabase.dart';
 
-import 'package:aurora_music/features/jam/data/transport/jam_config.dart';
+import 'package:aurora_music/core/cloud_config.dart';
+import 'package:aurora_music/features/account/data/auth_storage.dart';
+import 'package:aurora_music/features/account/data/cloud_api.dart';
+import 'package:aurora_music/features/account/data/cloud_http.dart';
+import 'package:aurora_music/features/account/data/discord_auth_service.dart';
+import 'package:aurora_music/features/account/domain/auth_service.dart';
 
-/// Se sobrescribe al arrancar (main.dart) con la instancia de AppController.
+/// Overridden at startup (main.dart) with the controller's instance.
 final accountServiceProvider = ChangeNotifierProvider<AccountService>(
-  // main.dart la sobrescribe; sin claves (tests) queda no disponible.
+  // main.dart overrides it; without configuration (tests) it is unavailable.
   (ref) => AccountService(),
 );
 
@@ -26,7 +29,7 @@ class AccountProfile {
   final String? avatarUrl;
 }
 
-/// Error con mensaje listo para mostrar (nunca contiene credenciales).
+/// Error with a message ready to show (never contains credentials).
 class AccountException implements Exception {
   const AccountException(this.message);
   final String message;
@@ -34,65 +37,37 @@ class AccountException implements Exception {
   String toString() => message;
 }
 
-final _emailRe = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$');
-final _usernameRe = RegExp(r'^[a-z0-9_.]{3,24}$');
-final _avatarPathRe = RegExp(r'^[0-9a-f-]{36}/[0-9]{1,16}\.png$');
-
-String? validateEmail(String v) =>
-    v.trim().length <= 254 && _emailRe.hasMatch(v.trim())
-    ? null
-    : 'Escribe un correo válido.';
-String? validateUsername(String v) => _usernameRe.hasMatch(v.trim())
-    ? null
-    : 'Usuario de 3 a 24 caracteres: minúsculas, números, _ y .';
-String? validatePassword(String v) => v.length < 8
-    ? 'La contraseña debe tener al menos 8 caracteres.'
-    : v.length > 72
-    ? 'La contraseña es demasiado larga (máximo 72).'
-    : null;
-
-/// Traduce errores de Supabase/red a mensajes en español.
+/// Translates cloud/network failures to Spanish messages.
 AccountException mapAccountError(Object e) {
   if (e is AccountException) return e;
+  if (e is AuthException) return AccountException(e.message);
+  if (e is CloudApiException) {
+    return AccountException(e.message ?? 'No se pudo completar la operación.');
+  }
   if (e is SocketException || e is TimeoutException || e is HttpException) {
     return const AccountException(
       'Sin conexión. Revisa tu red e inténtalo de nuevo.',
     );
   }
-  final text = e is AuthException
-      ? '${e.code ?? ''} ${e.message}'.toLowerCase()
-      : e is PostgrestException
-      ? '${e.code ?? ''} ${e.message}'.toLowerCase()
-      : e.toString().toLowerCase();
-  if (text.contains('already') || text.contains('registered')) {
-    return const AccountException('Ese correo ya tiene una cuenta.');
-  }
-  if (text.contains('weak_password') || text.contains('password should')) {
-    return const AccountException(
-      'Contraseña débil: usa al menos 8 caracteres.',
-    );
-  }
-  if (text.contains('invalid_credentials') || text.contains('invalid login')) {
-    return const AccountException('Correo o contraseña incorrectos.');
-  }
-  if (text.contains('email_not_confirmed') || text.contains('not confirmed')) {
-    return const AccountException('Confirma tu correo antes de entrar.');
-  }
-  if (text.contains('23505') ||
-      text.contains('duplicate') ||
+  final text = e.toString().toLowerCase();
+  if (text.contains('username_taken') ||
+      text.contains('username') ||
       text.contains('database error saving new user') ||
-      text.contains('username')) {
+      text.contains('23505')) {
     return const AccountException('Ese nombre de usuario ya está en uso.');
   }
-  if (text.contains('over_') || text.contains('rate limit')) {
+  if (text.contains('invalid_grant') ||
+      text.contains('unauthorized') ||
+      text.contains('caduc')) {
+    return const AccountException('La sesión caducó. Vuelve a iniciar sesión.');
+  }
+  if (text.contains('rate') || text.contains('limit')) {
     return const AccountException('Demasiados intentos. Espera un momento.');
   }
   if (text.contains('socket') ||
-      text.contains('clientexception') ||
+      text.contains('connection') ||
       text.contains('failed host lookup') ||
-      text.contains('host lookup') ||
-      text.contains('getaddrinfo') ||
-      text.contains('connection')) {
+      text.contains('network')) {
     return const AccountException(
       'Sin conexión. Revisa tu red e inténtalo de nuevo.',
     );
@@ -100,15 +75,16 @@ AccountException mapAccountError(Object e) {
   return const AccountException('No se pudo completar la operación.');
 }
 
-/// Operaciones de almacenamiento de avatares (falsificable en pruebas).
+/// Avatar storage port (falsifiable in tests; no longer used for the cloud,
+/// whose avatar is the Discord profile URL).
 abstract class AvatarStorage {
   Future<void> upload(String path, Uint8List png);
   Future<void> remove(String path);
   Future<void> setProfilePath(String? path);
 }
 
-/// Sube el nuevo archivo, apunta el perfil a él y SOLO entonces borra el
-/// anterior (si algo falla antes, el avatar viejo sigue intacto).
+/// Uploads the new file, points the profile to it and only then deletes the
+/// previous one (if anything fails earlier the old avatar stays intact).
 Future<String> replaceAvatar({
   required AvatarStorage storage,
   required String uid,
@@ -129,254 +105,154 @@ Future<String> replaceAvatar({
   if (previous != null && previous != path) {
     try {
       await storage.remove(previous);
-    } catch (_) {} // huérfano inofensivo; no debe fallar el cambio
+    } catch (_) {} // harmless orphan; the change must still succeed
   }
   return path;
 }
 
+/// Account facade over the Discord OAuth service and the Worker profile.
 class AccountService extends ChangeNotifier {
-  AccountService({JamSupabaseConfig? config, FlutterSecureStorage? storage})
-    : _config = config ?? JamSupabaseConfig.fromEnvironment,
-      _storage = storage ?? const FlutterSecureStorage();
+  AccountService({
+    CloudConfig? config,
+    FlutterSecureStorage? storage,
+    AuthService? auth,
+    CloudHttpTransport? http,
+  }) : config = config ?? CloudConfig.fromEnvironment,
+       _http = http ?? const IoCloudHttpTransport(),
+       _storage = storage {
+    final resolved = this.config;
+    if (auth != null) {
+      _auth = auth;
+    } else if (resolved != null) {
+      _auth = DiscordAuthService(
+        config: resolved,
+        http: this.http,
+        storage: SecureTokenStorage(
+          storage: _storage ?? const FlutterSecureStorage(),
+        ),
+      );
+    }
+    final service = _auth;
+    if (service != null && resolved != null) {
+      service.changes.listen((_) => unawaited(_onAuthChange()));
+      _api = CloudApi(config: resolved, auth: service, http: this.http);
+    }
+  }
 
-  static const _sessionKey = 'aurora.account.session';
-  final JamSupabaseConfig? _config;
-  final FlutterSecureStorage _storage;
-  SupabaseClient? _client;
-  StreamSubscription<AuthState>? _sub;
+  final CloudConfig? config;
+  final CloudHttpTransport _http;
+  final FlutterSecureStorage? _storage;
+  AuthService? _auth;
+  CloudApi? _api;
+
   AccountProfile? _profile;
-  String? _avatarPath;
+  String? _upsertedKey;
 
-  bool get available => _config != null;
-  SupabaseClient? get client => _client ??= _build();
+  bool get available => _auth != null && config != null;
+  bool get signedIn => _auth?.signedIn ?? false;
   AccountProfile? get profile => _profile;
-  bool get signedIn => _client?.auth.currentSession != null;
+  CloudApi? get api => _api;
 
-  SupabaseClient? _build() {
-    final config = _config;
-    if (config == null) return null;
-    // Implícito: PKCE exige un asyncStorage que este cliente no usa y en
-    // release fallaba signUp con un null-check.
-    final client = SupabaseClient(
-      config.url,
-      config.anonKey,
-      authOptions: const AuthClientOptions(authFlowType: AuthFlowType.implicit),
-    );
-    _sub = client.auth.onAuthStateChange.listen((state) {
-      final session = state.session;
-      if (state.event == AuthChangeEvent.signedOut || session == null) {
-        unawaited(_storage.delete(key: _sessionKey).catchError((_) {}));
-      } else if (state.event == AuthChangeEvent.signedIn ||
-          state.event == AuthChangeEvent.tokenRefreshed ||
-          state.event == AuthChangeEvent.userUpdated) {
-        unawaited(
-          _storage
-              .write(key: _sessionKey, value: jsonEncode(session.toJson()))
-              .catchError((_) {}),
-        );
-      }
-    });
-    return client;
-  }
+  CloudHttpTransport get http => _http;
 
+  /// Restores the stored session (if any) and creates the Worker profile.
   Future<void> init() async {
-    final c = client;
-    if (c == null) return;
-    try {
-      final saved = await _storage.read(key: _sessionKey);
-      if (saved == null) return;
-      // La sesión anónima de la Jam no cuenta como cuenta.
-      await c.auth.recoverSession(saved);
-      if (c.auth.currentUser?.isAnonymous ?? true) {
-        await c.auth.signOut(scope: SignOutScope.local);
-        return;
-      }
-      await _loadProfile();
-    } on AuthException catch (e) {
-      // Token inválido/revocado: se descarta. Los fallos de red conservan la sesión.
-      if (e is! AuthRetryableFetchException) {
-        await _storage.delete(key: _sessionKey).catchError((_) {});
-      }
-    } catch (_) {}
+    final auth = _auth;
+    if (auth == null) return;
+    await auth.init();
+    if (auth.signedIn) await _syncProfile();
     notifyListeners();
   }
 
-  Future<void> _loadProfile() async {
-    final user = client?.auth.currentUser;
-    if (user == null) return;
+  Future<void> _onAuthChange() async {
+    if (_auth?.signedIn ?? false) {
+      await _syncProfile();
+    } else {
+      _profile = null;
+      _upsertedKey = null;
+    }
+    notifyListeners();
+  }
+
+  Future<void> _syncProfile({bool force = false}) async {
+    final identity = _auth?.identity;
+    if (identity == null) return;
+    _profile = AccountProfile(
+      id: identity.id,
+      username: identity.username,
+      avatarUrl: identity.avatarUrl,
+    );
+    final api = _api;
+    if (api == null) return;
+    final key =
+        '${identity.id}|${identity.username}|${identity.avatarUrl ?? ''}';
+    if (!force && key == _upsertedKey) return;
     try {
-      final row = await client!
-          .from('profiles')
-          .select('id,username,avatar_path')
-          .eq('id', user.id)
-          .single();
-      _avatarPath = _validPath(row['avatar_path'] as String?);
-      _profile = AccountProfile(
-        id: user.id,
-        username: row['username'] as String,
-        avatarUrl: avatarUrlFor(_avatarPath),
+      await api.putJson(
+        '/me',
+        body: {
+          'username': identity.username,
+          if (identity.avatarUrl != null) 'avatar_url': identity.avatarUrl,
+        },
       );
+      _upsertedKey = key;
     } catch (_) {
-      // Sin red: perfil mínimo con el nombre guardado en la sesión.
-      _profile ??= AccountProfile(
-        id: user.id,
-        username: '${user.userMetadata?['username'] ?? ''}',
-      );
+      // Offline: the profile is retried on recovery and before syncing.
     }
   }
 
-  static String? _validPath(String? p) =>
-      p != null && _avatarPathRe.hasMatch(p) ? p : null;
+  /// Makes sure `/me` exists (required by sync/friends writes).
+  Future<void> ensureProfile() => _syncProfile();
 
-  Future<T> _guard<T>(Future<T> Function() run) async {
-    if (client == null) {
-      throw const AccountException('Las cuentas no están configuradas.');
-    }
-    try {
-      return await run();
-    } catch (e) {
-      throw mapAccountError(e);
-    }
-  }
-
-  Future<void> signUp({
-    required String email,
-    required String password,
-    required String username,
-  }) async {
-    final problem =
-        validateEmail(email) ??
-        validateUsername(username) ??
-        validatePassword(password);
-    if (problem != null) throw AccountException(problem);
-    await _guard(() async {
-      final res = await client!.auth.signUp(
-        email: email.trim(),
-        password: password,
-        data: {'username': username.trim()},
+  Future<void> signIn() async {
+    final auth = _auth;
+    if (auth == null) {
+      throw const AccountException(
+        'Los servicios en la nube no están configurados en esta compilación.',
       );
-      if (res.session == null) {
-        throw const AccountException(
-          'Cuenta creada. Confirma tu correo y luego inicia sesión.',
-        );
-      }
-      await _loadProfile();
-    });
-    notifyListeners();
-  }
-
-  Future<void> signIn({required String email, required String password}) async {
-    final problem = validateEmail(email) ?? validatePassword(password);
-    if (problem != null) {
-      throw const AccountException('Correo o contraseña incorrectos.');
     }
-    await _guard(() async {
-      await client!.auth.signInWithPassword(
-        email: email.trim(),
-        password: password,
-      );
-      await _loadProfile();
-    });
+    await auth.signIn();
+    await _syncProfile(force: true);
     notifyListeners();
   }
 
   Future<void> signOut() async {
-    try {
-      await client?.auth.signOut();
-    } catch (_) {
-      // Sin red igualmente se cierra en este dispositivo.
-      try {
-        await client?.auth.signOut(scope: SignOutScope.local);
-      } catch (_) {}
-    }
+    await _auth?.signOut();
     _profile = null;
-    _avatarPath = null;
-    await _storage.delete(key: _sessionKey).catchError((_) {});
+    _upsertedKey = null;
     notifyListeners();
   }
 
-  Future<void> resetPassword(String email) async {
-    final problem = validateEmail(email);
-    if (problem != null) throw AccountException(problem);
-    await _guard(() => client!.auth.resetPasswordForEmail(email.trim()));
-  }
-
-  late final _avatarStorage = _SupabaseAvatarStorage(this);
-
+  /// The account photo comes from Discord; changing it here is not supported.
   Future<void> setAvatar(Uint8List png) async {
-    final p = _profile;
-    if (p == null) throw const AccountException('Inicia sesión primero.');
-    if (png.length > 65536) {
-      throw const AccountException('La imagen es demasiado grande.');
-    }
-    await _guard(() async {
-      _avatarPath = await replaceAvatar(
-        storage: _avatarStorage,
-        uid: p.id,
-        previous: _avatarPath,
-        png: png,
-        millis: DateTime.now().millisecondsSinceEpoch,
-      );
-      _profile = AccountProfile(
-        id: p.id,
-        username: p.username,
-        avatarUrl: avatarUrlFor(_avatarPath),
-      );
-    });
-    notifyListeners();
+    throw const AccountException(
+      'La foto de la cuenta se cambia desde tu proveedor de identidad.',
+    );
   }
 
   Future<void> removeAvatar() async {
-    final p = _profile;
-    if (p == null) return;
-    final old = _avatarPath;
-    await _guard(() async {
-      await _avatarStorage.setProfilePath(null);
-      if (old != null) {
-        try {
-          await _avatarStorage.remove(old);
-        } catch (_) {}
-      }
-      _avatarPath = null;
-      _profile = AccountProfile(id: p.id, username: p.username);
-    });
+    final current = _profile;
+    final api = _api;
+    if (current == null || api == null) return;
+    await api.putJson(
+      '/me',
+      body: {'username': current.username, 'avatar_url': null},
+    );
+    _profile = AccountProfile(id: current.id, username: current.username);
+    _upsertedKey = '${current.id}|${current.username}|';
     notifyListeners();
   }
 
-  String? avatarUrlFor(String? avatarPath) {
-    final config = _config;
-    final path = _validPath(avatarPath);
-    if (config == null || path == null) return null;
-    return '${config.url}/storage/v1/object/public/avatars/$path';
+  /// Profile pictures are already HTTPS URLs from `/me` or `/friends`.
+  String? avatarUrlFor(String? path) {
+    if (path == null || path.isEmpty) return null;
+    final uri = Uri.tryParse(path);
+    return uri != null && uri.scheme == 'https' ? path : null;
   }
 
   @override
   void dispose() {
-    _sub?.cancel();
+    unawaited(_auth?.dispose());
     super.dispose();
   }
-}
-
-class _SupabaseAvatarStorage implements AvatarStorage {
-  _SupabaseAvatarStorage(this._s);
-  final AccountService _s;
-
-  @override
-  Future<void> upload(String path, Uint8List png) => _s.client!.storage
-      .from('avatars')
-      .uploadBinary(
-        path,
-        png,
-        fileOptions: const FileOptions(contentType: 'image/png'),
-      );
-
-  @override
-  Future<void> remove(String path) =>
-      _s.client!.storage.from('avatars').remove([path]);
-
-  @override
-  Future<void> setProfilePath(String? path) => _s.client!
-      .from('profiles')
-      .update({'avatar_path': path})
-      .eq('id', _s._profile!.id);
 }

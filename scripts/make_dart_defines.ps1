@@ -1,13 +1,13 @@
 [CmdletBinding()]
 param([string]$EnvFile = '', [string]$Output = '')
-# Genera dart_defines.json (ignorado por git) desde .env para `flutter build --dart-define-from-file`.
-# Falla si falta una clave: una compilación sin AURORA_DISCORD_CLIENT_ID oculta Discord, y sin las
-# de Last.fm desactiva el scrobbling, sin avisar.
+# Builds dart_defines.json (git-ignored) from .env for Flutter's --dart-define-from-file.
+# Fails when a key is missing: without AURORA_DISCORD_CLIENT_ID Discord/LAN-only builds are
+# silent, and without the Last.fm keys scrobbling stays disabled.
 $ErrorActionPreference = 'Stop'
 $project = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 if (-not $EnvFile) { $EnvFile = Join-Path $project '.env' }
 if (-not $Output) { $Output = Join-Path $project 'dart_defines.json' }
-$required = 'AURORA_SUPABASE_URL','AURORA_SUPABASE_ANON_KEY','AURORA_LASTFM_API_KEY','AURORA_LASTFM_SECRET','AURORA_DISCORD_CLIENT_ID'
+$required = 'AURORA_CLOUD_URL','AURORA_DISCORD_CLIENT_ID','AURORA_LASTFM_API_KEY','AURORA_LASTFM_SECRET'
 if (-not (Test-Path -LiteralPath $EnvFile)) { throw "No existe $EnvFile." }
 $values = [ordered]@{}
 foreach ($line in Get-Content -LiteralPath $EnvFile) {
@@ -21,4 +21,4 @@ if ($missing) { throw "Faltan en ${EnvFile}: $($missing -join ', ')" }
 $selected = [ordered]@{}
 foreach ($key in $required) { $selected[$key] = $values[$key] }
 $selected | ConvertTo-Json | Set-Content -LiteralPath $Output -Encoding utf8
-Write-Host "Escrito $Output con $($selected.Count) claves: $($required -join ', ')"
+Write-Host "Wrote $Output with $($selected.Count) keys: $($required -join ', ')"

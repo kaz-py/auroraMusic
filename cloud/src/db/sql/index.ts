@@ -6,6 +6,7 @@ import { syncQueries } from "./sync";
 import { jamQueries } from "./jam";
 import { usageQueries } from "./usage";
 import { cronQueries } from "./cron";
+import { sessionQueries } from "./sessions";
 
 /** Single registry imported by the isolation test. */
 export const SQL = {
@@ -17,6 +18,7 @@ export const SQL = {
   ...jamQueries,
   ...usageQueries,
   ...cronQueries,
+  ...sessionQueries,
 };
 
 export type SqlName = keyof typeof SQL;

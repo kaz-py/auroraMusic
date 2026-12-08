@@ -13,9 +13,9 @@ String remoteDeviceName() => Platform.isAndroid
     ? 'windows'
     : 'other';
 
-/// Online Jam (Supabase or another [JamTransport]). It reuses the LAN Jam
-/// protocol: the host is still the source of truth and the server only
-/// validates identity, membership and limits, then relays.
+/// Online Jam (cloud WebRTC transport). It reuses the LAN Jam protocol: the
+/// host is still the source of truth and the Worker only authenticates the
+/// signaling room.
 extension JamServiceRemote on JamService {
   Future<void> hostRemote(
     JamTransport transport, {
@@ -80,7 +80,7 @@ extension JamServiceRemote on JamService {
         error = null;
         broadcast();
       } else {
-        error = 'Sin conexión; reconectando la Jam…';
+        error = channel.failure ?? 'Sin conexión; reconectando la Jam…';
       }
       notifyChanged();
     });

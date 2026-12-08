@@ -160,7 +160,7 @@ class ShellHeaderBar extends StatelessWidget {
                     title: Text('Jam'),
                   ),
                 ),
-                if (supabaseServicesEnabled)
+                if (cloudServicesEnabled)
                   PopupMenuItem(
                     value: 14,
                     child: ListTile(

@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { resetDatabase } from "./db";
 import {
   api,
-  installTestJwks,
+  installTestSession,
   registerUser,
-  resetAuth,
-  signToken,
+  resetSessionAuth,
+  signSessionToken,
   type TestKeys,
 } from "./helpers";
 
@@ -22,12 +22,12 @@ describe("profiles", () => {
 
   beforeEach(async () => {
     await resetDatabase();
-    resetAuth();
-    keys = (await installTestJwks()).keys;
+    resetSessionAuth();
+    keys = (await installTestSession()).keys;
   });
 
   it("upserts the profile from the JWT and reads it back", async () => {
-    const token = await signToken(keys, "user_a");
+    const token = await signSessionToken(keys, "user_a");
     const created = await api("/me", {
       method: "PUT",
       token,
@@ -45,7 +45,7 @@ describe("profiles", () => {
   });
 
   it("validates username, avatar and unknown fields", async () => {
-    const token = await signToken(keys, "user_b");
+    const token = await signSessionToken(keys, "user_b");
     for (const body of [
       { username: "ab" },
       { username: "UPPER" },
@@ -60,7 +60,7 @@ describe("profiles", () => {
 
   it("rejects duplicate usernames without leaking the other row", async () => {
     await registerUser(keys, "user_c", "same_name");
-    const token = await signToken(keys, "user_d");
+    const token = await signSessionToken(keys, "user_d");
     const response = await api("/me", {
       method: "PUT",
       token,
@@ -74,7 +74,7 @@ describe("profiles", () => {
     await registerUser(keys, "user_e", "alpha_one");
     await registerUser(keys, "user_f", "alpha_two");
     await registerUser(keys, "user_g", "beta_one");
-    const token = await signToken(keys, "user_searcher");
+    const token = await signSessionToken(keys, "user_searcher");
     const response = await api("/users/search?q=alpha", { token });
     expect(response.status).toBe(200);
     const body = (await response.json()) as {
@@ -92,14 +92,14 @@ describe("profiles", () => {
   });
 
   it("requires three characters for a search", async () => {
-    const token = await signToken(keys, "user_h");
+    const token = await signSessionToken(keys, "user_h");
     expect((await api("/users/search?q=al", { token })).status).toBe(400);
     expect((await api("/users/search", { token })).status).toBe(400);
   });
 
   it("does not let a user update another profile", async () => {
     await registerUser(keys, "user_i", "owner_name");
-    const other = await signToken(keys, "user_j");
+    const other = await signSessionToken(keys, "user_j");
     const response = await api("/me", {
       method: "PUT",
       token: other,
@@ -110,7 +110,7 @@ describe("profiles", () => {
       error: "unknown_field",
       field: "user_id",
     });
-    const owner = await signToken(keys, "user_i");
+    const owner = await signSessionToken(keys, "user_i");
     const read = await api("/me", { token: owner });
     expect(((await read.json()) as Profile).username).toBe("owner_name");
   });
