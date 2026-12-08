@@ -8,7 +8,7 @@ import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/features/friends/application/friends_service.dart';
 import 'package:aurora_music/features/jam/application/jam_controller.dart';
 import 'package:aurora_music/shared/theme/aurora_tokens.dart';
-import 'package:aurora_music/features/friends/presentation/friends_page.dart'
+import 'package:aurora_music/features/friends/presentation/friends_avatar.dart'
     show friendsAgo;
 import 'package:aurora_music/shared/widgets/undo_snackbar.dart';
 import 'package:aurora_music/features/friends/presentation/themes/atelier/atelier_chat.dart';
