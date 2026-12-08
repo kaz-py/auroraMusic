@@ -45,6 +45,21 @@ class _FakeHttp implements CloudHttpTransport {
     if (resolved == null) throw StateError('unexpected $method $url');
     return resolved(call);
   }
+
+  @override
+  Future<CloudHttpResponse> sendBytes(
+    String method,
+    Uri url, {
+    Map<String, String> headers = const {},
+    required List<int> body,
+    Duration timeout = const Duration(seconds: 20),
+  }) => send(
+    method,
+    url,
+    headers: headers,
+    body: utf8.decode(body, allowMalformed: true),
+    timeout: timeout,
+  );
 }
 
 class _FakeStorage implements TokenStorage {

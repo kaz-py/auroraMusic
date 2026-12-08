@@ -12,13 +12,11 @@ export const UNAUTHENTICATED_RATE_PER_MINUTE = 20;
 export const ROOMS_RATE_PER_MINUTE = 5;
 
 export const DAILY_MESSAGES = 200;
-export const DAILY_SYNC_POSTS = 300;
+export const DAILY_SYNC_SNAPSHOTS = 20;
 export const DAILY_ROOMS = 20;
 export const ROOMS_PER_HOUR = 5;
 
 export const MAX_JAM_MEMBERS = 15;
-export const MAX_SYNC_BATCH = 200;
-export const MAX_SYNC_PAGE = 500;
 export const MAX_MESSAGES_PAGE = 50;
 export const MAX_SEARCH_RESULTS = 20;
 
@@ -28,17 +26,12 @@ export const JAM_INVITE_TTL_MS = 2 * 60 * 60_000;
 export const JAM_ROOM_TTL_MS = 2 * 60 * 60_000;
 export const JAM_IDLE_SOCKET_MS = 10 * 60_000;
 export const JAM_MAX_SIGNAL_BYTES = 16 * 1024;
-export const SYNC_TOMBSTONE_RETENTION_MS = 90 * 24 * 60 * 60_000;
 export const USAGE_RETENTION_DAYS = 7;
 
-export const SYNC_TRIM_LIMITS = {
-  favorites: 10_000,
-  playlists: 300,
-  history: 500,
-} as const;
+/** One gzip snapshot per user must fit in the worker memory budget. */
+export const SNAPSHOT_BODY_LIMIT_BYTES = 1024 * 1024;
 
 export const BODY_LIMIT_BYTES = 64 * 1024;
-export const SYNC_BODY_LIMIT_BYTES = 512 * 1024;
 
 export type RateLimitName = "general" | "write" | "rooms" | "unauthenticated";
 

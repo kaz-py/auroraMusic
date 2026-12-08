@@ -1,26 +1,19 @@
-import { conflict } from "../../http";
+import { conflict, HttpError } from "../../http";
 import { dailyLimit, dayKey } from "../../limits";
 import { SQL } from "../sql";
 import { changesOf, firstRow } from "../shared";
-import type { SyncItemInput } from "../../validation";
-import type { SyncItemRow } from "../types";
+import type { SnapshotDataRow, SnapshotMetaRow } from "../types";
 import type { ProfilesDb } from "./profiles";
 import type { UsageQueries } from "./usage";
 
-interface SyncPushResult {
-  accepted: number;
-  seq: number;
+export interface SnapshotWriteResult {
+  version: number;
 }
 
-interface SerializedSyncItem {
-  kind: string;
-  item_id: string;
-  payload: string;
-  updated_at: number;
-  device_id: string;
-  deleted: 0 | 1;
-}
-
+/**
+ * One owner-scoped row per user. The write moves the current snapshot into the
+ * `prev_*` columns so a bad upload can be restored with one statement.
+ */
 export class SyncDb {
   constructor(
     private readonly db: D1Database,
@@ -29,57 +22,69 @@ export class SyncDb {
     private readonly profiles: ProfilesDb,
   ) {}
 
-  async peekSeq(): Promise<number> {
-    const row = await this.db
-      .prepare(SQL.syncSeqGet.sql)
+  async meta(): Promise<SnapshotMetaRow | null> {
+    return await this.db
+      .prepare(SQL.syncSnapshotMeta.sql)
       .bind(this.userId)
-      .first<{ seq: number }>();
-    return row?.seq ?? 0;
+      .first<SnapshotMetaRow>();
   }
 
-  async pull(since: number, limit: number): Promise<SyncItemRow[]> {
-    const result = await this.db
-      .prepare(SQL.syncPull.sql)
-      .bind(this.userId, since, limit)
-      .all<SyncItemRow>();
-    return result.results;
+  async get(): Promise<SnapshotDataRow | null> {
+    return await this.db
+      .prepare(SQL.syncSnapshotData.sql)
+      .bind(this.userId)
+      .first<SnapshotDataRow>();
   }
 
-  async push(items: readonly SyncItemInput[], now: number): Promise<SyncPushResult> {
+  async put(
+    expectedVersion: number,
+    data: ArrayBuffer,
+    size: number,
+    deviceId: string,
+    now: number,
+  ): Promise<SnapshotWriteResult> {
     if (!(await this.profiles.exists())) throw conflict("profile_required");
-    const serialized: SerializedSyncItem[] = items.map((item) => ({
-      kind: item.kind,
-      item_id: item.itemId,
-      payload: item.payloadText,
-      updated_at: item.updatedAt,
-      device_id: item.deviceId,
-      deleted: item.deleted ? 1 : 0,
-    }));
+    const day = dayKey(now);
+    const statement =
+      expectedVersion === 0
+        ? this.db
+            .prepare(SQL.syncSnapshotInsert.sql)
+            .bind(this.userId, data, size, now, deviceId, 0, day)
+        : this.db
+            .prepare(SQL.syncSnapshotUpdate.sql)
+            .bind(
+              this.userId,
+              data,
+              size,
+              now,
+              deviceId,
+              expectedVersion,
+              day,
+            );
+    const results = await this.db.batch([
+      statement,
+      this.usage.statement(now, { writes: 1 }),
+    ]);
+    const written = firstRow<{ version: number }>(results[0]);
+    if (written !== null) return { version: written.version };
+    if (changesOf(results[1]) === 0) throw dailyLimit("sync", now);
+    const current = await this.meta();
+    throw new HttpError(412, "version_mismatch", {
+      details: { version: current?.version ?? 0 },
+    });
+  }
+
+  async restorePrevious(deviceId: string, now: number): Promise<SnapshotWriteResult> {
     const day = dayKey(now);
     const results = await this.db.batch([
-      this.db.prepare(SQL.syncSeqEnsure.sql).bind(this.userId),
       this.db
-        .prepare(SQL.syncSeqBump.sql)
-        .bind(items.length, this.userId, day),
-      this.db
-        .prepare(SQL.syncBulkInsert.sql)
-        .bind(this.userId, items.length, JSON.stringify(serialized), day),
+        .prepare(SQL.syncSnapshotRestore.sql)
+        .bind(this.userId, now, deviceId, day),
       this.usage.statement(now, { writes: 1 }),
-      this.db
-        .prepare(SQL.syncTrimFavorites.sql)
-        .bind(this.userId),
-      this.db
-        .prepare(SQL.syncTrimPlaylists.sql)
-        .bind(this.userId),
-      this.db
-        .prepare(SQL.syncTrimHistory.sql)
-        .bind(this.userId),
     ]);
-    if (changesOf(results[3]) === 0) throw dailyLimit("sync", now);
-    const bumped = firstRow<{ seq: number }>(results[1]);
-    return {
-      accepted: changesOf(results[2]),
-      seq: bumped?.seq ?? 0,
-    };
+    const written = firstRow<{ version: number }>(results[0]);
+    if (written !== null) return { version: written.version };
+    if (changesOf(results[1]) === 0) throw dailyLimit("sync", now);
+    throw conflict("no_previous_snapshot");
   }
 }

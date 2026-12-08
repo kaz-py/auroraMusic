@@ -7,7 +7,6 @@ import { resetDatabase } from "./db";
 import {
   dayKey,
   PRESENCE_TTL_MS,
-  SYNC_TOMBSTONE_RETENTION_MS,
   USAGE_RETENTION_DAYS,
 } from "../src/limits";
 
@@ -31,7 +30,7 @@ describe("cron cleanup", () => {
     ]);
   });
 
-  it("deletes expired messages, presence, rooms, tombstones and usage", async () => {
+  it("deletes expired messages, presence, rooms and usage", async () => {
     await env.DB.batch([
       env.DB.prepare(
         `INSERT INTO friend_messages
@@ -52,16 +51,6 @@ describe("cron cleanup", () => {
       env.DB.prepare(
         "INSERT INTO jam_members (code, user_id, joined_at) VALUES ('AAAAAA', ?, ?)",
       ).bind("user_a", NOW - 10_000),
-      env.DB.prepare(
-        `INSERT INTO sync_items
-           (user_id, kind, item_id, payload, updated_at, device_id, deleted, seq)
-         VALUES (?, 'favorites', 'old', '{}', ?, 'd', 1, 1)`,
-      ).bind("user_a", NOW - SYNC_TOMBSTONE_RETENTION_MS - 1),
-      env.DB.prepare(
-        `INSERT INTO sync_items
-           (user_id, kind, item_id, payload, updated_at, device_id, deleted, seq)
-         VALUES (?, 'favorites', 'new', '{}', ?, 'd', 1, 2)`,
-      ).bind("user_a", NOW),
       env.DB.prepare(
         "INSERT INTO usage_daily (user_id, day, requests, writes, messages, rooms) VALUES (?, ?, 1, 0, 0, 0)",
       ).bind("user_a", dayKey(NOW - (USAGE_RETENTION_DAYS + 1) * 86_400_000)),
@@ -85,16 +74,6 @@ describe("cron cleanup", () => {
     expect(await count("SELECT COUNT(*) AS n FROM presence")).toBe(0);
     expect(await count("SELECT COUNT(*) AS n FROM jam_rooms")).toBe(0);
     expect(await count("SELECT COUNT(*) AS n FROM jam_members")).toBe(0);
-    expect(
-      await count(
-        "SELECT COUNT(*) AS n FROM sync_items WHERE item_id = 'old'",
-      ),
-    ).toBe(0);
-    expect(
-      await count(
-        "SELECT COUNT(*) AS n FROM sync_items WHERE item_id = 'new'",
-      ),
-    ).toBe(1);
     expect(
       await count(
         `SELECT COUNT(*) AS n FROM usage_daily WHERE day = '${dayKey(NOW)}'`,

@@ -138,6 +138,54 @@ export async function readJson(
   }
 }
 
+/**
+ * Reads a binary body while enforcing a hard byte cap. The cap is checked
+ * against `Content-Length` and again while streaming, so a chunked upload is
+ * stopped before the whole payload reaches memory.
+ */
+export async function readBinary(
+  request: Request,
+  maxBytes: number,
+): Promise<Uint8Array> {
+  const declared = request.headers.get("Content-Length");
+  if (declared !== null) {
+    const parsed = Number(declared);
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      throw badRequest("invalid_content_length");
+    }
+    if (parsed > maxBytes) {
+      throw new HttpError(413, "body_too_large");
+    }
+  }
+  if (request.body === null) return new Uint8Array();
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value === undefined) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new HttpError(413, "body_too_large");
+      }
+      chunks.push(value);
+    }
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    throw badRequest("invalid_body");
+  }
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
+}
+
 /** Accepts an omitted body for routes whose payload is optional ({}). */
 export async function readOptionalJson(
   request: Request,

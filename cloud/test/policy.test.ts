@@ -22,9 +22,15 @@ const OWNER_INSERT =
 
 function tablesInMigration(): string[] {
   const statements = Object.values(rawMigrations).join("\n");
-  return [...statements.matchAll(/CREATE TABLE (\w+)/g)]
-    .map((match) => match[1] as string)
-    .sort();
+  const created = new Set(
+    [...statements.matchAll(/CREATE TABLE (\w+)/g)].map(
+      (match) => match[1] as string,
+    ),
+  );
+  for (const match of statements.matchAll(/DROP TABLE (\w+)/g)) {
+    created.delete(match[1] as string);
+  }
+  return [...created].sort();
 }
 
 describe("database isolation policy", () => {

@@ -134,9 +134,11 @@ versión que la CI.
 
 Las cuentas, la Jam en línea, Last.fm y Discord necesitan claves al compilar. Guárdalas
 en un archivo JSON fuera del repositorio y pásalo con
-`--dart-define-from-file=<archivo>`. Usa estas variables: `AURORA_SUPABASE_URL`,
-`AURORA_SUPABASE_ANON_KEY`, `AURORA_LASTFM_API_KEY`, `AURORA_LASTFM_SECRET` y
-`AURORA_DISCORD_CLIENT_ID`. Nunca subas ese archivo a Git.
+`--dart-define-from-file=<archivo>`. La cuenta y los servicios en línea usan un Worker
+propio en Cloudflare con Discord OAuth (ver `docs/cloud.md`): define
+`AURORA_CLOUD_URL` y `AURORA_DISCORD_CLIENT_ID`, más
+`AURORA_LASTFM_API_KEY`/`AURORA_LASTFM_SECRET` para Last.fm. Nunca subas ese archivo a
+Git.
 
 ## Requisitos
 

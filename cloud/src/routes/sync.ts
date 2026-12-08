@@ -1,81 +1,144 @@
 import type { RequestContext } from "../context";
-import { badRequest, json, readJson } from "../http";
+import {
+  badRequest,
+  HttpError,
+  json,
+  noContent,
+  readBinary,
+} from "../http";
 import {
   enforceRate,
-  MAX_SYNC_BATCH,
-  MAX_SYNC_PAGE,
-  SYNC_BODY_LIMIT_BYTES,
+  SNAPSHOT_BODY_LIMIT_BYTES,
 } from "../limits";
 import type { RouteDef } from "../router";
-import {
-  asObject,
-  parsePageLimit,
-  parseSince,
-  rejectUnknownKeys,
-  syncItemField,
-  type SyncItemInput,
-} from "../validation";
+import type { SnapshotDataRow, SnapshotMetaRow } from "../db/types";
+import { MAX_DEVICE_ID_LENGTH } from "../validation";
 
-interface SyncItemView {
-  kind: string;
-  item_id: string;
-  payload: unknown;
-  updated_at: number;
-  device_id: string;
-  deleted: boolean;
-  seq: number;
+const SNAPSHOT_PATH = "/sync/snapshot";
+const RESTORE_PATH = "/sync/snapshot/restore-previous";
+
+function metadataHeaders(row: SnapshotMetaRow): Record<string, string> {
+  return {
+    ETag: `"${row.version}"`,
+    "X-Snapshot-Version": String(row.version),
+    "X-Snapshot-Updated-At": String(row.updated_at),
+    "X-Snapshot-Device-Id": row.device_id,
+  };
 }
 
-function parsePayload(value: string): unknown {
-  try {
-    return JSON.parse(value) as unknown;
-  } catch {
-    return null;
+function snapshotBody(value: SnapshotDataRow["data"]): Uint8Array {
+  if (value instanceof ArrayBuffer) return new Uint8Array(value);
+  if (ArrayBuffer.isView(value)) {
+    return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
   }
+  return new Uint8Array(value);
 }
 
-async function pullSync(context: RequestContext): Promise<Response> {
+function etagVersion(value: string | null): number | null {
+  if (value === null) return null;
+  if (value.trim() === "*") return -1;
+  for (const part of value.split(",")) {
+    const cleaned = part.trim().replace(/^W\//, "").replace(/^"|"$/g, "");
+    if (/^[0-9]{1,15}$/.test(cleaned)) return Number(cleaned);
+  }
+  return null;
+}
+
+function ifMatchVersion(value: string | null): number {
+  if (value === null) throw badRequest("missing_if_match");
+  const cleaned = value.trim().replace(/^W\//, "").replace(/^"|"$/g, "");
+  if (!/^[0-9]{1,15}$/.test(cleaned)) throw badRequest("invalid_if_match");
+  return Number(cleaned);
+}
+
+function deviceId(context: RequestContext): string {
+  const raw = context.request.headers.get("X-Device-Id")?.trim();
+  if (raw === undefined || raw.length === 0) return "device";
+  if (raw.length > MAX_DEVICE_ID_LENGTH) throw badRequest("invalid_device_id");
+  return raw;
+}
+
+function isGzip(request: Request): boolean {
+  const raw = request.headers.get("Content-Type");
+  if (raw === null) return false;
+  const type = raw.split(";", 1)[0]?.trim().toLowerCase();
+  return type === "application/gzip" || type === "application/x-gzip";
+}
+
+async function readSnapshot(context: RequestContext): Promise<Response> {
   await context.db.profiles.require();
-  const since = parseSince(context.url.searchParams.get("since"));
-  const limit = parsePageLimit(
-    context.url.searchParams.get("limit"),
-    MAX_SYNC_PAGE,
-    MAX_SYNC_PAGE,
+  const meta = await context.db.sync.meta();
+  if (meta === null) return noContent();
+  const ifNoneMatch = etagVersion(
+    context.request.headers.get("If-None-Match"),
   );
-  const rows = await context.db.sync.pull(since, limit);
-  const items: SyncItemView[] = rows.map((row) => ({
-    kind: row.kind,
-    item_id: row.item_id,
-    payload: parsePayload(row.payload),
-    updated_at: row.updated_at,
-    device_id: row.device_id,
-    deleted: row.deleted === 1,
-    seq: row.seq,
-  }));
-  const next = items.length > 0 ? (items[items.length - 1]?.seq as number) : since;
-  const seq = await context.db.sync.peekSeq();
-  return json({ items, next, seq });
+  const headers = metadataHeaders(meta);
+  if (
+    ifNoneMatch !== null &&
+    (ifNoneMatch === -1 || ifNoneMatch === meta.version)
+  ) {
+    return new Response(null, { status: 304, headers });
+  }
+  const row = await context.db.sync.get();
+  if (row === null) return noContent();
+  return new Response(snapshotBody(row.data), {
+    status: 200,
+    headers: {
+      ...headers,
+      "Content-Type": "application/gzip",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }
 
-async function pushSync(context: RequestContext): Promise<Response> {
+async function writeSnapshot(context: RequestContext): Promise<Response> {
   await enforceRate(context.env, "write", context.user.id);
-  const body = asObject(
-    await readJson(context.request, SYNC_BODY_LIMIT_BYTES),
+  await context.db.profiles.require();
+  const expected = ifMatchVersion(context.request.headers.get("If-Match"));
+  if (!isGzip(context.request)) {
+    throw new HttpError(415, "unsupported_media_type");
+  }
+  const data = await readBinary(
+    context.request,
+    SNAPSHOT_BODY_LIMIT_BYTES,
   );
-  rejectUnknownKeys(body, ["items"]);
-  if (!Array.isArray(body.items)) {
-    throw badRequest("invalid_items");
-  }
-  const rawItems = body.items as unknown[];
-  if (rawItems.length === 0 || rawItems.length > MAX_SYNC_BATCH) {
-    throw badRequest("invalid_items");
-  }
-  const items: SyncItemInput[] = rawItems.map(syncItemField);
-  const result = await context.db.sync.push(items, Date.now());
-  return json(result);
+  const buffer = data.buffer.slice(
+    data.byteOffset,
+    data.byteOffset + data.byteLength,
+  ) as ArrayBuffer;
+  const now = Date.now();
+  const result = await context.db.sync.put(
+    expected,
+    buffer,
+    data.byteLength,
+    deviceId(context),
+    now,
+  );
+  return json({
+    version: result.version,
+    updatedAt: now,
+    deviceId: deviceId(context),
+  });
+}
+
+async function restorePrevious(context: RequestContext): Promise<Response> {
+  await enforceRate(context.env, "write", context.user.id);
+  await context.db.profiles.require();
+  const now = Date.now();
+  const result = await context.db.sync.restorePrevious(
+    deviceId(context),
+    now,
+  );
+  return json({
+    version: result.version,
+    updatedAt: now,
+    deviceId: deviceId(context),
+  });
 }
 
 export const syncRoutes: RouteDef[] = [
-  { method: "GET", path: "/sync", handler: pullSync },
-  { method: "POST", path: "/sync", handler: pushSync },
+  { method: "GET", path: SNAPSHOT_PATH, handler: readSnapshot },
+  { method: "PUT", path: SNAPSHOT_PATH, handler: writeSnapshot },
+  { method: "POST", path: RESTORE_PATH, handler: restorePrevious },
 ];

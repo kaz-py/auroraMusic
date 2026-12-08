@@ -14,6 +14,8 @@ export interface Env {
    * 32 bytes. Never commit a real value.
    */
   SESSION_SIGNING_KEY: string;
+  /** Discord application id; tokens from any other app are rejected. */
+  DISCORD_CLIENT_ID: string;
   /** Discord API origin, overridable in tests. */
   DISCORD_API_BASE?: string;
 }

@@ -1,0 +1,265 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:aurora_music/features/account/data/account_service.dart';
+import 'package:aurora_music/features/account/data/request_budget.dart';
+import 'package:aurora_music/features/account/domain/snapshot.dart';
+
+/// Result of asking the server for the current snapshot.
+sealed class SnapshotDownload {
+  const SnapshotDownload(this.version);
+  final int version;
+}
+
+class SnapshotContent extends SnapshotDownload {
+  const SnapshotContent(super.version, this.items);
+  final Map<String, SnapshotItem> items;
+}
+
+class SnapshotNotModified extends SnapshotDownload {
+  const SnapshotNotModified(super.version);
+}
+
+class SnapshotMissing extends SnapshotDownload {
+  const SnapshotMissing() : super(0);
+}
+
+/// Remote snapshot storage (falsifiable in tests).
+abstract class SnapshotRemote {
+  bool get paused;
+
+  Future<SnapshotDownload> download({int? knownVersion});
+
+  Future<int> upload({
+    required int expectedVersion,
+    required Map<String, SnapshotItem> items,
+  });
+}
+
+/// The upload lost a race: download, merge and retry with [version].
+class SnapshotConflict implements Exception {
+  const SnapshotConflict(this.version);
+  final int version;
+}
+
+class LocalSnapshot {
+  const LocalSnapshot({required this.items, required this.dirty});
+  final Map<String, SnapshotItem> items;
+
+  /// Any sync_meta row (or DJ veto) changed since the last successful upload.
+  final bool dirty;
+}
+
+/// Local snapshot source/applier (implemented by the library-backed store).
+abstract class SnapshotLocalStore {
+  Future<LocalSnapshot> read(String userId);
+
+  /// Applies the merged snapshot locally. Returns true when visible library
+  /// data changed and the caller should reload it.
+  Future<bool> apply(
+    String userId,
+    LocalSnapshot local,
+    Map<String, SnapshotItem> merged,
+  );
+}
+
+/// Downloads, merges, uploads and applies one snapshot per account.
+///
+/// There are no timers: it runs when an account appears (start-up/sign-in),
+/// when the interface calls [syncNow], and best effort when the app pauses or
+/// closes. The merge itself is pure Dart in `domain/snapshot.dart`.
+class SnapshotSyncService extends ChangeNotifier with WidgetsBindingObserver {
+  SnapshotSyncService({
+    required this.accounts,
+    required this.preferences,
+    required this.remote,
+    required this.store,
+    required this.onPulled,
+    this.closeTimeout = const Duration(seconds: 3),
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
+
+  static const String versionKeyPrefix = 'sync.snapshotVersion.';
+  static const String lastSyncKeyPrefix = 'sync.snapshotLastAt.';
+  static const int maxAttempts = 3;
+
+  final AccountService accounts;
+  final SharedPreferences preferences;
+  final SnapshotRemote remote;
+  final SnapshotLocalStore store;
+  final Future<void> Function() onPulled;
+  final Duration closeTimeout;
+  final DateTime Function() _clock;
+
+  bool syncing = false;
+  DateTime? lastSync;
+  String? lastError;
+  String? _lastUid;
+  bool _again = false;
+  bool _observing = false;
+
+  bool get paused => remote.paused;
+
+  void start() {
+    accounts.addListener(_onAccount);
+    try {
+      WidgetsBinding.instance.addObserver(this);
+      _observing = true;
+    } catch (_) {
+      // Logic-only tests may not have a binding.
+    }
+    _onAccount();
+  }
+
+  void _onAccount() {
+    final uid = accounts.profile?.id;
+    if (uid == _lastUid) return;
+    _lastUid = uid;
+    if (uid == null) {
+      lastSync = null;
+      lastError = null;
+      notifyListeners();
+      return;
+    }
+    final saved = preferences.getInt('$lastSyncKeyPrefix$uid');
+    lastSync = saved == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(saved);
+    notifyListeners();
+    unawaited(syncNow());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final leaving =
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached;
+    if (!leaving) return;
+    // Best effort: the operating system may kill the process right after.
+    unawaited(syncNow(timeout: closeTimeout));
+  }
+
+  /// Syncs now. While another pass is running this schedules one more pass.
+  Future<void> syncNow({Duration? timeout}) async {
+    final uid = accounts.profile?.id;
+    if (uid == null) return;
+    if (paused) {
+      lastError = CloudBudgetExceeded.message;
+      notifyListeners();
+      return;
+    }
+    if (syncing) {
+      _again = true;
+      return;
+    }
+    syncing = true;
+    lastError = null;
+    notifyListeners();
+    try {
+      final run = runSync(uid);
+      if (timeout == null) {
+        await run;
+      } else {
+        await run.timeout(timeout);
+      }
+      lastSync = _clock();
+      await preferences.setInt(
+        '$lastSyncKeyPrefix$uid',
+        lastSync!.millisecondsSinceEpoch,
+      );
+    } on TimeoutException {
+      lastError = 'La sincronización tardó demasiado.';
+    } on CloudBudgetExceeded {
+      lastError = CloudBudgetExceeded.message;
+    } on SnapshotConflict {
+      lastError = 'Otra versión cambió en el servidor. Inténtalo de nuevo.';
+    } catch (error) {
+      lastError = mapAccountError(error).message;
+    } finally {
+      syncing = false;
+      notifyListeners();
+    }
+    if (_again) {
+      _again = false;
+      if (!paused) unawaited(syncNow());
+    }
+  }
+
+  String _versionKey(String uid) => '$versionKeyPrefix$uid';
+
+  /// One download/merge/upload cycle; a version conflict retries up to
+  /// [maxAttempts] times because another device wrote first.
+  @visibleForTesting
+  Future<void> runSync(String uid) async {
+    var knownVersion = preferences.getInt(_versionKey(uid)) ?? 0;
+    for (var attempt = 0; attempt < maxAttempts; attempt++) {
+      final download = await remote.download(
+        knownVersion: knownVersion > 0 ? knownVersion : null,
+      );
+      final local = await store.read(uid);
+      final Map<String, SnapshotItem> merged;
+      final int baseVersion;
+      final bool upload;
+      switch (download) {
+        case SnapshotContent(:final version, :final items):
+          baseVersion = version;
+          merged = mergeSnapshotItems(
+            local.items,
+            items,
+            now: _clock().millisecondsSinceEpoch,
+          );
+          upload = !snapshotItemsEqual(merged, items);
+        case SnapshotNotModified(:final version):
+          baseVersion = version;
+          merged = mergeSnapshotItems(
+            local.items,
+            null,
+            now: _clock().millisecondsSinceEpoch,
+          );
+          upload = local.dirty;
+        case SnapshotMissing():
+          baseVersion = 0;
+          merged = mergeSnapshotItems(
+            local.items,
+            null,
+            now: _clock().millisecondsSinceEpoch,
+          );
+          upload = merged.isNotEmpty;
+      }
+      if (!upload) {
+        final changed = await store.apply(uid, local, merged);
+        await preferences.setInt(_versionKey(uid), baseVersion);
+        if (changed) await onPulled();
+        return;
+      }
+      try {
+        final version = await remote.upload(
+          expectedVersion: baseVersion,
+          items: merged,
+        );
+        final changed = await store.apply(uid, local, merged);
+        await preferences.setInt(_versionKey(uid), version);
+        if (changed) await onPulled();
+        return;
+      } on SnapshotConflict catch (conflict) {
+        knownVersion = conflict.version;
+        await preferences.setInt(_versionKey(uid), conflict.version);
+        if (attempt == maxAttempts - 1) rethrow;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_observing) {
+      try {
+        WidgetsBinding.instance.removeObserver(this);
+      } catch (_) {}
+    }
+    accounts.removeListener(_onAccount);
+    super.dispose();
+  }
+}

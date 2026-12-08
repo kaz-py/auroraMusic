@@ -1,7 +1,6 @@
 import {
   dayKeyBefore,
   PRESENCE_TTL_MS,
-  SYNC_TOMBSTONE_RETENTION_MS,
   USAGE_RETENTION_DAYS,
 } from "../limits";
 import { SQL } from "./sql";
@@ -17,9 +16,6 @@ export async function runCleanup(db: D1Database, now: number): Promise<void> {
     db
       .prepare(SQL.presenceExpired.sql)
       .bind(now - PRESENCE_TTL_MS),
-    db
-      .prepare(SQL.syncTombstoneCleanup.sql)
-      .bind(now - SYNC_TOMBSTONE_RETENTION_MS),
     db
       .prepare(SQL.usageDailyExpired.sql)
       .bind(dayKeyBefore(now, USAGE_RETENTION_DAYS)),

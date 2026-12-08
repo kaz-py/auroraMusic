@@ -47,8 +47,10 @@ nunca ve la contraseña de Discord.
 3. La app canjea el código en `https://discord.com/api/oauth2/token` con el
    verificador PKCE y envía el token de Discord una sola vez al Worker
    (`POST /v1/auth/discord`).
-4. El Worker lee `GET /users/@me`, crea o actualiza el perfil
-   (`discord:<id>`, nombre visible y avatar) y devuelve **su propia sesión**:
+4. El Worker lee `GET /oauth2/@me`, comprueba que el token pertenece a su
+   aplicación (`application.id`), que incluye `identify` y que no ha caducado,
+   crea o actualiza el perfil (`discord:<id>`, nombre visible y avatar) y
+   devuelve **su propia sesión**:
    un JWT de acceso de 1 hora y un refresh token opaco que rota en cada uso.
 5. El token de Discord se descarta en ambos lados. Aurora guarda solo sus
    tokens en `flutter_secure_storage` (Keystore/Keychain/DPAPI), nunca en
@@ -73,14 +75,18 @@ Ajustes → Cuenta y servicios → **Servicios en línea** deja elegir «solo lo
 
 ## Sincronización, amigos, chat y presencia
 
-- `CloudSyncRemote` implementa `SyncRemote` sobre `/sync`: baja páginas con
-  `since=seq`, sube lotes de como máximo 200 elementos con 5 min de espera,
-  baja al abrir y cada 30 min solo en primer plano. Nunca sincroniza en segundo
-  plano. Los tipos incluyen `vetoes` (disgustos/vetos del DJ) además de
-  favoritos, listas, historial y gusto.
-- Presupuesto diario por dispositivo (250 peticiones, guardado en
+- `CloudSnapshotRemote` implementa `SnapshotRemote` sobre `/v1/sync/snapshot`:
+  baja un archivo gzip con `If-None-Match` (304 si no cambió), lo fusiona en
+  local con «gana la escritura más reciente» (updatedAt y, en empate,
+  deviceId) y lo sube con `If-Match`; ante 412 vuelve a bajar y reintenta. El
+  archivo incluye favoritos, listas, historial (las 500 más recientes), gusto,
+  vetos del DJ (`vetoes`) y ajustes (`settings`). Las lápidas duran 90 días.
+- Se sincroniza al restaurar la sesión, al pausar/cerrar la app (mejor esfuerzo,
+  con tiempo límite corto) y con «Sincronizar ahora». Sin temporizadores ni
+  sincronización en segundo plano.
+- Presupuesto diario por dispositivo (10 subidas y 20 bajadas, guardado en
   preferencias): al agotarse se detiene y muestra «Sincronización en pausa hasta
-  mañana»; el contador se reinicia a las 00:00 UTC.
+  mañana» con el botón desactivado; el contador se reinicia a las 00:00 UTC.
 - Amigos y chat usan las rutas del Worker. El chat de la Jam viaja por su propio
   DataChannel de WebRTC y se mantiene solo en memoria.
 - La presencia se escribe como mucho cada 2 minutos y solo con la app en primer
@@ -123,7 +129,8 @@ Va por HTTP en la red local (el QR es el secreto): no lo uses en una Wi-Fi
 pública. Lo anterior a cualquier sincronización (marca 0) se reenvía en cada
 transferencia; es poco y no se duplica.
 
-Pruebas: `test/cloud_auth_test.dart`, `test/cloud_sync_remote_test.dart`,
+Pruebas: `test/cloud_auth_test.dart`, `test/cloud_snapshot_remote_test.dart`,
+`test/snapshot_merge_test.dart`, `test/snapshot_sync_service_test.dart`,
 `test/webrtc_jam_channel_test.dart`, `test/account_settings_discord_test.dart`,
 `test/cloud_disabled_test.dart`, `test/online_status_test.dart`,
 `test/lan_sync_test.dart`, `test/lan_sync_panel_test.dart`,

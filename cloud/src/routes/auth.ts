@@ -6,6 +6,7 @@ import {
   discordUserId,
   discordUsername,
   fetchDiscordUser,
+  requireDiscordClientId,
   usernameCandidate,
 } from "../auth/discord";
 import {
@@ -69,11 +70,12 @@ async function signInWithDiscord(
   rejectUnknownKeys(body, ["access_token", "device_label"]);
   const discordToken = accessTokenField(body.access_token);
   const deviceLabel = deviceLabelField(body.device_label);
+  const clientId = requireDiscordClientId(env.DISCORD_CLIENT_ID);
   const base = (env.DISCORD_API_BASE ?? DEFAULT_DISCORD_API_BASE).replace(
     /\/+$/,
     "",
   );
-  const user = await fetchDiscordUser(base, discordToken);
+  const user = await fetchDiscordUser(base, discordToken, clientId, now);
   const userId = discordUserId(user.id);
   const avatarUrl = discordAvatarUrl(user.id, user.avatar);
   const scoped = createScopedDb(env, userId);

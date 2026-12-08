@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { env } from "cloudflare:test";
 
-import { setDiscordFetcherForTests } from "../src/auth/discord";
+import {
+  requireDiscordClientId,
+  setDiscordFetcherForTests,
+} from "../src/auth/discord";
 import { HttpError } from "../src/http";
 import { resetDatabase } from "./db";
 import {
@@ -21,6 +24,8 @@ interface SessionBody {
   user: { id: string; username: string; avatar_url: string | null };
 }
 
+const APP_ID = "123456789012345678";
+
 function fakeDiscord(
   user: {
     id?: string;
@@ -29,15 +34,29 @@ function fakeDiscord(
     avatar?: string | null;
   } = {},
   token = "discord-access-token",
+  options: {
+    applicationId?: string;
+    scopes?: string[];
+    expires?: string | number | null;
+  } = {},
 ): void {
   setDiscordFetcherForTests(async (baseUrl, accessToken) => {
     expect(baseUrl).toBe("https://discord.test/api");
     if (accessToken !== token) throw new HttpError(401, "unauthorized");
     return {
-      id: user.id ?? "123456789012345678",
-      username: user.username ?? "old_name",
-      globalName: user.global_name === undefined ? "Nueva Persona" : user.global_name,
-      avatar: user.avatar === undefined ? "abcdef012345" : user.avatar,
+      application: { id: options.applicationId ?? APP_ID },
+      scopes: options.scopes ?? ["identify"],
+      expires:
+        options.expires === undefined
+          ? new Date(Date.now() + 60 * 60_000).toISOString()
+          : options.expires,
+      user: {
+        id: user.id ?? "123456789012345678",
+        username: user.username ?? "old_name",
+        global_name:
+          user.global_name === undefined ? "Nueva Persona" : user.global_name,
+        avatar: user.avatar === undefined ? "abcdef012345" : user.avatar,
+      },
     };
   });
 }
@@ -180,6 +199,45 @@ describe("Aurora session authentication", () => {
     expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM profiles").first()).toEqual({
       n: 0,
     });
+  });
+
+  it("rejects a token minted for another Discord application", async () => {
+    fakeDiscord({}, "discord-access-token", {
+      applicationId: "999999999999999999",
+    });
+    const response = await api("/v1/auth/discord", {
+      method: "POST",
+      body: { access_token: "discord-access-token" },
+    });
+    expect(response.status).toBe(401);
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM profiles").first()).toEqual({
+      n: 0,
+    });
+  });
+
+  it("rejects a token without identify or with an expired grant", async () => {
+    fakeDiscord({}, "discord-access-token", { scopes: ["email"] });
+    const missingScope = await api("/v1/auth/discord", {
+      method: "POST",
+      body: { access_token: "discord-access-token" },
+    });
+    expect(missingScope.status).toBe(401);
+
+    fakeDiscord({}, "discord-access-token", {
+      expires: new Date(Date.now() - 60_000).toISOString(),
+    });
+    const expired = await api("/v1/auth/discord", {
+      method: "POST",
+      body: { access_token: "discord-access-token" },
+    });
+    expect(expired.status).toBe(401);
+  });
+
+  it("fails closed when the Discord application id is not configured", () => {
+    expect(() => requireDiscordClientId("")).toThrowError(
+      expect.objectContaining({ status: 500 }),
+    );
+    expect(requireDiscordClientId(" 123 ")).toBe("123");
   });
 
   it("rotates refresh tokens and revokes the chain on replay", async () => {
