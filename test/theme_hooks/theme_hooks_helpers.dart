@@ -46,3 +46,25 @@ void defaultLayoutTest<D, T extends Widget, H>(
     }
   });
 }
+
+/// Asserts every theme's page hook returns exactly what `buildDefault` builds
+/// (pages whose state stays in the widget hand the default layout over as a
+/// builder).
+void buildDefaultTest<H>(
+  String name,
+  Map<AuroraThemeKind, H> registry,
+  Widget Function(H theme, BuildContext context, WidgetBuilder buildDefault)
+  build,
+) {
+  testWidgets('every $name theme renders the default layout', (tester) async {
+    expectCoversAllThemes(registry as Map<AuroraThemeKind, Object>);
+    const marker = SizedBox(key: ValueKey('default-layout'));
+    for (final kind in AuroraThemeKind.values) {
+      final widget = await buildWithContext<Widget>(
+        tester,
+        (context) => build(registry[kind] as H, context, (_) => marker),
+      );
+      expect(widget, same(marker), reason: '$kind');
+    }
+  });
+}

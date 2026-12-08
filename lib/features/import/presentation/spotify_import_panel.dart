@@ -1,3 +1,6 @@
+import 'package:aurora_music/shared/theme/aurora_tokens.dart';
+import 'package:aurora_music/features/import/presentation/spotify_import_page_data.dart';
+import 'package:aurora_music/features/import/presentation/spotify_import_theme.dart';
 import 'package:flutter/material.dart';
 
 import 'package:aurora_music/app/app_controller.dart';
@@ -124,7 +127,17 @@ class _SpotifyImportPanelState extends State<SpotifyImportPanel> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
+  Widget build(BuildContext context) =>
+      spotifyImportThemes[themeKindOf(context)]!.buildPage(
+        context,
+        SpotifyImportPageData(
+          controller: widget.controller,
+          buildDefault: _buildDefault,
+        ),
+      );
+
+  /// The shared layout every theme starts from.
+  Widget _buildDefault(BuildContext context) => ListenableBuilder(
     listenable: _controller,
     builder: (context, _) {
       final running = _controller.spotifyMatching;

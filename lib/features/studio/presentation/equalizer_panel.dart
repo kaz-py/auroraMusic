@@ -1,3 +1,6 @@
+import 'package:aurora_music/shared/theme/aurora_tokens.dart';
+import 'package:aurora_music/features/studio/presentation/equalizer_page_data.dart';
+import 'package:aurora_music/features/studio/presentation/equalizer_theme.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -130,7 +133,20 @@ class _EqualizerPanelState extends State<EqualizerPanel> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.slushBoard && isSlush(context)
+  Widget build(BuildContext context) =>
+      equalizerThemes[themeKindOf(context)]!.buildPage(
+        context,
+        EqualizerPageData(
+          controller: widget.controller,
+          onClose: widget.onClose,
+          slushBoard: widget.slushBoard,
+          buildDefault: _buildDefault,
+        ),
+      );
+
+  /// The shared layout every theme starts from.
+  Widget _buildDefault(BuildContext context) =>
+      widget.slushBoard && isSlush(context)
       ? ListenableBuilder(
           listenable: _eq,
           builder: (context, _) => SlushEqBoard(

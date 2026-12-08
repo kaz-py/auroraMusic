@@ -1,3 +1,6 @@
+import 'package:aurora_music/shared/theme/aurora_tokens.dart';
+import 'package:aurora_music/features/library/presentation/artists_page_data.dart';
+import 'package:aurora_music/features/library/presentation/artists_theme.dart';
 import 'package:flutter/material.dart';
 
 import 'package:aurora_music/app/app_controller.dart';
@@ -72,7 +75,21 @@ class _ArtistsPageState extends State<ArtistsPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      artistsThemes[themeKindOf(context)]!.buildPage(
+        context,
+        ArtistsPageData(
+          tracks: widget.tracks,
+          onPlay: widget.onPlay,
+          onSearch: widget.onSearch,
+          controller: widget.controller,
+          follow: widget.follow,
+          buildDefault: _buildDefault,
+        ),
+      );
+
+  /// The shared layout every theme starts from.
+  Widget _buildDefault(BuildContext context) {
     final follow = widget.follow;
     if (follow == null) return _content(context);
     return ListenableBuilder(
