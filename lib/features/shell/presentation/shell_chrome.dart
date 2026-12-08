@@ -33,6 +33,10 @@ class ShellScope {
     required this.searchController,
     required this.searchFocus,
     required this.onNavigate,
+    required this.onBack,
+    required this.onForward,
+    required this.canGoBack,
+    required this.canGoForward,
     required this.onProfile,
     required this.onSearch,
     required this.onSearchChanged,
@@ -72,6 +76,11 @@ class ShellScope {
   final TextEditingController searchController;
   final FocusNode searchFocus;
   final ValueChanged<int> onNavigate;
+
+  /// Browser-style history: back (also closes chats/details first) and
+  /// forward, with whether each has somewhere to go.
+  final VoidCallback onBack, onForward;
+  final bool canGoBack, canGoForward;
 
   /// Menú de perfil anclado al botón que recibe.
   final void Function(BuildContext anchor) onProfile;

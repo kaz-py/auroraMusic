@@ -50,6 +50,7 @@ import 'package:aurora_music/features/jam/presentation/spotify_auto_add.dart';
 import 'package:aurora_music/features/studio/presentation/equalizer_panel.dart';
 import 'package:aurora_music/shared/widgets/track_actions.dart';
 import 'package:aurora_music/shared/widgets/undo_snackbar.dart';
+import 'package:aurora_music/features/shell/presentation/shell_history.dart';
 export 'package:aurora_music/shared/widgets/artwork.dart';
 export 'package:aurora_music/features/shell/presentation/spectrum_view.dart';
 
@@ -126,7 +127,7 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
 
   MusicPlaylist? _playlist;
   bool _likesSelected = false;
-  final List<int> _backStack = [];
+  final _history = ShellNavigationHistory();
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
   late final AudioBackend _audio;
@@ -385,11 +386,10 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
         ref.read(controllerProvider).cancelRecommendationDiscovery();
       }
       setState(() {
-        if (value == 0) {
-          _backStack.clear();
+        if (value == 0 && recordBack) {
+          _history.clear();
         } else if (value != _section && recordBack) {
-          _backStack.add(_section);
-          if (_backStack.length > 20) _backStack.removeAt(0);
+          _history.record(_section);
         }
         _section = value;
         if (value == 9) _jamVisited = true;
@@ -420,8 +420,9 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
       });
       return true;
     }
-    if (_backStack.isNotEmpty) {
-      _navigate(_backStack.removeLast(), recordBack: false);
+    final previous = _history.goBack(_section);
+    if (previous != null) {
+      _navigate(previous, recordBack: false);
       return true;
     }
     if (_section != 0) {
@@ -527,6 +528,13 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
                       searchController: _search,
                       searchFocus: _searchFocus,
                       onNavigate: _navigate,
+                      onBack: () => _handleBack(c),
+                      onForward: () {
+                        final next = _history.goForward(_section);
+                        if (next != null) _navigate(next, recordBack: false);
+                      },
+                      canGoBack: _history.canGoBack || _section != 0,
+                      canGoForward: _history.canGoForward,
                       onProfile: (ctx) => _showProfileMenu(ctx, c),
                       onSearch: (q) {
                         _spotifySearch = false;
