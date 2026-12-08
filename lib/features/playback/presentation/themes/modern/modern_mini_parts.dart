@@ -262,8 +262,11 @@ class ModernMiniTile extends StatelessWidget {
           child: SizedBox.square(
             dimension: 44,
             child: Material(
-              color: active ? c.glassHover : Colors.transparent,
-              borderRadius: BorderRadius.circular(12),
+              color: Colors.transparent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: active ? BorderSide(color: c.accent) : BorderSide.none,
+              ),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: onTap,

@@ -236,6 +236,31 @@ void main() {
       expect(find.byType(ModernSignalChip), findsOneWidget);
     });
 
+    testWidgets('mobile card and capsule keep their fill', (tester) async {
+      BoxDecoration glassFill() =>
+          tester
+                  .widget<DecoratedBox>(
+                    find
+                        .descendant(
+                          of: find.byType(ModernGlass).first,
+                          matching: find.byType(DecoratedBox),
+                        )
+                        .first,
+                  )
+                  .decoration
+              as BoxDecoration;
+
+      await mount(tester, width: 1440);
+      final capsule = glassFill().color;
+      expect(capsule, isNotNull);
+      expect(capsule!.a, greaterThan(0));
+
+      await mount(tester);
+      final card = glassFill().color;
+      expect(card, isNotNull);
+      expect(card!.a, greaterThan(0));
+    });
+
     for (final width in [360.0, 412.0, 600.0, 900.0, 1440.0, 1920.0]) {
       for (final scale in [1.0, 2.0]) {
         for (final dark in [false, true]) {
@@ -543,7 +568,7 @@ void main() {
           final context = tester.element(find.byType(ModernMiniPlayer));
           final scheme = Theme.of(context).colorScheme;
           final cristal = Cristal.of(context);
-          final card = Color.alphaBlend(cristal.glass, cristal.canvas);
+          final card = cristal.canvas;
           Color ink(String text) =>
               tester.widget<Text>(find.text(text)).style!.color!;
           expect(ratio(ink('Noches de neón'), card), greaterThanOrEqualTo(4.5));
@@ -553,11 +578,10 @@ void main() {
                 find.widgetWithIcon(IconButton, Icons.play_arrow_rounded),
               )
               .style!;
-          final fill = play.backgroundColor!.resolve({})!;
-          expect(ratio(fill, card), greaterThanOrEqualTo(3));
+          expect(play.backgroundColor!.resolve({}), Colors.transparent);
           expect(
-            ratio(play.foregroundColor!.resolve({})!, fill),
-            greaterThanOrEqualTo(4.5),
+            ratio(play.foregroundColor!.resolve({})!, card),
+            greaterThanOrEqualTo(3),
           );
           final line = tester.widget<CustomPaint>(
             find.descendant(
@@ -583,7 +607,7 @@ void main() {
         await mount(tester, width: 1440, dark: dark);
         final context = tester.element(find.byType(ModernMiniPlayer));
         final cristal = Cristal.of(context);
-        final card = Color.alphaBlend(cristal.glass, cristal.canvas);
+        final card = Color.alphaBlend(cristal.glassHover, cristal.canvas);
         final icon = tester.widget<Icon>(
           find.descendant(
             of: find.byTooltip('Letras'),

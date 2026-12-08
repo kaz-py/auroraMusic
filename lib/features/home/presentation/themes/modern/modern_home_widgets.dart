@@ -10,10 +10,9 @@ import 'package:flutter/material.dart';
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/shared/theme/modern_cristal.dart';
 import 'package:aurora_music/shared/widgets/artwork.dart';
-import 'package:aurora_music/shared/widgets/cover_backdrop_source.dart';
 
-/// Píldora de acción: cristal con borde, acento (relleno azul) o enlace
-/// (solo texto acento). 44 px de alto mínimo.
+/// Action pill: outlined glass, accent (transparent with accent border/text)
+/// or link (accent text only). Minimum height 44 px.
 class ModernHomePill extends StatelessWidget {
   const ModernHomePill({
     super.key,
@@ -35,19 +34,15 @@ class ModernHomePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = Cristal.of(context);
-    final fg = accent
-        ? c.onAccent
-        : link
-        ? c.accent
-        : c.text;
+    final fg = accent || link ? c.accent : c.text;
     Widget pill = Material(
-      color: accent
-          ? c.accent
-          : link
-          ? Colors.transparent
-          : c.glass,
+      color: Colors.transparent,
       shape: StadiumBorder(
-        side: accent || link ? BorderSide.none : BorderSide(color: c.border),
+        side: accent
+            ? BorderSide(color: c.accent)
+            : link
+            ? BorderSide.none
+            : BorderSide(color: c.border),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -343,61 +338,4 @@ class _EqPainter extends CustomPainter {
   @override
   bool shouldRepaint(_EqPainter old) =>
       old.color != color || old.peaks != peaks;
-}
-
-/// Entrega a [builder] el color dominante de la portada (o `null` mientras
-/// carga o si no hay portada), con la misma caché que el aura del fondo.
-class ModernCoverTint extends StatefulWidget {
-  const ModernCoverTint({
-    super.key,
-    required this.track,
-    required this.builder,
-  });
-
-  final Track track;
-  final Widget Function(BuildContext context, Color? tint) builder;
-
-  @override
-  State<ModernCoverTint> createState() => _ModernCoverTintState();
-}
-
-class _ModernCoverTintState extends State<ModernCoverTint> {
-  Color? _tint;
-  String? _key;
-
-  @override
-  void initState() {
-    super.initState();
-    _resolve();
-  }
-
-  @override
-  void didUpdateWidget(ModernCoverTint old) {
-    super.didUpdateWidget(old);
-    if (old.track.id != widget.track.id ||
-        old.track.artworkUrl != widget.track.artworkUrl) {
-      _resolve();
-    }
-  }
-
-  void _resolve() {
-    final track = widget.track;
-    final cache = CoverBackdropCache.shared;
-    final key = cache.keyOf(track);
-    _key = key;
-    _tint = null;
-    if (key == null) return;
-    final hit = cache.peek(track);
-    if (hit != null) {
-      _tint = modernAuraColors(hit.samples).$1;
-      return;
-    }
-    cache.load(track).then((data) {
-      if (!mounted || _key != key || data == null) return;
-      setState(() => _tint = modernAuraColors(data.samples).$1);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.builder(context, _tint);
 }

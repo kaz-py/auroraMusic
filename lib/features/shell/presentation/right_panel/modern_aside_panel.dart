@@ -68,8 +68,9 @@ class _ModernAsideState extends State<ModernAside> {
     const names = ['Cola', 'Ahora suena', 'Letras'];
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: p.dark ? const Color(0x33000000) : p.glass,
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: p.border),
       ),
       child: Padding(
         padding: const EdgeInsets.all(4),
@@ -83,7 +84,7 @@ class _ModernAsideState extends State<ModernAside> {
                   label: names[i],
                   excludeSemantics: true,
                   child: Material(
-                    color: _tab == i ? p.glassHover : Colors.transparent,
+                    color: Colors.transparent,
                     borderRadius: BorderRadius.circular(12),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(12),
@@ -383,7 +384,7 @@ class _Row extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Material(
-        color: current ? p.accentSoft : Colors.transparent,
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),

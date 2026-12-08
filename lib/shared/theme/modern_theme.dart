@@ -84,15 +84,22 @@ ThemeData modernTheme(Brightness brightness, Color accent) {
       );
 
   final states = AuroraStates.from(scheme);
-  final overlay = WidgetStateProperty.resolveWith<Color?>(
-    (s) => s.contains(WidgetState.pressed)
-        ? c.glassHover
-        : s.contains(WidgetState.focused)
-        ? c.accent.withValues(alpha: .22)
-        : s.contains(WidgetState.hovered)
-        ? c.glass
-        : null,
-  );
+  // Modern never fills surfaces: hover/selected changes border and text.
+  const noFill = WidgetStatePropertyAll<Color>(Colors.transparent);
+  final outline = WidgetStateProperty.resolveWith<BorderSide?>((s) {
+    final active =
+        s.contains(WidgetState.hovered) ||
+        s.contains(WidgetState.focused) ||
+        s.contains(WidgetState.pressed) ||
+        s.contains(WidgetState.selected);
+    return BorderSide(
+      color: s.contains(WidgetState.disabled)
+          ? c.border
+          : active
+          ? c.accent
+          : c.border,
+    );
+  });
   RoundedRectangleBorder shape(double r) =>
       RoundedRectangleBorder(borderRadius: BorderRadius.circular(r));
   const pill = StadiumBorder();
@@ -106,10 +113,10 @@ ThemeData modernTheme(Brightness brightness, Color accent) {
     useMaterial3: true,
     brightness: brightness,
     extensions: [states, const ModernMarker()],
-    hoverColor: c.glass,
-    focusColor: c.accent.withValues(alpha: .22),
-    highlightColor: c.glass,
-    splashColor: c.glassHover,
+    hoverColor: Colors.transparent,
+    focusColor: Colors.transparent,
+    highlightColor: Colors.transparent,
+    splashColor: Colors.transparent,
     disabledColor: states.disabledText,
     colorScheme: scheme,
     fontFamily: 'Manrope',
@@ -118,64 +125,83 @@ ThemeData modernTheme(Brightness brightness, Color accent) {
     canvasColor: c.canvas,
     dividerTheme: DividerThemeData(color: c.border, thickness: 1, space: 1),
     filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        minimumSize: const Size(0, 44),
-        backgroundColor: c.accent,
-        foregroundColor: c.onAccent,
-        shape: pill,
-        textStyle: label,
-      ).copyWith(overlayColor: overlay),
+      style:
+          FilledButton.styleFrom(
+            minimumSize: const Size(0, 44),
+            backgroundColor: Colors.transparent,
+            disabledBackgroundColor: Colors.transparent,
+            foregroundColor: c.accent,
+            disabledForegroundColor: states.disabledText,
+            shape: pill,
+            textStyle: label,
+          ).copyWith(
+            overlayColor: noFill,
+            side: outline,
+            elevation: const WidgetStatePropertyAll(0),
+            shadowColor: noFill,
+            surfaceTintColor: noFill,
+          ),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
-      style: ElevatedButton.styleFrom(
-        minimumSize: const Size(0, 44),
-        elevation: 0,
-        backgroundColor: c.glassHover,
-        foregroundColor: c.text,
-        shape: pill,
-        textStyle: label,
-      ).copyWith(overlayColor: overlay),
+      style:
+          ElevatedButton.styleFrom(
+            minimumSize: const Size(0, 44),
+            elevation: 0,
+            backgroundColor: Colors.transparent,
+            disabledBackgroundColor: Colors.transparent,
+            foregroundColor: c.text,
+            disabledForegroundColor: states.disabledText,
+            shape: pill,
+            textStyle: label,
+          ).copyWith(
+            overlayColor: noFill,
+            side: outline,
+            shadowColor: noFill,
+            surfaceTintColor: noFill,
+          ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style:
           OutlinedButton.styleFrom(
             minimumSize: const Size(0, 44),
-            backgroundColor: c.glass,
+            backgroundColor: Colors.transparent,
+            disabledBackgroundColor: Colors.transparent,
             foregroundColor: c.text,
+            disabledForegroundColor: states.disabledText,
             shape: pill,
             textStyle: label,
           ).copyWith(
-            overlayColor: overlay,
-            side: WidgetStateProperty.resolveWith(
-              (s) => BorderSide(
-                color: s.contains(WidgetState.disabled)
-                    ? c.border
-                    : s.contains(WidgetState.focused)
-                    ? c.accent
-                    : c.border,
-                width: s.contains(WidgetState.focused) ? 2 : 1,
-              ),
-            ),
+            overlayColor: noFill,
+            side: outline,
+            shadowColor: noFill,
+            surfaceTintColor: noFill,
           ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         minimumSize: const Size(0, 44),
         foregroundColor: c.accent,
+        disabledForegroundColor: states.disabledText,
         shape: pill,
         textStyle: label,
-      ).copyWith(overlayColor: overlay),
+      ).copyWith(overlayColor: noFill),
     ),
     chipTheme: ChipThemeData(
-      backgroundColor: c.glass,
-      selectedColor: c.chip,
-      checkmarkColor: c.onChip,
+      backgroundColor: Colors.transparent,
+      selectedColor: Colors.transparent,
+      secondarySelectedColor: Colors.transparent,
+      disabledColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: Colors.transparent,
+      elevation: 0,
+      pressElevation: 0,
+      checkmarkColor: c.accent,
       labelStyle: Cristal.ui(
         13.5,
         weight: 600,
         color: c.text2,
-      ).copyWith(color: _selectedAware(c.onChip, c.text2)),
-      secondaryLabelStyle: Cristal.ui(13.5, weight: 600, color: c.onChip),
+      ).copyWith(color: _selectedAware(c.accent, c.text2)),
+      secondaryLabelStyle: Cristal.ui(13.5, weight: 600, color: c.accent),
       // Alto >= 40 para el toque en móvil (texto 13,5 * 1,4 + 2 * 11).
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
       side: BorderSide(color: c.border),
@@ -183,15 +209,19 @@ ThemeData modernTheme(Brightness brightness, Color accent) {
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(
-        side: WidgetStateProperty.all(BorderSide(color: c.border)),
-        overlayColor: overlay,
+        side: outline,
+        overlayColor: noFill,
         textStyle: WidgetStateProperty.all(label),
         foregroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? c.onChip : c.text,
+          (s) => s.contains(WidgetState.disabled)
+              ? states.disabledText
+              : s.contains(WidgetState.selected)
+              ? c.accent
+              : c.text2,
         ),
-        backgroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? c.chip : c.glass,
-        ),
+        backgroundColor: noFill,
+        shadowColor: noFill,
+        surfaceTintColor: noFill,
       ),
     ),
     switchTheme: SwitchThemeData(
@@ -214,16 +244,17 @@ ThemeData modernTheme(Brightness brightness, Color accent) {
     ),
     cardTheme: CardThemeData(
       elevation: 0,
-      color: low,
+      color: Colors.transparent,
       shadowColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: c.border),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: c.glass,
+      filled: false,
+      fillColor: Colors.transparent,
       hintStyle: Cristal.ui(13.5, weight: 500, color: c.text3),
       border: border(c.border),
       enabledBorder: border(c.border),
@@ -251,7 +282,8 @@ ThemeData modernTheme(Brightness brightness, Color accent) {
     ),
     listTileTheme: ListTileThemeData(
       selectedColor: c.text,
-      selectedTileColor: over(c.accentSoft),
+      selectedTileColor: Colors.transparent,
+      tileColor: Colors.transparent,
       iconColor: c.text2,
       textColor: c.text,
       shape: shape(16),
@@ -275,7 +307,7 @@ ThemeData modernTheme(Brightness brightness, Color accent) {
               ? c.text
               : c.text2,
         ),
-        overlayColor: overlay,
+        overlayColor: noFill,
       ),
     ),
     sliderTheme: SliderThemeData(

@@ -18,10 +18,10 @@ const ChatTheme modernChat = ChatTheme(
 
 const _touch = BoxConstraints(minWidth: 44, minHeight: 44);
 
-/// Etiqueta mono pequeña (tipo de mensaje, «Chat»).
-Widget _tag(String label, Color color, {bool filled = false}) => DecoratedBox(
+/// Small mono tag (message kind, «Chat»).
+Widget _tag(String label, Color color) => DecoratedBox(
   decoration: BoxDecoration(
-    color: filled ? color.withValues(alpha: .14) : null,
+    color: Colors.transparent,
     border: Border.all(color: color.withValues(alpha: .45)),
     borderRadius: BorderRadius.circular(8),
   ),
@@ -59,7 +59,7 @@ Widget _header(BuildContext context, FriendUser peer, VoidCallback onBack) {
           ),
         ),
         const SizedBox(width: 8),
-        _tag('Chat', c.signal, filled: true),
+        _tag('Chat', c.signal),
       ],
     ),
   );
@@ -109,7 +109,7 @@ Widget _row(
                 ),
                 if (chat.unseen > 0) ...[
                   const SizedBox(width: 8),
-                  _tag('${chat.unseen}', c.accent, filled: true),
+                  _tag('${chat.unseen}', c.accent),
                 ],
               ],
             ),
@@ -152,8 +152,8 @@ Widget _cover(ChatEntry e, Color fg) {
 Widget _bubble(BuildContext context, ChatEntry entry) {
   final c = Cristal.of(context);
   final mine = entry.mine;
-  final fg = mine ? c.onAccent : c.text;
-  final soft = mine ? c.onAccent.withValues(alpha: .78) : c.text2;
+  final fg = mine ? c.accent : c.text;
+  final soft = mine ? c.accent.withValues(alpha: .78) : c.text2;
   const big = Radius.circular(20), small = Radius.circular(6);
   final radius = BorderRadius.only(
     topLeft: big,
@@ -174,7 +174,7 @@ Widget _bubble(BuildContext context, ChatEntry entry) {
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              _tag(entry.kindLabel, mine ? c.onAccent : _toneColor(c, entry)),
+              _tag(entry.kindLabel, mine ? c.accent : _toneColor(c, entry)),
               Text(entry.time, style: Cristal.mono(10.5, color: soft)),
               if (entry.unseen)
                 Semantics(
@@ -234,26 +234,14 @@ Widget _bubble(BuildContext context, ChatEntry entry) {
               spacing: 4,
               children: [
                 for (final a in entry.actions)
-                  a.primary
-                      ? IconButton.filled(
-                          key: a.key,
-                          tooltip: a.label,
-                          constraints: _touch,
-                          style: IconButton.styleFrom(
-                            backgroundColor: mine ? c.onAccent : c.accent,
-                            foregroundColor: mine ? c.accent : c.onAccent,
-                          ),
-                          icon: Icon(a.icon),
-                          onPressed: a.onTap,
-                        )
-                      : IconButton(
-                          key: a.key,
-                          tooltip: a.label,
-                          constraints: _touch,
-                          color: fg,
-                          icon: Icon(a.icon),
-                          onPressed: a.onTap,
-                        ),
+                  IconButton(
+                    key: a.key,
+                    tooltip: a.label,
+                    constraints: _touch,
+                    color: a.primary ? c.accent : fg,
+                    icon: Icon(a.icon),
+                    onPressed: a.onTap,
+                  ),
               ],
             ),
           ],
@@ -261,17 +249,11 @@ Widget _bubble(BuildContext context, ChatEntry entry) {
       ),
     ),
   );
-  if (mine) {
-    return DecoratedBox(
-      decoration: BoxDecoration(color: c.accent, borderRadius: radius),
-      child: body,
-    );
-  }
   return DecoratedBox(
     decoration: BoxDecoration(
-      color: c.glass,
+      color: Colors.transparent,
       borderRadius: radius,
-      border: Border.all(color: c.border),
+      border: Border.all(color: mine ? c.accent : c.border),
     ),
     child: body,
   );

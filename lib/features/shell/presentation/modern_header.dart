@@ -126,7 +126,7 @@ class ModernGreetingHeader extends StatelessWidget {
           Tooltip(
             message: 'Buscar música',
             child: Material(
-              color: c.glass,
+              color: Colors.transparent,
               shape: CircleBorder(side: BorderSide(color: c.border)),
               child: InkWell(
                 customBorder: const CircleBorder(),
@@ -202,7 +202,7 @@ class ModernGlassBanner extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       child: ModernGlass(
         radius: 16,
-        fill: Color.alphaBlend(c.like.withValues(alpha: .14), c.glass),
+        borderColor: c.like,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
           child: Row(

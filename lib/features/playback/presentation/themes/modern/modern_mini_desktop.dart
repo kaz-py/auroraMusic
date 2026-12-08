@@ -31,11 +31,14 @@ class ModernMiniBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final track = state.track;
     if (track == null) return const SizedBox.shrink();
+    final c = Cristal.of(context);
     final scale = MediaQuery.textScalerOf(context).scale(1);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       child: ModernGlass(
         radius: 24,
+        // The floating capsule keeps its own fill.
+        fill: Color.alphaBlend(c.glassHover, c.canvas),
         padding: const EdgeInsets.symmetric(horizontal: _padH, vertical: 8),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 64),
@@ -281,16 +284,13 @@ class ModernMiniBar extends StatelessWidget {
       enabled: state.canTogglePlay,
       child: DecoratedBox(
         decoration: ShapeDecoration(
-          shape: const CircleBorder(),
-          shadows: state.canTogglePlay
-              ? [
-                  BoxShadow(
-                    color: c.accent.withValues(alpha: c.dark ? .40 : .30),
-                    blurRadius: 20,
-                    offset: const Offset(0, 4),
-                  ),
-                ]
-              : null,
+          shape: CircleBorder(
+            side: BorderSide(
+              color: state.canTogglePlay
+                  ? c.accent
+                  : c.accent.withValues(alpha: .38),
+            ),
+          ),
         ),
         child: IconButton(
           tooltip: state.buffering
@@ -300,10 +300,9 @@ class ModernMiniBar extends StatelessWidget {
               : 'Reproducir',
           onPressed: state.canTogglePlay ? actions.togglePlay : null,
           style: IconButton.styleFrom(
-            backgroundColor: c.accent,
-            foregroundColor: c.onAccent,
-            disabledBackgroundColor: c.accent.withValues(alpha: .38),
-            disabledForegroundColor: c.onAccent,
+            backgroundColor: Colors.transparent,
+            foregroundColor: c.accent,
+            disabledForegroundColor: c.accent.withValues(alpha: .38),
             fixedSize: const Size.square(44),
             minimumSize: const Size.square(44),
             padding: EdgeInsets.zero,
@@ -315,7 +314,7 @@ class ModernMiniBar extends StatelessWidget {
                   dimension: 22,
                   child: CircularProgressIndicator(
                     strokeWidth: 2.2,
-                    color: c.onAccent,
+                    color: c.accent,
                   ),
                 )
               : ModernMiniSwitch(

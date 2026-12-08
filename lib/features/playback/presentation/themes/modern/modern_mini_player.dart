@@ -64,6 +64,8 @@ class ModernMiniPlayer extends StatelessWidget {
             return ModernGlass(
               radius: 20,
               tint: tint,
+              // The mini-player card keeps its own fill.
+              fill: fill,
               clip: true,
               child: _Body(
                 state: state,
@@ -114,16 +116,13 @@ class _Body extends StatelessWidget {
       enabled: state.canTogglePlay,
       child: DecoratedBox(
         decoration: ShapeDecoration(
-          shape: const CircleBorder(),
-          shadows: state.canTogglePlay
-              ? [
-                  BoxShadow(
-                    color: c.accent.withValues(alpha: c.dark ? .35 : .25),
-                    blurRadius: 16,
-                    offset: const Offset(0, 3),
-                  ),
-                ]
-              : null,
+          shape: CircleBorder(
+            side: BorderSide(
+              color: state.canTogglePlay
+                  ? accent
+                  : accent.withValues(alpha: .38),
+            ),
+          ),
         ),
         child: IconButton(
           tooltip: state.buffering
@@ -133,10 +132,9 @@ class _Body extends StatelessWidget {
               : 'Reproducir',
           onPressed: state.canTogglePlay ? actions.togglePlay : null,
           style: IconButton.styleFrom(
-            backgroundColor: c.accent,
-            foregroundColor: c.onAccent,
-            disabledBackgroundColor: c.accent.withValues(alpha: .38),
-            disabledForegroundColor: c.onAccent,
+            backgroundColor: Colors.transparent,
+            foregroundColor: accent,
+            disabledForegroundColor: accent.withValues(alpha: .38),
             fixedSize: const Size.square(_target),
             minimumSize: const Size.square(_target),
             padding: EdgeInsets.zero,
@@ -148,7 +146,7 @@ class _Body extends StatelessWidget {
                   dimension: 22,
                   child: CircularProgressIndicator(
                     strokeWidth: 2.2,
-                    color: c.onAccent,
+                    color: accent,
                   ),
                 )
               : ModernMiniSwitch(

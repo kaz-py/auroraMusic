@@ -44,8 +44,8 @@ class ModernRightPanelTheme extends RightPanelTheme {
 
   @override
   ButtonStyle? get playButtonStyle => IconButton.styleFrom(
-    backgroundColor: Cristal.darkPalette.accent,
-    foregroundColor: Cristal.darkPalette.onAccent,
+    backgroundColor: Colors.transparent,
+    foregroundColor: Cristal.darkPalette.accent,
   );
 
   @override

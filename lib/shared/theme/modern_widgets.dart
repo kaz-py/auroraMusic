@@ -51,23 +51,41 @@ class _ModernCardState extends State<ModernCard> {
     final scheme = Theme.of(context).colorScheme;
     final radius = BorderRadius.circular(widget.feature ? 24 : 16);
     final still = MediaQuery.disableAnimationsOf(context);
+    final slush = isSlush(context);
+    // Modern never fills cards: border only. Inverse (`dark`) cards keep
+    // their fill because their content is white by design.
+    final modern = isModern(context);
+    final transparent = modern && !widget.dark && widget.color == null;
     final fill =
         widget.color ??
         (widget.dark
-            ? (isSlush(context)
+            ? (slush
                   ? Slush.violet
                   : isDarkTheme(context)
                   ? scheme.primaryContainer
                   : Tracky.navy)
+            : transparent
+            ? Colors.transparent
             : scheme.surfaceContainerLow);
+    final border = slush
+        ? Border.fromBorderSide(context.slush.border)
+        : modern && !widget.dark
+        ? Border.all(
+            color: _hover && widget.onTap != null
+                ? scheme.primary
+                : scheme.outlineVariant,
+          )
+        : null;
     final card = DecoratedBox(
       decoration: BoxDecoration(
         color: fill,
         borderRadius: radius,
-        border: isSlush(context)
-            ? Border.fromBorderSide(context.slush.border)
-            : null,
-        boxShadow: isSlush(context) ? context.slush.shadows : Tracky.warmShadow,
+        border: border,
+        boxShadow: slush
+            ? context.slush.shadows
+            : transparent
+            ? null
+            : Tracky.warmShadow,
       ),
       child: Material(
         type: MaterialType.transparency,
@@ -112,19 +130,19 @@ class ModernBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = switch (tone) {
+    final scheme = Theme.of(context).colorScheme;
+    final accent = switch (tone) {
       ModernTone.mint => Tracky.mint,
       ModernTone.butter => Tracky.butter,
       ModernTone.coral => Tracky.coral,
-      ModernTone.neutral => Theme.of(context).colorScheme.surfaceContainerHigh,
+      ModernTone.neutral => null,
     };
-    final fg = tone == ModernTone.neutral
-        ? Theme.of(context).colorScheme.onSurface
-        : Tracky.navy;
+    // No fill: the tone is shown by the border and the text keeps contrast.
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: bg,
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: accent ?? scheme.outlineVariant),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -133,7 +151,7 @@ class ModernBadge extends StatelessWidget {
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w500,
-            color: fg,
+            color: scheme.onSurface,
             letterSpacing: -.12,
           ),
         ),
@@ -234,7 +252,8 @@ class ModernBanner extends StatelessWidget {
   }
 }
 
-/// Botón de reproducir/pausar circular menta (32–48 px) de la guía.
+/// Circular mint play/pause control (32–48 px). Transparent with a mint
+/// border, like every other Modern button.
 class ModernPlayButton extends StatelessWidget {
   const ModernPlayButton({
     super.key,
@@ -255,8 +274,8 @@ class ModernPlayButton extends StatelessWidget {
       child: SizedBox.square(
         dimension: size,
         child: Material(
-          color: Tracky.mint,
-          shape: const CircleBorder(),
+          color: Colors.transparent,
+          shape: const CircleBorder(side: BorderSide(color: Tracky.mint)),
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: onPressed,
@@ -265,12 +284,12 @@ class ModernPlayButton extends StatelessWidget {
                     padding: EdgeInsets.all(10),
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Tracky.navy,
+                      color: Tracky.mint,
                     ),
                   )
                 : Icon(
                     playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                    color: Tracky.navy,
+                    color: Tracky.mint,
                     size: size * .6,
                   ),
           ),

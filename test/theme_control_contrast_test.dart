@@ -85,10 +85,12 @@ void main() {
         ctrl('borde / fondo ($tag)', s.outline, s.surface);
         ctrl('pista on ($tag)', s.primary, s.surfaceContainerLow);
         text('botón secundario ($tag)', s.primary, s.surfaceContainerLow);
+        // Modern never fills the selected row: text sits on the background.
+        expect(t.listTileTheme.selectedTileColor, Colors.transparent);
         text(
           'fila seleccionada ($tag)',
           t.listTileTheme.selectedColor!,
-          t.listTileTheme.selectedTileColor!,
+          s.surface,
         );
         expect(
           ratio(s.outlineVariant, s.surface),

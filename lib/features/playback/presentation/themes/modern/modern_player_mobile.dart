@@ -391,24 +391,17 @@ class _MobilePlayer extends StatelessWidget {
                   : (playing ? 'Pausar' : 'Reproducir'),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: onPlay == null
-                      ? p.accent.withValues(alpha: .4)
-                      : p.accent,
-                  borderRadius: BorderRadius.circular(26),
-                  boxShadow: onPlay == null
-                      ? null
-                      : [
-                          BoxShadow(
-                            color: p.accent.withValues(alpha: .38),
-                            blurRadius: 30,
-                            offset: const Offset(0, 10),
-                          ),
-                        ],
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: onPlay == null
+                        ? p.accent.withValues(alpha: .4)
+                        : p.accent,
+                  ),
                 ),
                 child: Material(
                   type: MaterialType.transparency,
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(26),
+                    customBorder: const CircleBorder(),
                     onTap: onPlay,
                     child: SizedBox.square(
                       dimension: 72,
@@ -417,7 +410,7 @@ class _MobilePlayer extends StatelessWidget {
                               padding: const EdgeInsets.all(24),
                               child: CircularProgressIndicator(
                                 strokeWidth: 3,
-                                color: p.onAccent,
+                                color: p.accent,
                               ),
                             )
                           : Icon(
@@ -425,7 +418,9 @@ class _MobilePlayer extends StatelessWidget {
                                   ? Icons.pause_rounded
                                   : Icons.play_arrow_rounded,
                               size: 38,
-                              color: p.onAccent,
+                              color: onPlay == null
+                                  ? p.accent.withValues(alpha: .4)
+                                  : p.accent,
                             ),
                     ),
                   ),
@@ -533,8 +528,11 @@ class _TransportTile extends StatelessWidget {
       child: Tooltip(
         message: tooltip,
         child: Material(
-          color: active ? p.glassHover : Colors.transparent,
-          borderRadius: BorderRadius.circular(14),
+          color: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: active ? BorderSide(color: p.accent) : BorderSide.none,
+          ),
           child: InkWell(
             borderRadius: BorderRadius.circular(14),
             onTap: onTap,
