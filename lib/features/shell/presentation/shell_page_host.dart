@@ -48,6 +48,7 @@ class ShellPageActions {
     required this.setSpotifySearch,
     required this.searchChanged,
     required this.joinJam,
+    required this.openProfile,
   });
 
   final ValueChanged<int> navigate;
@@ -68,6 +69,9 @@ class ShellPageActions {
   final ValueChanged<bool> setSpotifySearch;
   final VoidCallback searchChanged;
   final Future<void> Function(String code) joinJam;
+
+  /// Opens Settings on the profile section.
+  final VoidCallback openProfile;
 }
 
 /// Builds the current section plus the persistent video and Jam pages. The
@@ -252,6 +256,9 @@ class ShellPageHost extends StatelessWidget {
     onDownloads: () => actions.navigate(3),
     onVinyl: () => actions.navigate(4),
     onSettings: () => actions.navigate(7),
+    onLibrary: () => actions.navigate(2),
+    onDjPage: () => actions.navigate(8),
+    onProfile: actions.openProfile,
     onLikes: actions.openLikes,
     onOpenPlaylist: actions.openPlaylist,
   );

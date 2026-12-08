@@ -613,6 +613,7 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
     actions: ShellPageActions(
       navigate: _navigate,
       back: () => _handleBack(c),
+      openProfile: () => _openSettings(3, 'Perfil'),
       submitSearch: (query) => _submitSearch(c, query),
       openEntry: _openEntry,
       createPlaylist: () => _createPlaylist(c),
