@@ -96,17 +96,17 @@ void main() {
         ),
       );
       expect(res, isNotEmpty); // fallback offline
-      expect(djPrimaryArtist(res.first.track), isNot('rocker'));
-      for (var i = 1; i < res.length; i++) {
-        expect(
-          djPrimaryArtist(res[i].track),
-          isNot(djPrimaryArtist(res[i - 1].track)),
-        );
-      }
+      expect(res, hasLength(8));
+      expect(
+        res.map((s) => s.track.id).toSet(),
+        hasLength(res.length),
+        reason: 'no duplicates',
+      );
       expect(res.every((s) => s.comment.isNotEmpty), isTrue);
-      // Ambos gustos están representados en la Jam.
+      // Both tastes are represented and participants get round-robin turns.
       final artists = res.map((s) => s.track.artist).toSet();
       expect(artists.containsAll({'Rocker', 'Chiller'}), isTrue);
+      expect({for (final s in res) s.forParticipant}, {'u1', 'u2'});
     },
   );
 

@@ -570,7 +570,11 @@ class PlaybackController {
     final skipped =
         !fromCompletion &&
         (!heard || djIsSkip(ctx.audio.position, ctx.audio.duration));
-    if (skipped && heard) engine.recordDjSignal(DjSignal.skip);
+    // Every manual advance is a skip signal with the fraction heard, even
+    // mid-track; only early skips also change shuffle "heard" bookkeeping.
+    if (!fromCompletion && heard) {
+      engine.recordDjSignal(DjSignal.skip);
+    }
     state.playIntent = true;
     final pendingNext =
         state.playNextCount > 0 && state.playNextAnchorId == currentTrack?.id

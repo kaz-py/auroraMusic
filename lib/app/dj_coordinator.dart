@@ -1,16 +1,18 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/features/dj/application/ai_dj.dart';
 import 'package:aurora_music/features/dj/application/coherence.dart';
+import 'package:aurora_music/features/dj/application/dj_feedback.dart';
 import 'package:aurora_music/features/dj/application/dj_modes.dart';
+import 'package:aurora_music/features/dj/application/dj_ranker_v2.dart';
+import 'package:aurora_music/features/dj/application/dj_signals.dart';
 import 'package:aurora_music/features/dj/application/recommendations.dart';
 import 'package:aurora_music/features/dj/application/suggestions_api.dart';
-import 'package:aurora_music/features/library/application/follow_boost.dart';
 import 'package:aurora_music/app/app_context.dart';
 import 'package:aurora_music/app/app_state.dart';
+import 'package:aurora_music/app/dj_refill.dart';
 import 'package:aurora_music/app/library_store.dart';
 import 'package:aurora_music/app/queue_engine.dart';
 import 'package:aurora_music/app/session_store.dart';
@@ -23,7 +25,9 @@ class DjCoordinator {
     this.engine,
     this.store, {
     required this.playCurrent,
-  });
+  }) {
+    _loadPreferences();
+  }
 
   final AppContext ctx;
   final LibraryStore library;
@@ -31,16 +35,130 @@ class DjCoordinator {
   final SessionStore store;
   final Future<void> Function() playCurrent;
 
+  late final DjRankerV2 _ranker = DjRankerV2(tagsOf: ctx.artistGraph.tagsOf);
+  late final DjRefillPlanner _refill = DjRefillPlanner(
+    ctx: ctx,
+    library: library,
+    engine: engine,
+    store: store,
+    ranker: _ranker,
+  );
+  List<TrackRecommendation>? _recsCache;
+  String? _recsCacheKey;
+
   AppState get state => ctx.state;
 
-  List<TrackRecommendation> get recommendations => recommendTracks(
-    library: state.tracks,
-    favoriteIds: state.favoriteIds,
-    playlists: state.playlists,
-    history: state.recentTracks,
-    currentTrackId: engine.currentTrack?.id,
-    filters: state.djFilters,
-  );
+  void _loadPreferences() {
+    final raw = ctx.preferences.getString('djFeedback');
+    if (raw != null) {
+      try {
+        state.djFeedback = DjFeedback.fromJson(
+          jsonDecode(raw) as Map<String, dynamic>,
+        );
+      } on FormatException {
+        state.djFeedback = DjFeedback.empty;
+      } on TypeError {
+        state.djFeedback = DjFeedback.empty;
+      }
+    }
+    state.djSeedArtists =
+        ctx.preferences.getStringList('djSeedArtists') ?? const [];
+  }
+
+  Future<void> _saveFeedback(DjFeedback feedback) async {
+    state.djFeedback = feedback;
+    ++state.personalDjGeneration;
+    ++state.recommendationDiscoveryGeneration;
+    _recsCache = null;
+    ctx.notify();
+    await ctx.preferences.setString(
+      'djFeedback',
+      jsonEncode(feedback.toJson()),
+    );
+  }
+
+  String _recommendationsKey() => [
+    identityHashCode(state.tracks),
+    state.tracks.length,
+    state.favoriteIds.length,
+    Object.hashAll(state.favoriteIds),
+    state.playlists.map((p) => '${p.id}:${p.trackIds.join(',')}').join('|'),
+    state.recentTracks.map((t) => t.id).join(','),
+    jsonEncode(state.djFilters.toJson()),
+    jsonEncode(state.djFeedback.toJson()),
+    state.djSeedArtists.join(','),
+    engine.currentTrack?.id ?? '',
+  ].join('~');
+
+  List<TrackRecommendation> get recommendations {
+    final key = _recommendationsKey();
+    if (key == _recsCacheKey && _recsCache != null) return _recsCache!;
+    final result = recommendTracks(
+      library: state.tracks,
+      favoriteIds: state.favoriteIds,
+      playlists: state.playlists,
+      history: state.recentTracks,
+      currentTrackId: engine.currentTrack?.id,
+      filters: state.djFilters,
+      disliked: state.djFeedback.disliked,
+      vetoedArtists: state.djFeedback.vetoedArtists,
+      seedArtists: state.djSeedArtists,
+      events: state.djEvents,
+      ranker: _ranker,
+      graph: ctx.artistGraph,
+    );
+    _recsCacheKey = key;
+    _recsCache = result;
+    return result;
+  }
+
+  /// True when the user has no likes, playlists, plays or chosen artists yet.
+  bool get djNeedsColdStart {
+    final libraryIds = {for (final track in state.tracks) track.id};
+    return state.djSeedArtists.isEmpty &&
+        !state.favoriteIds.any(libraryIds.contains) &&
+        state.recentTracks.isEmpty &&
+        !state.playlists.any((p) => p.trackIds.any(libraryIds.contains));
+  }
+
+  List<String> get djSeedArtists => List.unmodifiable(state.djSeedArtists);
+  List<Track> get dislikedTracks =>
+      List.unmodifiable(state.djFeedback.disliked);
+  List<String> get vetoedArtists =>
+      List.unmodifiable(state.djFeedback.vetoedArtists);
+  List<Map<String, Object?>> get djVetoRows => state.djFeedback.vetoRows();
+
+  /// Seeds 3-5 artists so the profile is no longer cold.
+  Future<void> setDjSeedArtists(List<String> artists) async {
+    final unique = <String>[];
+    for (final artist in artists) {
+      final name = artist.trim();
+      if (name.isEmpty || unique.contains(name)) continue;
+      unique.add(name);
+      if (unique.length == 5) break;
+    }
+    state.djSeedArtists = List.unmodifiable(unique);
+    ++state.personalDjGeneration;
+    ++state.recommendationDiscoveryGeneration;
+    _recsCache = null;
+    ctx.notify();
+    await ctx.preferences.setStringList('djSeedArtists', unique);
+    if (state.personalDjActive && state.playIntent) {
+      unawaited(refillPersonalDjQueue(force: true));
+    }
+  }
+
+  Future<void> dislikeTrack(Track track) =>
+      _saveFeedback(state.djFeedback.withDislike(track));
+
+  Future<void> undoDislike(Track track) =>
+      _saveFeedback(state.djFeedback.withoutDislike(track));
+
+  Future<void> vetoArtist(String artist) =>
+      _saveFeedback(state.djFeedback.withArtistVeto(artist));
+
+  Future<void> undoVetoArtist(String artist) =>
+      _saveFeedback(state.djFeedback.withoutArtistVeto(artist));
 
   bool get canDiscoverRecommendations =>
       (strongestTasteArtist(
@@ -223,6 +341,7 @@ class DjCoordinator {
       for (final track in results) {
         final keys = recommendationTrackKeys(track);
         if (!state.djFilters.permits(track) ||
+            state.djFeedback.excludes(track) ||
             keys.any(seenIds.contains) ||
             track.isPendingSpotifyMatch ||
             track.pageUrl == null) {
@@ -231,7 +350,7 @@ class DjCoordinator {
         seenIds.addAll(keys);
         fresh.add(track);
       }
-      state.discoveredRecommendations = fresh.take(6).toList();
+      state.discoveredRecommendations = _rankDiscovered(fresh);
       unawaited(engine.embedDjTracks(results));
     } catch (exception) {
       if (generation == state.recommendationDiscoveryGeneration &&
@@ -246,6 +365,67 @@ class DjCoordinator {
         ctx.notify();
       }
     }
+  }
+
+  /// Ranks the YouTube discovery results through v2, keeping only candidates
+  /// related to the taste/seed. Fewer than six is fine: filler is not added.
+  List<Track> _rankDiscovered(List<Track> fresh) {
+    if (fresh.isEmpty) return const [];
+    final profile = engine.tasteProfile();
+    final signals = profile.signals ?? DjTasteSignals.empty;
+    final byId = {for (final track in state.tracks) track.id: track};
+    final stats = _ranker.tokenStats(state.tracks);
+    final artistSignals = engine.djArtistSignals();
+    final coherence = seedCoherence(
+      features: profile.features,
+      favoriteArtists: artistSignals.favorites,
+      listenedArtists: artistSignals.listened,
+      current: engine.currentTrack,
+      graph: ctx.artistGraph,
+    );
+    final candidates = [
+      for (var i = 0; i < fresh.length; i++)
+        DjV2Candidate(
+          DjCandidate(
+            fresh[i],
+            'Descubrimiento',
+            prior: 1 / (1 + i / 3),
+            bucket: RecBucket.discovery,
+          ),
+          scoreCoherence(
+            fresh[i],
+            coherence,
+            decade: djDecade(fresh[i]),
+            genres: ctx.artistGraph.tagsOf(fresh[i].artist),
+          ),
+        ),
+    ];
+    final result = _ranker.rank(
+      candidates: candidates,
+      profile: _ranker.profile(signals, stats, known: byId),
+      tokenStats: stats,
+      limit: 6,
+      current: engine.currentTrack,
+      recentKeys: {
+        for (final track in state.recentTracks.take(20))
+          ...recommendationTrackKeys(track),
+      },
+      blockedKeys: {
+        for (final track in state.queue) ...recommendationTrackKeys(track),
+      },
+      dislikedKeys: state.djFeedback.dislikedKeys,
+      recentArtists: artistSignals.skipped,
+      coherenceThreshold: coherence.isEmpty ? 0 : djRelatedThreshold,
+      lambda: 1 - state.djDiversity,
+      seed: state.random.nextInt(1 << 30),
+      // These are explicit search results, not a continuous mix: the artist
+      // cap would cut a same-artist result set to two.
+      perArtistCap: 6,
+      perGenreCap: 0,
+      perDecadeCap: 0,
+      capWindow: 6,
+    );
+    return [for (final pick in result.picks) pick.track];
   }
 
   void cancelRecommendationDiscovery() {
@@ -406,183 +586,8 @@ class DjCoordinator {
     }
   }
 
-  Future<void> performPersonalDjRefill(int generation) async {
-    bool stale() =>
-        generation != state.personalDjGeneration ||
-        !state.personalDjActive ||
-        state.disposed;
-    final discovery = state.personalDjIncludeDiscovery;
-    final current = engine.currentTrack;
-    final profile = engine.tasteProfile();
-    final byId = {for (final track in state.tracks) track.id: track};
-    final candidates = <DjCandidate>[];
-    final local = recommendTracks(
-      library: state.tracks,
-      favoriteIds: state.favoriteIds,
-      playlists: state.playlists,
-      history: state.recentTracks,
-      currentTrackId: current?.id,
-      limit: 24,
-      filters: state.djFilters,
-    );
-    for (var i = 0; i < local.length; i++) {
-      candidates.add(
-        DjCandidate(local[i].track, local[i].reason, prior: 0.6 / (1 + i / 5)),
-      );
-    }
-
-    // Vector store: nearest neighbours of the profile and the current track.
-    try {
-      await engine.embedDjTracks(state.tracks);
-      if (stale()) return;
-      await ctx.database.saveTasteProfile(profile.vector);
-      final neighbours = [
-        if (!profile.isEmpty)
-          for (final n in await ctx.database.nearestTracks(
-            profile.vector,
-            k: 40,
-          ))
-            (track: n.track, continuity: false),
-        if (current != null)
-          for (final n in await ctx.database.nearestTracks(
-            embedDjTrack(current),
-            k: 20,
-            exclude: {current.id},
-          ))
-            (track: n.track, continuity: true),
-      ];
-      if (stale()) return;
-      for (var i = 0; i < neighbours.length; i++) {
-        // Without discovery the DJ only uses tracks from the library.
-        final track =
-            byId[neighbours[i].track.id] ??
-            (discovery ? neighbours[i].track : null);
-        if (track == null) continue;
-        candidates.add(
-          DjCandidate(
-            track,
-            state.favoriteIds.contains(track.id)
-                ? 'De tus favoritos'
-                : neighbours[i].continuity
-                ? 'Porque escuchaste ${current!.title}'
-                : 'Parecido a tus favoritos',
-            prior: 0.3 / (1 + i / 10),
-          ),
-        );
-      }
-    } catch (_) {
-      if (stale()) return;
-    }
-
-    // Discovery: queries built from the taste profile, results embedded.
-    if (discovery) {
-      final signals = engine.djArtistSignals();
-      final top = tasteTop(profile, 'a:', 1).firstOrNull ?? '';
-      final libraryArtists = {
-        for (final t in state.tracks) coherenceNorm(djPrimaryArtist(t)),
-      };
-      final queries = djDiscoveryQueries(
-        profile,
-        used: state.djUsedQueries,
-        fallback: current,
-        neighbors: [
-          for (final n in ctx.artistGraph.neighborsOf(top))
-            if (!libraryArtists.contains(n)) n,
-        ],
-        skippedArtists: signals.skipped,
-      );
-      for (final query in queries) {
-        if (stale()) return;
-        state.djUsedQueries.add(query.query);
-        try {
-          final results = await ctx.source.search(query.query, limit: 12);
-          if (stale() || !state.personalDjIncludeDiscovery) return;
-          await engine.embedDjTracks(results);
-          if (stale()) return;
-          for (var i = 0; i < results.length; i++) {
-            candidates.add(
-              DjCandidate(results[i], query.reason, prior: 0.5 / (1 + i / 5)),
-            );
-          }
-        } catch (exception) {
-          if (stale()) return;
-          state.personalDjError = exception.toString();
-          ctx.notify();
-        }
-      }
-    }
-    if (stale()) return;
-
-    // Same engine (Spotify, YouTube radio and coherence filter) as autoplay.
-    final engineSuggestions = await engine.engineSuggestions();
-    if (stale()) return;
-    for (var i = 0; i < engineSuggestions.length; i++) {
-      candidates.add(
-        DjCandidate(
-          engineSuggestions[i].track,
-          engineSuggestions[i].reason,
-          prior: 0.5 / (1 + i / 5),
-          bucket: engineSuggestions[i].bucket,
-        ),
-      );
-    }
-
-    // Recompute after the awaits: the user may have queued tracks meanwhile.
-    final limit = djUpcomingTarget - engine.upcomingCount;
-    if (limit <= 0) return;
-    state.personalDjSeenKeys.addAll(
-      state.queue.expand(recommendationTrackKeys),
-    );
-    final signals = engine.djArtistSignals();
-    final picks = rankDjCandidates(
-      candidates: [
-        for (final candidate in candidates)
-          if (library.isNativePlayable(candidate.track)) candidate,
-      ],
-      profile: profile.vector,
-      limit: limit,
-      current: current,
-      blockedKeys: state.personalDjSeenKeys,
-      recentKeys: state.recentTracks
-          .take(20)
-          .expand(recommendationTrackKeys)
-          .toSet(),
-      skippedArtists: signals.skipped,
-      queueTail: state.queue.skip(max(0, state.queueIndex)).toList(),
-      filters: state.djFilters,
-      lambda: 1 - state.djDiversity,
-      artistCooldown: state.djArtistCooldown,
-      heardKeys: {for (final t in state.tracks) ...recommendationTrackKeys(t)},
-      heardShare: djHeardShare(state.djMode),
-      coherence: seedCoherence(
-        features: profile.features,
-        favoriteArtists: signals.favorites,
-        listenedArtists: signals.listened,
-        current: current,
-        graph: ctx.artistGraph,
-      ),
-      graph: ctx.artistGraph,
-      adjust: (t) =>
-          djModeBonus(
-            state.djMode,
-            t,
-            now: DateTime.now(),
-            knownArtists: {
-              for (final r in state.recentTracks.take(30)) djPrimaryArtist(r),
-            },
-          ) +
-          followedArtistBonus(t, state.followedArtistKeys()),
-    );
-    for (final pick in picks) {
-      state.queue.add(pick.track);
-      state.personalDjSeenKeys.addAll(recommendationTrackKeys(pick.track));
-      state.personalDjReasons[pick.track.id] = pick.reason;
-    }
-    if (picks.isNotEmpty) {
-      await store.saveQueue();
-      ctx.notify();
-    }
-  }
+  Future<void> performPersonalDjRefill(int generation) =>
+      _refill.perform(generation);
 
   /// Reason of the next DJ-picked track, for the DJ panel.
   String? get personalDjNextReason {

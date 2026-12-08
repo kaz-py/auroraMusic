@@ -555,6 +555,27 @@ class AppController extends ChangeNotifier {
   Future<void> runDiagnostics() => _tools.runDiagnostics();
   Future<void> clearCache() => _tools.clearCache();
 
+  // --- dj feedback ---
+  bool get djNeedsColdStart => _dj.djNeedsColdStart;
+  List<String> get djSeedArtists => _dj.djSeedArtists;
+  List<Track> get dislikedTracks => _dj.dislikedTracks;
+  List<String> get vetoedArtists => _dj.vetoedArtists;
+  List<Map<String, Object?>> get djVetoRows => _dj.djVetoRows;
+
+  Future<void> setDjSeedArtists(List<String> artists) =>
+      _dj.setDjSeedArtists(artists);
+
+  Future<void> dislikeTrack(Track track) async {
+    await _dj.dislikeTrack(track);
+    if (_playback.currentTrack?.id == track.id) {
+      await _playback.next();
+    }
+  }
+
+  Future<void> undoDislike(Track track) => _dj.undoDislike(track);
+  Future<void> vetoArtist(String artist) => _dj.vetoArtist(artist);
+  Future<void> undoVetoArtist(String artist) => _dj.undoVetoArtist(artist);
+
   @override
   void dispose() {
     _state.disposed = true;

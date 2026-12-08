@@ -1,3 +1,6 @@
+export 'package:aurora_music/features/dj/application/coherence.dart'
+    show djDecade;
+
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/features/dj/application/ai_dj.dart';
 import 'package:aurora_music/features/dj/application/artist_graph.dart';
@@ -84,18 +87,6 @@ CoherenceContext seedCoherence({
     },
     decade: current == null ? null : djDecade(current),
   );
-}
-
-/// Decade of the track when it can be inferred (genre «80s», year in album/title).
-int? djDecade(Track t) {
-  final text = '${t.genres.join(' ')} ${t.album ?? ''} ${t.title}'
-      .toLowerCase();
-  final year = RegExp(r'\b(19[5-9]\d|20[0-2]\d)\b').firstMatch(text);
-  if (year != null) return int.parse(year.group(1)!) ~/ 10 * 10;
-  final short = RegExp(r'\b(?:19|20)?([5-9]0|[0-2]0)s\b').firstMatch(text);
-  if (short == null) return null;
-  final d = int.parse(short.group(1)!);
-  return d >= 50 ? 1900 + d : 2000 + d;
 }
 
 /// First real genre of the track (ignores decade-like tags).

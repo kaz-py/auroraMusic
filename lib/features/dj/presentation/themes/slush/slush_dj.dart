@@ -12,6 +12,7 @@ import 'package:aurora_music/features/dj/application/recommendations.dart';
 import 'package:aurora_music/shared/theme/slush_theme.dart';
 import 'package:aurora_music/shared/theme/slush_widgets.dart';
 import 'package:aurora_music/shared/widgets/artwork.dart';
+import 'package:aurora_music/features/dj/presentation/dj_cold_start.dart';
 import 'package:aurora_music/features/dj/presentation/dj_filters_panel.dart';
 import 'package:aurora_music/features/dj/presentation/dj_panel.dart';
 import 'package:aurora_music/shared/widgets/slush_decor.dart';
@@ -195,6 +196,8 @@ class SlushDj extends StatelessWidget {
                 ),
                 const SizedBox(height: SlushSpacing.s8),
                 DjSessionCard(controller: controller),
+                if (controller.djNeedsColdStart)
+                  DjColdStartCard(controller: controller),
                 for (final e in errors)
                   Padding(
                     padding: const EdgeInsets.only(bottom: SlushSpacing.s8),

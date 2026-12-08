@@ -80,6 +80,8 @@ class RecsCandidatePool {
     bool all = false,
   }) {
     final heardOn = (ctx.heardShare ?? 0) > 0;
+    // Top up from the library when the sources are short of two batches; its
+    // prior stays below source priors so explicitly fetched candidates lead.
     final lowSupply = base.length < ctx.limit * 2;
     if (!all && !lowSupply && !heardOn) return base;
     final inKnown = {for (final c in base) c.track.id};
@@ -98,10 +100,11 @@ class RecsCandidatePool {
         DjCandidate(
           t,
           'De tu biblioteca',
-          prior: 0.3,
+          prior: 0.05,
           bucket: ctx.favoriteArtists.contains(djPrimaryArtist(t))
               ? RecBucket.similar
               : RecBucket.adjacent,
+          library: true,
         ),
     ];
   }

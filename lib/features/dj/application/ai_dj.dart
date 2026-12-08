@@ -5,9 +5,13 @@ import 'package:aurora_music/bridge/api/dj.dart' as rust;
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/features/dj/application/artist_graph.dart';
 import 'package:aurora_music/features/dj/application/coherence.dart';
+import 'package:aurora_music/features/dj/application/dj_signals.dart';
+import 'package:aurora_music/features/dj/application/dj_types.dart';
 import 'package:aurora_music/features/dj/application/recommendations.dart';
-import 'package:aurora_music/features/dj/application/suggestions_api.dart'
-    show djCoherenceWeight, djDecade;
+
+export 'package:aurora_music/features/dj/application/dj_signals.dart'
+    show DjEvent, DjSignal;
+export 'package:aurora_music/features/dj/application/dj_types.dart';
 
 rust.DjTrack _rustTrack(Track track) => rust.DjTrack(
   artist: track.artist,
@@ -19,7 +23,6 @@ rust.DjTrack _rustTrack(Track track) => rust.DjTrack(
 /// Local taste model: feature-hashed track vectors, a time-decayed profile
 /// built from observed signals, and an MMR ranker. El cálculo vive en
 /// `rust/crates/aurora_ai_dj`; aquí quedan los envoltorios y las constantes.
-const djVectorDims = 256;
 const djUpcomingTarget = 20;
 const djRefillThreshold = 5;
 const djMaxEvents = 500;
@@ -31,12 +34,13 @@ const djPriorWeight = 0.25;
 const djContinuityWeight = 0.20;
 const djRecentPenalty = 0.35;
 const djSkippedArtistPenalty = 0.30;
-const djMmrLambda = 0.7;
+
+/// Weight of artist coherence in the v1 relevance score (kept for the
+/// compatibility helper `rankDjCandidates`; v2 uses its own Rust weights).
+const djCoherenceWeight = 1.2;
 
 /// Ajustes del usuario: diversidad = 1 - lambda de MMR (0 = solo relevancia,
 /// por defecto 0,3 = comportamiento histórico) y enfriamiento de artistas.
-const djDefaultDiversity = 1 - djMmrLambda;
-const djMaxDiversity = 0.8;
 
 /// Afinidad 0-1 de una pista con el perfil: `relevancia / máximo posible`.
 /// El máximo suma solo los términos presentes (gusto siempre; prior si se da
@@ -71,11 +75,6 @@ int djRefillCount(int upcoming, {bool force = false}) =>
     ? math.max(0, djUpcomingTarget - upcoming)
     : 0;
 
-List<String> djArtists(String artist) => rust.djArtists(artist: artist);
-
-String djPrimaryArtist(Track track) =>
-    djArtists(track.artist).firstOrNull ?? '';
-
 /// Weighted sparse features of a track before hashing (insertion order kept).
 Map<String, double> djTrackFeatures(Track track) => {
   for (final feature in rust.djTrackFeatures(track: _rustTrack(track)))
@@ -89,69 +88,6 @@ Float32List djHashFeatures(Map<String, double> features) => rust.djHashFeatures(
   ],
 );
 
-Float32List embedDjTrack(Track track) =>
-    rust.djEmbedTrack(track: _rustTrack(track));
-
-// shortcut: copia Dart; una llamada FFI por par cuesta más que el bucle y suggestions_api la usa en bucles calientes, mover con aurora_core en la fase 7
-
-Float32List djNormalize(Float32List vector) {
-  var norm = 0.0;
-  for (final value in vector) {
-    norm += value * value;
-  }
-  if (norm == 0) return vector;
-  norm = math.sqrt(norm);
-  for (var i = 0; i < vector.length; i++) {
-    vector[i] /= norm;
-  }
-  return vector;
-}
-
-double djCosine(List<double> a, List<double> b) {
-  if (a.length != b.length) return 0;
-  var dot = 0.0, na = 0.0, nb = 0.0;
-  for (var i = 0; i < a.length; i++) {
-    dot += a[i] * b[i];
-    na += a[i] * a[i];
-    nb += b[i] * b[i];
-  }
-  return na == 0 || nb == 0 ? 0 : dot / math.sqrt(na * nb);
-}
-
-enum DjSignal { complete, skip }
-
-/// One observed playback outcome. Stored compactly as
-/// `kind|millis|trackId|artist` (old events have no artist).
-class DjEvent {
-  const DjEvent(this.signal, this.trackId, this.at, {this.artist = ''});
-  final DjSignal signal;
-  final String trackId;
-  final DateTime at;
-
-  /// Artista principal (para saltos de pistas que no están en la biblioteca).
-  final String artist;
-
-  String encode() =>
-      '${signal == DjSignal.skip ? 's' : 'c'}|${at.millisecondsSinceEpoch}|$trackId|${artist.replaceAll('|', '')}';
-
-  static DjEvent? decode(String value) {
-    final parts = value.split('|');
-    if (parts.length < 3 || (parts[0] != 's' && parts[0] != 'c')) return null;
-    final millis = int.tryParse(parts[1]);
-    // El artista (sin «|») va siempre al final; el id puede llevar «|».
-    // Formato antiguo: exactamente 3 partes, sin artista.
-    final legacy = parts.length == 3;
-    final id = parts.sublist(2, legacy ? 3 : parts.length - 1).join('|');
-    if (millis == null || id.isEmpty) return null;
-    return DjEvent(
-      parts[0] == 's' ? DjSignal.skip : DjSignal.complete,
-      id,
-      DateTime.fromMillisecondsSinceEpoch(millis),
-      artist: legacy ? '' : parts.last,
-    );
-  }
-}
-
 /// Skip = advanced manually before 30 s or 30% of the track.
 bool djIsSkip(Duration position, Duration duration) =>
     position < const Duration(seconds: 30) ||
@@ -159,11 +95,16 @@ bool djIsSkip(Duration position, Duration duration) =>
         position.inMilliseconds < duration.inMilliseconds * 0.3);
 
 class TasteProfile {
-  const TasteProfile(this.vector, this.features);
+  const TasteProfile(this.vector, this.features, {this.signals});
   final Float32List vector;
 
   /// Unhashed feature weights, used to build discovery queries.
   final Map<String, double> features;
+
+  /// Raw (pre-embedding) signals. Ranker v2 rebuilds its own positive and
+  /// negative centroids from them so tags, skips and vetoes are honoured.
+  final DjTasteSignals? signals;
+
   bool get isEmpty => vector.every((value) => value == 0);
 }
 
@@ -177,6 +118,8 @@ TasteProfile buildTasteProfile({
   required Map<String, Track> known,
   required DateTime now,
   Duration halfLife = const Duration(days: 14),
+  List<Track> disliked = const [],
+  List<String> vetoedArtists = const [],
 }) {
   final resolved = <rust.DjEventInput>[];
   for (final event in events) {
@@ -190,17 +133,27 @@ TasteProfile buildTasteProfile({
       ),
     );
   }
+  final positiveHistory = completedHistory(history, events);
   final profile = rust.djBuildTasteProfile(
     favorites: [for (final track in favorites) _rustTrack(track)],
     playlistTracks: [for (final track in playlistTracks) _rustTrack(track)],
-    history: [for (final track in history) _rustTrack(track)],
+    history: [for (final track in positiveHistory) _rustTrack(track)],
     events: resolved,
     nowMs: now.millisecondsSinceEpoch,
     halfLifeMinutes: halfLife.inMinutes,
   );
-  return TasteProfile(profile.vector, {
-    for (final feature in profile.features) feature.key: feature.weight,
-  });
+  return TasteProfile(
+    profile.vector,
+    {for (final feature in profile.features) feature.key: feature.weight},
+    signals: DjTasteSignals(
+      favorites: favorites,
+      playlistTracks: playlistTracks,
+      history: positiveHistory,
+      plays: events,
+      disliked: disliked,
+      vetoedArtists: vetoedArtists,
+    ),
+  );
 }
 
 typedef DjQuery = ({String query, String reason});
@@ -272,29 +225,6 @@ List<DjQuery> djDiscoveryQueries(
   }
   return options.where((o) => !used.contains(o.query)).take(max).toList();
 }
-
-/// De dónde sale un candidato; la mezcla de fuentes reparte cuota por cubo.
-enum RecBucket { similar, adjacent, discovery, radio, lastfm }
-
-class DjCandidate {
-  const DjCandidate(
-    this.track,
-    this.reason, {
-    this.prior = 0,
-    this.bucket = RecBucket.similar,
-  });
-  final Track track;
-  final String reason;
-  final RecBucket bucket;
-
-  /// Source rank prior in [0, 1]; earlier in its list is better.
-  final double prior;
-}
-
-/// Reparto determinista de la cuota: true cuando el siguiente puesto debe ser
-/// una pista ya oída (la tanda empieza por una nueva y alterna hasta [share]).
-bool djWantHeard(int heardSoFar, int chosenSoFar, double share) =>
-    heardSoFar < (share * (chosenSoFar + 1)).round();
 
 /// Ranks candidates by taste, continuity and source prior, minus penalties,
 /// then picks greedily with MMR (λ = [lambda]) under an artist cooldown:

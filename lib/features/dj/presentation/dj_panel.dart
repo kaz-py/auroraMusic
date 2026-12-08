@@ -8,6 +8,7 @@ import 'package:aurora_music/shared/theme/modern_widgets.dart';
 import 'package:aurora_music/shared/widgets/artwork.dart';
 import 'package:aurora_music/shared/widgets/track_actions.dart';
 import 'package:aurora_music/shared/widgets/slush_decor.dart';
+import 'package:aurora_music/features/dj/presentation/dj_cold_start.dart';
 import 'package:aurora_music/features/dj/presentation/dj_filters_panel.dart';
 
 class DjPanel extends StatelessWidget {
@@ -61,6 +62,7 @@ class DjPanel extends StatelessWidget {
           ],
         ),
         DjSessionCard(controller: c),
+        if (c.djNeedsColdStart) DjColdStartCard(controller: c),
         DjFiltersPanel(controller: c),
 
         if (showRecommendations && recommendations.isEmpty)

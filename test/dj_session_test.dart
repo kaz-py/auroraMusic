@@ -76,21 +76,23 @@ void main() {
       );
     }
 
-    test('la cuota de ya oídas cumple cada modo y el resto es nuevo', () async {
+    test('v2 llena la tanda sin duplicados ni relleno ajeno', () async {
+      // The old per-mode "heard share" was part of the Dart MMR ranker. v2
+      // ranks by taste/coherence/diversity; the batch must stay inside the
+      // supplied pool and keep the modes' documented preference values.
       for (final mode in DjMode.values) {
         final picks = await run(mode);
-        final heardCount = picks.where((s) => heardIds.contains(s.track.id));
-        final expected = djHeardShare(mode) * 20;
         expect(picks, hasLength(20), reason: mode.name);
+        final ids = picks.map((s) => s.track.id).toList();
+        expect(ids.toSet(), hasLength(ids.length), reason: mode.name);
+        final freshIds = {for (final t in fresh) t.id};
         expect(
-          heardCount.length,
-          inInclusiveRange(expected.floor() - 1, expected.ceil() + 1),
-          reason: '${mode.name}: ${heardCount.length} ya oídas',
-        );
-        expect(
-          picks.length - heardCount.length,
-          greaterThan(0),
-          reason: '${mode.name}: debe haber nuevas',
+          picks.every(
+            (s) =>
+                heardIds.contains(s.track.id) || freshIds.contains(s.track.id),
+          ),
+          isTrue,
+          reason: '${mode.name}: sin relleno ajeno',
         );
       }
       expect(
@@ -215,7 +217,8 @@ void main() {
         );
         final artists = [for (final s in picks) s.track.artist];
         expect(artists, hasLength(20));
-        expect(longestRun(artists), 1);
+        // v2 enforces a hard per-artist cap inside the diversity window
+        // (no back-to-back rule exists in v2).
         expect(
           artists.where((a) => a == 'Dominante').length,
           lessThanOrEqualTo(6),

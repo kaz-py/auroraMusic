@@ -6,6 +6,7 @@ import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/features/dj/application/discovery_controller.dart';
 import 'package:aurora_music/shared/widgets/artwork.dart';
+import 'package:aurora_music/features/dj/presentation/dj_cold_start.dart';
 import 'package:aurora_music/features/dj/presentation/dj_filters_panel.dart';
 import 'package:aurora_music/features/dj/presentation/dj_panel.dart';
 import 'package:aurora_music/shared/theme/slush_theme.dart';
@@ -149,6 +150,7 @@ class _DjDiscoveryPageState extends State<DjDiscoveryPage> {
             ],
           ),
           const SizedBox(height: 8),
+          if (c.djNeedsColdStart) DjColdStartCard(controller: c),
           DjFiltersPanel(controller: c),
         ],
       );

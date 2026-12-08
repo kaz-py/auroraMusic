@@ -1,4 +1,12 @@
 import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/features/dj/application/ai_dj.dart';
+import 'package:aurora_music/features/dj/application/artist_graph.dart';
+import 'package:aurora_music/features/dj/application/coherence.dart';
+import 'package:aurora_music/features/dj/application/dj_ranker_v2.dart';
+import 'package:aurora_music/features/dj/application/dj_signals.dart';
+import 'package:aurora_music/features/dj/application/reco_keys.dart';
+
+export 'package:aurora_music/features/dj/application/reco_keys.dart';
 
 /// Empty inclusions accept every value. Exclusions take precedence.
 class DjFilters {
@@ -65,68 +73,6 @@ class TrackRecommendation {
   final double? affinity;
 }
 
-Set<String> recommendationTrackKeys(Track track) {
-  final keys = {'id:${track.id}'};
-  final spotify = track.spotifyUri;
-  if (spotify != null && spotify.startsWith('spotify:track:')) {
-    keys.add(spotify);
-  }
-  final uri = Uri.tryParse(track.pageUrl ?? '');
-  if (uri == null || uri.host.isEmpty) return keys;
-  final host = uri.host.toLowerCase().replaceFirst(RegExp(r'^www\.'), '');
-  final videoId = host == 'youtu.be'
-      ? uri.pathSegments.firstOrNull
-      : (host == 'youtube.com' || host == 'music.youtube.com') &&
-            uri.path == '/watch'
-      ? uri.queryParameters['v']
-      : (host == 'youtube.com' || host == 'music.youtube.com') &&
-            uri.pathSegments.length >= 2 &&
-            const {'shorts', 'embed', 'live'}.contains(uri.pathSegments.first)
-      ? uri.pathSegments[1]
-      : null;
-  if (videoId != null && videoId.isNotEmpty) {
-    keys.add('youtube:$videoId');
-  } else if (host == 'open.spotify.com' || host == 'spotify.com') {
-    final path = uri.path.replaceFirst(RegExp(r'/$'), '');
-    keys.add('page:$host$path');
-    final segments = uri.pathSegments.where((part) => part.isNotEmpty).toList();
-    final trackIndex = segments.indexOf('track');
-    if (trackIndex >= 0 && segments.length > trackIndex + 1) {
-      keys.add('spotify:track:${segments[trackIndex + 1]}');
-    }
-  } else {
-    final query =
-        {
-          for (final entry in uri.queryParametersAll.entries)
-            entry.key: List<String>.from(entry.value),
-        }..removeWhere((key, _) {
-          final lower = key.toLowerCase();
-          return lower == 'si' ||
-              lower == 'feature' ||
-              lower == 'ref' ||
-              lower == 'fbclid' ||
-              lower == 'gclid' ||
-              lower.startsWith('utm_');
-        });
-    final path = uri.path.replaceFirst(RegExp(r'/$'), '');
-    final queryString = (query.keys.toList()..sort())
-        .map((key) {
-          final values = query[key]!..sort();
-          return values.map((value) => '$key=$value').join('&');
-        })
-        .join('&');
-    keys.add(
-      'page:${uri.scheme.toLowerCase()}://$host$path'
-      '${queryString.isEmpty ? '' : '?$queryString'}',
-    );
-  }
-  return keys;
-}
-
-bool recommendationTracksMatch(Track a, Track b) => recommendationTrackKeys(
-  a,
-).intersection(recommendationTrackKeys(b)).isNotEmpty;
-
 String? strongestTasteArtist({
   required List<Track> library,
   required Set<String> favoriteIds,
@@ -165,6 +111,9 @@ String? strongestTasteArtist({
   return names[strongest.first];
 }
 
+/// Ranks the local library through ranker v2. There is no alphabetical
+/// fallback: with no signals the v2 ranker returns a neutral, diverse library
+/// mix, and the DJ panel asks the user to seed 3-5 artists.
 List<TrackRecommendation> recommendTracks({
   required List<Track> library,
   required Set<String> favoriteIds,
@@ -173,139 +122,136 @@ List<TrackRecommendation> recommendTracks({
   String? currentTrackId,
   int limit = 6,
   DjFilters filters = const DjFilters(),
+  List<Track> disliked = const [],
+  List<String> vetoedArtists = const [],
+  List<String> seedArtists = const [],
+  List<DjEvent> events = const [],
+  DjRankerV2? ranker,
+  ArtistGraph? graph,
 }) {
+  if (limit <= 0) return const [];
   final byId = {for (final track in library) track.id: track};
   final playlistIds = playlists.expand((playlist) => playlist.trackIds).toSet();
-  final artistAffinity = <String, double>{};
-  final recency = <String, double>{};
-  final exactHistory = history.map((track) => track.id).toSet();
-  final likedArtists = <String>{};
-  final genreAffinity = <String, double>{};
-  void addGenres(Track track, double weight) {
-    for (final genre in track.genres.map(DjFilters.normalize).toSet()) {
-      if (genre.isNotEmpty) {
-        genreAffinity.update(
-          genre,
-          (score) => score + weight,
-          ifAbsent: () => weight,
-        );
-      }
-    }
-  }
-
-  String artistKey(Track track) => track.artist.trim().toLowerCase();
-
-  for (final id in favoriteIds) {
-    final track = byId[id];
-    if (track == null) continue;
-    addGenres(track, 4);
-    final artist = artistKey(track);
-    if (artist.isNotEmpty) {
-      likedArtists.add(artist);
-      artistAffinity.update(artist, (score) => score + 4, ifAbsent: () => 4);
-    }
-  }
-  for (final id in playlistIds) {
-    final track = byId[id];
-    if (track == null) continue;
-    addGenres(track, 1.5);
-    final artist = artistKey(track);
-    if (artist.isNotEmpty) {
-      artistAffinity.update(
-        artist,
-        (score) => score + 1.5,
-        ifAbsent: () => 1.5,
-      );
-    }
-  }
-  for (var i = 0; i < history.length; i++) {
-    final track = byId[history[i].id] ?? history[i];
-    addGenres(track, 2.5 / (1 + i / 4));
-    final artist = artistKey(track);
-    if (artist.isEmpty) continue;
-    final weight = 2.5 / (1 + i / 4);
-    recency[artist] = (recency[artist] ?? 0) + weight;
-    artistAffinity.update(
-      artist,
-      (score) => score + weight,
-      ifAbsent: () => weight,
-    );
-  }
-
-  final hasSignals =
-      favoriteIds.any(byId.containsKey) ||
-      playlistIds.any(byId.containsKey) ||
-      history.isNotEmpty;
-  if (limit <= 0) return const [];
-  final candidates = library.where((track) {
-    return filters.permits(track) &&
-        track.id != currentTrackId &&
-        !favoriteIds.contains(track.id) &&
-        !track.isPendingSpotifyMatch &&
-        (track.isLocal || track.pageUrl != null);
-  }).toList();
-  if (!hasSignals) {
-    candidates.sort((a, b) {
-      final artistOrder = artistKey(a).compareTo(artistKey(b));
-      return artistOrder != 0 ? artistOrder : a.title.compareTo(b.title);
-    });
-  } else {
-    double score(Track track) =>
-        (playlistIds.contains(track.id) ? 1.5 : 0) +
-        (artistAffinity[artistKey(track)] ?? 0) +
-        track.genres
-            .map(DjFilters.normalize)
-            .toSet()
-            .fold<double>(
-              0,
-              (total, genre) => total + (genreAffinity[genre] ?? 0),
-            ) +
-        (exactHistory.contains(track.id) ? -2.0 : 0);
-    candidates.sort((a, b) {
-      final order = score(b).compareTo(score(a));
-      if (order != 0) return order;
-      final artistOrder = artistKey(a).compareTo(artistKey(b));
-      return artistOrder != 0 ? artistOrder : a.title.compareTo(b.title);
-    });
-  }
-
-  final selected = <Track>[];
-  final artistCounts = <String, int>{};
-  final selectedKeys = <String>{};
-  for (final track in candidates) {
-    final keys = recommendationTrackKeys(track);
-    if (keys.any(selectedKeys.contains) ||
-        (artistCounts[artistKey(track)] ?? 0) >= 2) {
+  final seedTracks = [
+    for (final track in library)
+      if (_matchesAnySeed(track.artist, seedArtists)) track,
+  ];
+  final candidates = <DjCandidate>[];
+  var index = 0;
+  for (final track in library) {
+    if (!filters.permits(track) ||
+        track.id == currentTrackId ||
+        favoriteIds.contains(track.id) ||
+        track.isPendingSpotifyMatch ||
+        !(track.isLocal || track.pageUrl != null)) {
       continue;
     }
-    selectedKeys.addAll(keys);
-    selected.add(track);
-    artistCounts.update(
-      artistKey(track),
-      (count) => count + 1,
-      ifAbsent: () => 1,
+    candidates.add(
+      DjCandidate(
+        track,
+        'De tu biblioteca',
+        prior: 0.6 / (1 + index / 5),
+        bucket: RecBucket.similar,
+        library: true,
+      ),
     );
-    if (selected.length >= limit) break;
+    index++;
   }
-  return [
-    for (final track in selected)
-      TrackRecommendation(
-        track: track,
-        reason: !hasSignals
-            ? 'De tu biblioteca'
-            : likedArtists.contains(artistKey(track))
-            ? 'Porque te gusta ${track.artist}'
-            : playlistIds.contains(track.id)
-            ? 'Está en tus listas'
-            : recency.containsKey(artistKey(track))
-            ? 'Por tu escucha reciente de ${track.artist}'
-            : track.genres
-                  .map(DjFilters.normalize)
-                  .any(genreAffinity.containsKey)
-            ? 'Porque coincide con tus g\u00e9neros favoritos'
-            : (artistAffinity[artistKey(track)] ?? 0) > 0
-            ? 'Por afinidad con tus gustos'
-            : 'De tu biblioteca',
+  if (candidates.isEmpty) return const [];
+  final engine = ranker ?? DjRankerV2(tagsOf: graph?.tagsOf);
+  final stats = engine.tokenStats(library);
+  final signals = DjTasteSignals(
+    favorites: [for (final id in favoriteIds) ?byId[id], ...seedTracks],
+    playlistTracks: [for (final id in playlistIds) ?byId[id]],
+    history: completedHistory(history, events),
+    plays: events,
+    disliked: disliked,
+    vetoedArtists: vetoedArtists,
+  );
+  final current = currentTrackId == null ? null : byId[currentTrackId];
+  final ranked = [
+    for (final candidate in candidates)
+      DjV2Candidate(
+        candidate,
+        _localCoherence(candidate.track, signals, graph),
       ),
   ];
+  final selected = engine.rank(
+    candidates: ranked,
+    profile: engine.profile(signals, stats, known: byId),
+    tokenStats: stats,
+    limit: limit,
+    current: current,
+    recentKeys: {
+      for (final track in history.take(20)) ...recommendationTrackKeys(track),
+    },
+    blockedKeys: current == null ? const {} : recommendationTrackKeys(current),
+    dislikedKeys: {
+      for (final track in disliked) ...recommendationTrackKeys(track),
+    },
+    recentArtists: {for (final track in history.take(20)) track.artist},
+    coherenceThreshold: 0,
+    lambda: djMmrLambda,
+    seed: 7,
+  );
+  return [
+    for (final pick in selected.picks)
+      TrackRecommendation(
+        track: pick.track,
+        reason: _localReason(pick.track, signals, playlistIds),
+        affinity: ((pick.score.taste.clamp(-1.0, 1.0)) + 1) / 2,
+      ),
+  ];
+}
+
+bool _matchesAnySeed(String artist, List<String> seeds) {
+  if (seeds.isEmpty) return false;
+  final key = coherenceNorm(artist);
+  return seeds.any((seed) => coherenceNorm(seed) == key);
+}
+
+CoherenceResult _localCoherence(
+  Track track,
+  DjTasteSignals signals,
+  ArtistGraph? graph,
+) {
+  final seeds = [
+    ...signals.favorites,
+    ...signals.playlistTracks,
+    ...signals.history.take(10),
+  ];
+  final ctx = CoherenceContext(
+    artists: {for (final seed in seeds) seed.artist},
+    genres: {
+      for (final seed in seeds)
+        ...seed.genres.map((genre) => genre.trim().toLowerCase()),
+      ...?graph?.tagsOf(track.artist),
+    },
+  );
+  return scoreCoherence(track, ctx, decade: djDecade(track));
+}
+
+String _localReason(
+  Track track,
+  DjTasteSignals signals,
+  Set<String> playlistIds,
+) {
+  if (signals.isEmpty) return 'De tu biblioteca';
+  final key = coherenceNorm(track.artist);
+  final liked = signals.favorites.any(
+    (favorite) => coherenceNorm(favorite.artist) == key,
+  );
+  if (liked) return 'Porque te gusta ${track.artist}';
+  if (playlistIds.contains(track.id)) return 'Está en tus listas';
+  if (signals.history.any((played) => coherenceNorm(played.artist) == key)) {
+    return 'Por tu escucha reciente de ${track.artist}';
+  }
+  final genres = {
+    for (final seed in [...signals.favorites, ...signals.playlistTracks])
+      ...seed.genres.map((genre) => genre.trim().toLowerCase()),
+  };
+  if (genres.any(track.genres.map((g) => g.trim().toLowerCase()).contains)) {
+    return 'Porque coincide con tus géneros favoritos';
+  }
+  return 'De tu biblioteca';
 }
