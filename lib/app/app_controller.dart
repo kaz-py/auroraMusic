@@ -585,4 +585,19 @@ class AppController extends ChangeNotifier {
       }
     }
   }
+
+  // --- spotify import ---
+  int get spotifyImportFound => _state.spotifyImportFound;
+  int get spotifyImportDoubtful => _state.spotifyImportDoubtful;
+  int get spotifyImportMissing => _state.spotifyImportMissing;
+
+  Future<SpotifyImportSummary?> importSpotifyData(SpotifyImportResult result) =>
+      _spotify.importSpotifyData(result);
+  Future<SpotifyImportSummary?> importSpotifyLinkToLibrary(String text) =>
+      _spotify.importSpotifyLinkToLibrary(text);
+  Future<SpotifyImportLinkInfo?> lastSpotifyLink() =>
+      _spotify.lastSpotifyLink();
+  Future<SpotifyReimportResult?> reimportLastSpotifyLink() =>
+      _spotify.reimportLastLink();
+  void cancelSpotifyMatch() => _spotify.cancelSpotifyMatch();
 }

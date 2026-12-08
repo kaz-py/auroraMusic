@@ -8,6 +8,8 @@ import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/features/queue/domain/queue_policy.dart';
 import 'package:aurora_music/features/dj/application/recommendations.dart';
 import 'package:aurora_music/features/import/application/spotify_import.dart';
+import 'package:aurora_music/features/import/application/spotify_import_service.dart';
+import 'package:aurora_music/features/import/application/spotify_import_store.dart';
 import 'package:aurora_music/features/import/application/spotify_link_import.dart';
 import 'package:aurora_music/features/sources/application/spotify_metadata_provider.dart';
 import 'package:aurora_music/features/sources/application/youtube_match.dart';
@@ -36,6 +38,20 @@ class SpotifyCoordinator {
   final QueueEngine engine;
   final PlaybackController playback;
   final QueueEditing queueEditing;
+
+  late final SpotifyImportStore _importStore = SpotifyImportStore(
+    ctx.preferences,
+  );
+  late final SpotifyImportService _importService = SpotifyImportService(
+    database: ctx.database,
+    state: state,
+    notify: ctx.notify,
+  );
+  bool _spotifyMatchCancelled = false;
+
+  /// At most two YouTube searches run at once so the source is not hammered.
+  static const _matchConcurrency = 2;
+  static const _matchSearchDelay = Duration(milliseconds: 120);
 
   AppState get state => ctx.state;
 
@@ -95,7 +111,7 @@ class SpotifyCoordinator {
     try {
       final selection = await FilePicker.pickFiles(
         type: FileType.custom,
-        allowedExtensions: ['json', 'csv'],
+        allowedExtensions: ['json', 'csv', 'zip'],
       );
       if (selection.isEmpty) return null;
       final file = selection.first;
@@ -106,10 +122,10 @@ class SpotifyCoordinator {
         );
       }
       if (await File(path).length() > maxSpotifyImportBytes) {
-        throw const FormatException('El archivo supera el límite de 20 MB.');
+        throw const FormatException('El archivo supera el límite de 50 MB.');
       }
-      return SpotifyImportParser.parse(
-        await File(path).readAsString(),
+      return SpotifyImportParser.parseBytes(
+        await File(path).readAsBytes(),
         extension: p.extension(file.name).replaceFirst('.', ''),
         fallbackPlaylistName: p.basenameWithoutExtension(file.name),
       );
@@ -117,6 +133,96 @@ class SpotifyCoordinator {
       ctx.report(exception);
       return null;
     }
+  }
+
+  /// Imports a parsed data export: liked songs as favourites, album/artist
+  /// entries as followed artists and playlists as playlists. Matching then
+  /// continues in the background (see [autoMatchSpotify]).
+  Future<SpotifyImportSummary?> importSpotifyData(
+    SpotifyImportResult result,
+  ) async {
+    if (result.isEmpty) {
+      ctx.report(
+        const FormatException('El archivo no contiene datos importables.'),
+      );
+      return null;
+    }
+    state.busy = true;
+    ctx.notify();
+    try {
+      final summary = await _importService.importData(result);
+      state.error = null;
+      unawaited(autoMatchSpotify());
+      return summary;
+    } catch (exception) {
+      ctx.report(exception);
+      return null;
+    } finally {
+      state.busy = false;
+      ctx.notify();
+    }
+  }
+
+  /// Imports a public playlist link and remembers it for [reimportLastLink].
+  Future<SpotifyImportSummary?> importSpotifyLinkToLibrary(String text) async {
+    final fetched = await fetchSpotifyLink(text);
+    if (fetched == null) return null;
+    final summary = await importSpotifyData(
+      SpotifyImportResult(playlists: [fetched.playlist], skipped: 0),
+    );
+    if (summary != null && summary.playlistIds.isNotEmpty) {
+      await _importStore.rememberLink(
+        SpotifyImportLinkInfo(
+          playlistId: summary.playlistIds.first,
+          link: text.trim(),
+          name: fetched.playlist.name,
+        ),
+      );
+    }
+    return summary;
+  }
+
+  Future<SpotifyImportLinkInfo?> lastSpotifyLink() async =>
+      _importStore.readLastLink();
+
+  /// Fetches the remembered public link again and adds only its new songs to
+  /// the target playlist.
+  Future<SpotifyReimportResult?> reimportLastLink() async {
+    final info = _importStore.readLastLink();
+    if (info == null) return null;
+    final target = state.playlists
+        .where((playlist) => playlist.id == info.playlistId)
+        .firstOrNull;
+    if (target == null) {
+      await _importStore.clearLastLink();
+      return null;
+    }
+    final fetched = await fetchSpotifyLink(info.link);
+    if (fetched == null) return null;
+    state.busy = true;
+    ctx.notify();
+    try {
+      final result = await _importService.reimport(
+        target: target,
+        fetched: fetched.playlist.tracks,
+      );
+      state.error = null;
+      unawaited(autoMatchSpotify());
+      return result;
+    } catch (exception) {
+      ctx.report(exception);
+      return null;
+    } finally {
+      state.busy = false;
+      ctx.notify();
+    }
+  }
+
+  /// Asks the running matching pass to stop; pending songs stay saved.
+  void cancelSpotifyMatch() {
+    if (!state.spotifyMatchRun) return;
+    _spotifyMatchCancelled = true;
+    ctx.notify();
   }
 
   Future<bool> importSpotifyPlaylists(
@@ -176,50 +282,88 @@ class SpotifyCoordinator {
   /// Searches YouTube Music for the version of every imported Spotify track
   /// that is still pending and saves it when the match is reliable (title,
   /// artists and duration; see [YoutubeMatcher]). Doubtful ones stay pending
-  /// for manual selection. It runs in the background after importing and when
-  /// opening the app; it does nothing if already running or if there are no
-  /// pending tracks.
+  /// for manual review. It runs in the background after importing and when
+  /// opening the app; at most two searches run at once with a small delay, and
+  /// the queue is persisted so closing the app resumes it later.
   Future<void> autoMatchSpotify() async {
     if (state.spotifyMatchRun || state.disposed) return;
     final pending = [
-      for (final t in state.tracks)
-        if (t.isPendingSpotifyMatch) t,
+      for (final track in state.tracks)
+        if (track.isPendingSpotifyMatch) track,
     ];
     if (pending.isEmpty) return;
+    _spotifyMatchCancelled = false;
+    final remaining = {for (final track in pending) track.id: track};
+    final queue = <Track>[];
+    for (final id in _importStore.readPendingQueue()) {
+      final track = remaining.remove(id);
+      if (track != null) queue.add(track);
+    }
+    queue.addAll(remaining.values);
+    await _importStore.writePendingQueue([for (final t in queue) t.id]);
+
     state.spotifyMatchRun = true;
     state.spotifyMatching = true;
     state.spotifyMatchDone = 0;
-    state.spotifyMatchTotal = pending.length;
+    state.spotifyMatchTotal = queue.length;
+    state.spotifyImportFound = 0;
+    state.spotifyImportDoubtful = 0;
+    state.spotifyImportMissing = 0;
     ctx.notify();
     final matcher = state.importMatcher ??= YoutubeMatcher(
       search: (q, k) => ctx.source.searchPage(q, k).then((p) => p.tracks),
       cacheKey: 'ytImportMatchCache',
     );
-    var matched = 0, next = 0;
+    var matched = 0, doubtful = 0, missing = 0, next = 0;
+    bool cancelled() => _spotifyMatchCancelled || state.disposed;
     Future<void> worker() async {
-      while (next < pending.length && !state.disposed) {
-        final track = pending[next++];
+      while (next < queue.length && !cancelled()) {
+        final track = queue[next++];
         try {
-          final match = await matcher.match(track);
-          if (match != null && !state.disposed) {
-            if (await matchSpotifyTrack(track.id, match.track)) matched++;
+          final match = await matcher.match(track, lenient: true);
+          if (cancelled()) break;
+          if (match == null) {
+            missing++;
+          } else if (match.confidence < matcher.threshold) {
+            doubtful++;
+          } else if (await matchSpotifyTrack(track.id, match.track)) {
+            matched++;
           }
         } catch (_) {
-          // No network or source failure: it stays pending for another time.
+          if (!cancelled()) missing++;
         }
-        state.spotifyMatchDone++;
-        ctx.notify();
+        if (!cancelled()) {
+          state.spotifyMatchDone++;
+          state.spotifyImportFound = matched;
+          state.spotifyImportDoubtful = doubtful;
+          state.spotifyImportMissing = missing;
+          ctx.notify();
+          // Small spacing between searches so YouTube is not hammered.
+          await Future<void>.delayed(_matchSearchDelay);
+        }
       }
     }
 
     try {
-      await Future.wait([for (var i = 0; i < 3; i++) worker()]);
+      await Future.wait([for (var i = 0; i < _matchConcurrency; i++) worker()]);
     } finally {
       state.spotifyMatching = false;
       state.spotifyMatchRun = false;
       if (!state.disposed) {
+        if (_spotifyMatchCancelled) {
+          final stillPending = {
+            for (final track in state.tracks)
+              if (track.isPendingSpotifyMatch) track.id,
+          };
+          await _importStore.writePendingQueue([
+            for (final track in queue)
+              if (stillPending.contains(track.id)) track.id,
+          ]);
+        } else {
+          await _importStore.clearPendingQueue();
+        }
         ctx.notify();
-        state.onSpotifyMatchFinished?.call(matched, pending.length);
+        state.onSpotifyMatchFinished?.call(matched, queue.length);
       }
     }
   }

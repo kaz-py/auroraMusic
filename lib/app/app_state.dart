@@ -203,4 +203,10 @@ class AppState {
   DjMode djMode = DjMode.discover;
   double djDiversity = djDefaultDiversity;
   bool djArtistCooldown = true;
+
+  // --- spotify import ---
+  /// Result counters of the last Spotify matching pass.
+  int spotifyImportFound = 0;
+  int spotifyImportDoubtful = 0;
+  int spotifyImportMissing = 0;
 }
