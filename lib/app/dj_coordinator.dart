@@ -2,18 +2,18 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
-import '../core/models.dart';
-import '../dj/ai_dj.dart';
-import '../dj/coherence.dart';
-import '../dj/dj_modes.dart';
-import '../dj/recommendations.dart';
-import '../dj/suggestions_api.dart';
-import '../follow/follow_boost.dart';
-import 'app_context.dart';
-import 'app_state.dart';
-import 'library_store.dart';
-import 'queue_engine.dart';
-import 'session_store.dart';
+import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/features/dj/application/ai_dj.dart';
+import 'package:aurora_music/features/dj/application/coherence.dart';
+import 'package:aurora_music/features/dj/application/dj_modes.dart';
+import 'package:aurora_music/features/dj/application/recommendations.dart';
+import 'package:aurora_music/features/dj/application/suggestions_api.dart';
+import 'package:aurora_music/features/library/application/follow_boost.dart';
+import 'package:aurora_music/app/app_context.dart';
+import 'package:aurora_music/app/app_state.dart';
+import 'package:aurora_music/app/library_store.dart';
+import 'package:aurora_music/app/queue_engine.dart';
+import 'package:aurora_music/app/session_store.dart';
 
 /// Recommendations, discovery and the personal DJ.
 class DjCoordinator {

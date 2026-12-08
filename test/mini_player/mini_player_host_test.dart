@@ -1,9 +1,9 @@
-import 'package:aurora_music/app_controller.dart';
+import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/theme/brasa_theme.dart';
-import 'package:aurora_music/theme/modern_theme.dart';
-import 'package:aurora_music/theme/slush_theme.dart';
-import 'package:aurora_music/ui/mini_player/mini_player_host.dart';
+import 'package:aurora_music/shared/theme/brasa_theme.dart';
+import 'package:aurora_music/shared/theme/modern_theme.dart';
+import 'package:aurora_music/shared/theme/slush_theme.dart';
+import 'package:aurora_music/features/playback/presentation/mini_player/mini_player_host.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

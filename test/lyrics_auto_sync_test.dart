@@ -4,8 +4,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
 
 import 'package:aurora_music/bridge/api/lyrics_align.dart' as rust;
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/lyrics/lyrics_auto_sync.dart';
-import 'package:aurora_music/lyrics/lyrics_service.dart';
+import 'package:aurora_music/features/lyrics/application/lyrics_auto_sync.dart';
+import 'package:aurora_music/features/lyrics/application/lyrics_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _track = Track(id: 'yt:z', title: 'Canción', artist: 'Artista');

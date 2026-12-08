@@ -15,10 +15,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:aurora_music/sources/stream/audio_proxy.dart';
-import 'package:aurora_music/sources/stream/resolved_stream.dart';
-import 'package:aurora_music/sources/stream/stream_orchestrator.dart';
-import 'package:aurora_music/sources/stream/upstream_network.dart';
+import 'package:aurora_music/features/playback/data/audio_proxy.dart';
+import 'package:aurora_music/features/playback/domain/resolved_stream.dart';
+import 'package:aurora_music/features/playback/application/stream_orchestrator.dart';
+import 'package:aurora_music/features/playback/data/upstream_network.dart';
 
 const _defaultIds = [
   'dQw4w9WgXcQ',

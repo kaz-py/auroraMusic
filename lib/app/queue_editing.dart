@@ -1,12 +1,12 @@
 import 'dart:async';
 
-import '../core/models.dart';
-import '../dj/recommendations.dart';
-import 'app_context.dart';
-import 'app_state.dart';
-import 'library_store.dart';
-import 'playback_controller.dart';
-import 'session_store.dart';
+import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/features/dj/application/recommendations.dart';
+import 'package:aurora_music/app/app_context.dart';
+import 'package:aurora_music/app/app_state.dart';
+import 'package:aurora_music/app/library_store.dart';
+import 'package:aurora_music/app/playback_controller.dart';
+import 'package:aurora_music/app/session_store.dart';
 
 /// User-driven queue edits: add, play next, remove, reorder, shuffle and
 /// repeat.

@@ -2,16 +2,16 @@ import 'dart:io';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../audio/equalizer_controller.dart';
-import '../core/audio_backend.dart';
-import '../core/source_backend.dart';
-import '../discord/discord_presence.dart';
-import '../dj/artist_graph.dart';
-import '../lastfm/lastfm_service.dart';
-import '../lastfm/lastfm_stats.dart';
-import '../library/library_database.dart';
-import '../sources/innertube_source.dart';
-import 'app_state.dart';
+import 'package:aurora_music/features/playback/application/equalizer_controller.dart';
+import 'package:aurora_music/core/audio_backend.dart';
+import 'package:aurora_music/core/source_backend.dart';
+import 'package:aurora_music/features/discord/application/discord_presence.dart';
+import 'package:aurora_music/features/dj/application/artist_graph.dart';
+import 'package:aurora_music/features/lastfm/application/lastfm_service.dart';
+import 'package:aurora_music/features/lastfm/application/lastfm_stats.dart';
+import 'package:aurora_music/features/library/data/library_database.dart';
+import 'package:aurora_music/features/sources/data/innertube_source.dart';
+import 'package:aurora_music/app/app_state.dart';
 
 /// Everything a collaborator needs: the shared state, the long-lived services
 /// and a way to notify the controller listeners.

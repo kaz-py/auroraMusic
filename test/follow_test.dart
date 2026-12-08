@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/core/source_backend.dart';
-import 'package:aurora_music/follow/follow_boost.dart';
-import 'package:aurora_music/follow/follow_models.dart';
-import 'package:aurora_music/follow/follow_repository.dart';
-import 'package:aurora_music/follow/follow_service.dart';
-import 'package:aurora_music/library/library_database.dart';
-import 'package:aurora_music/sources/innertube_source.dart';
+import 'package:aurora_music/features/library/application/follow_boost.dart';
+import 'package:aurora_music/features/library/domain/follow_models.dart';
+import 'package:aurora_music/features/library/data/follow_repository.dart';
+import 'package:aurora_music/features/library/application/follow_service.dart';
+import 'package:aurora_music/features/library/data/library_database.dart';
+import 'package:aurora_music/features/sources/data/innertube_source.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 ArtistRelease _rel(String id, {int year = 2024, String kind = 'Sencillo'}) =>

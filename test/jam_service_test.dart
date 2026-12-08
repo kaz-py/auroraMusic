@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/jam/jam_models.dart';
-import 'package:aurora_music/jam/jam_service.dart';
+import 'package:aurora_music/features/jam/application/jam_models.dart';
+import 'package:aurora_music/features/jam/application/jam_service.dart';
 
 const song = Track(
   id: 'yt:abcdefghijk',

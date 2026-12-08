@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:aurora_music/metadata/spotify/spotify_auth.dart';
-import 'package:aurora_music/metadata/spotify/spotify_browser_controller.dart';
-import 'package:aurora_music/metadata/spotify/spotify_metadata_provider.dart';
+import 'package:aurora_music/features/sources/data/spotify_auth.dart';
+import 'package:aurora_music/features/sources/application/spotify_browser_controller.dart';
+import 'package:aurora_music/features/sources/application/spotify_metadata_provider.dart';
 
 const trackUri = 'spotify:track:0000000000000000000001';
 const albumUri = 'spotify:album:0000000000000000000002';

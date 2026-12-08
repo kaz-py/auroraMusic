@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import '../core/source_backend.dart';
-import 'app_context.dart';
-import 'app_state.dart';
-import 'queue_engine.dart';
+import 'package:aurora_music/core/source_backend.dart';
+import 'package:aurora_music/app/app_context.dart';
+import 'package:aurora_music/app/app_state.dart';
+import 'package:aurora_music/app/queue_engine.dart';
 
 /// Search, search detail and recent searches.
 class SearchCoordinator {

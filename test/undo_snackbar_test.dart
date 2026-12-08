@@ -1,4 +1,4 @@
-import 'package:aurora_music/ui/undo_snackbar.dart';
+import 'package:aurora_music/shared/widgets/undo_snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

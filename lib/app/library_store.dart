@@ -1,5 +1,5 @@
-import '../core/models.dart';
-import 'app_context.dart';
+import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/app/app_context.dart';
 
 /// Tracks and persistence helpers shared by several collaborators.
 class LibraryStore {

@@ -1,7 +1,7 @@
-import 'package:aurora_music/ui/artist_mode.dart';
-import 'package:aurora_music/ui/artwork.dart';
-import 'package:aurora_music/ui/mini_player/mini_player_host.dart';
-import 'package:aurora_music/ui/vinyl_player.dart';
+import 'package:aurora_music/features/library/presentation/artist_mode.dart';
+import 'package:aurora_music/shared/widgets/artwork.dart';
+import 'package:aurora_music/features/playback/presentation/mini_player/mini_player_host.dart';
+import 'package:aurora_music/features/playback/presentation/vinyl_player.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

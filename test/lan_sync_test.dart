@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:aurora_music/account/lan_sync.dart';
-import 'package:aurora_music/account/sync_store.dart';
+import 'package:aurora_music/features/account/data/lan_sync.dart';
+import 'package:aurora_music/features/account/data/sync_store.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/library/library_database.dart';
+import 'package:aurora_music/features/library/data/library_database.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

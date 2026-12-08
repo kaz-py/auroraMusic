@@ -1,8 +1,8 @@
-import 'package:aurora_music/app_controller.dart';
+import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/friends/friends_providers.dart';
+import 'package:aurora_music/features/friends/application/friends_providers.dart';
 import 'package:aurora_music/main.dart';
-import 'package:aurora_music/ui/mini_player/mini_player_host.dart';
+import 'package:aurora_music/features/playback/presentation/mini_player/mini_player_host.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

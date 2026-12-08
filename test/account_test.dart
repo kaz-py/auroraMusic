@@ -1,10 +1,10 @@
 import 'dart:typed_data';
 
-import 'package:aurora_music/account/account_service.dart';
-import 'package:aurora_music/account/sync_service.dart';
-import 'package:aurora_music/account/sync_store.dart';
+import 'package:aurora_music/features/account/data/account_service.dart';
+import 'package:aurora_music/features/account/application/sync_service.dart';
+import 'package:aurora_music/features/account/data/sync_store.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/library/library_database.dart';
+import 'package:aurora_music/features/library/data/library_database.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

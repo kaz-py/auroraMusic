@@ -4,20 +4,20 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
 
-import '../core/models.dart';
-import '../core/queue_policy.dart';
-import '../dj/recommendations.dart';
-import '../import/spotify_import.dart';
-import '../import/spotify_link_import.dart';
-import '../metadata/spotify/spotify_metadata_provider.dart';
-import '../metadata/youtube_match.dart';
-import 'app_context.dart';
-import 'app_state.dart';
-import 'library_store.dart';
-import 'playback_controller.dart';
-import 'queue_editing.dart';
-import 'queue_engine.dart';
-import 'session_store.dart';
+import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/features/queue/domain/queue_policy.dart';
+import 'package:aurora_music/features/dj/application/recommendations.dart';
+import 'package:aurora_music/features/import/application/spotify_import.dart';
+import 'package:aurora_music/features/import/application/spotify_link_import.dart';
+import 'package:aurora_music/features/sources/application/spotify_metadata_provider.dart';
+import 'package:aurora_music/features/sources/application/youtube_match.dart';
+import 'package:aurora_music/app/app_context.dart';
+import 'package:aurora_music/app/app_state.dart';
+import 'package:aurora_music/app/library_store.dart';
+import 'package:aurora_music/app/playback_controller.dart';
+import 'package:aurora_music/app/queue_editing.dart';
+import 'package:aurora_music/app/queue_engine.dart';
+import 'package:aurora_music/app/session_store.dart';
 
 /// Local imports and Spotify matching/import flows.
 class SpotifyCoordinator {

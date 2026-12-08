@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:aurora_music/sources/yt_dlp_source.dart';
-import 'package:aurora_music/ui/video_downloads_page.dart';
+import 'package:aurora_music/features/sources/data/yt_dlp_source.dart';
+import 'package:aurora_music/features/downloads/presentation/video_downloads_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

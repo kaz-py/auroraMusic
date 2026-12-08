@@ -1,8 +1,8 @@
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/metadata/spotify/spotify_browser_controller.dart';
-import 'package:aurora_music/metadata/spotify/spotify_metadata_provider.dart';
-import 'package:aurora_music/ui/spotify_auto_add.dart';
-import 'package:aurora_music/ui/spotify_browser_panel.dart';
+import 'package:aurora_music/features/sources/application/spotify_browser_controller.dart';
+import 'package:aurora_music/features/sources/application/spotify_metadata_provider.dart';
+import 'package:aurora_music/features/jam/presentation/spotify_auto_add.dart';
+import 'package:aurora_music/features/import/presentation/spotify_browser_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/rendering.dart';

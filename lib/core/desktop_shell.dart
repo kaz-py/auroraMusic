@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../app_controller.dart';
-import '../updater/hard_exit.dart';
-import 'window_controls.dart';
+import 'package:aurora_music/app/app_controller.dart';
+import 'package:aurora_music/features/updater/data/hard_exit.dart';
+import 'package:aurora_music/core/window_controls.dart';
 
 /// Preferencia «Al cerrar con X»: true = minimizar a la bandeja, false = salir.
 abstract final class CloseBehavior {

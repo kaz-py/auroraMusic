@@ -1,6 +1,6 @@
-import 'package:aurora_music/ui/artist_mode.dart';
-import 'package:aurora_music/ui/jam/jam_page.dart';
-import 'package:aurora_music/ui/shell/shell_nav.dart';
+import 'package:aurora_music/features/library/presentation/artist_mode.dart';
+import 'package:aurora_music/features/jam/presentation/jam_page.dart';
+import 'package:aurora_music/features/shell/presentation/shell_nav.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

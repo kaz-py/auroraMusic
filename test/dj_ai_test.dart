@@ -3,10 +3,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/dj/ai_dj.dart';
-import 'package:aurora_music/dj/coherence.dart';
-import 'package:aurora_music/dj/recommendations.dart';
-import 'package:aurora_music/library/library_database.dart';
+import 'package:aurora_music/features/dj/application/ai_dj.dart';
+import 'package:aurora_music/features/dj/application/coherence.dart';
+import 'package:aurora_music/features/dj/application/recommendations.dart';
+import 'package:aurora_music/features/library/data/library_database.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fakes.dart';

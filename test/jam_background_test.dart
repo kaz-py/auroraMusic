@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:aurora_music/jam/jam_controller.dart';
-import 'package:aurora_music/jam/jam_models.dart';
-import 'package:aurora_music/jam/jam_service.dart';
-import 'package:aurora_music/jam/transport/jam_hub.dart';
-import 'package:aurora_music/jam/transport/jam_transport.dart';
+import 'package:aurora_music/features/jam/application/jam_controller.dart';
+import 'package:aurora_music/features/jam/application/jam_models.dart';
+import 'package:aurora_music/features/jam/application/jam_service.dart';
+import 'package:aurora_music/features/jam/data/transport/jam_hub.dart';
+import 'package:aurora_music/features/jam/data/transport/jam_transport.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'jam_remote_test.dart' show Room, guest, newRoom, song, until;

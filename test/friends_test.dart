@@ -1,14 +1,14 @@
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/friends/friends_providers.dart';
-import 'package:aurora_music/friends/friends_service.dart';
-import 'package:aurora_music/ui/friends_page.dart';
+import 'package:aurora_music/features/friends/application/friends_providers.dart';
+import 'package:aurora_music/features/friends/application/friends_service.dart';
+import 'package:aurora_music/features/friends/presentation/friends_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:aurora_music/theme/atelier_theme.dart';
-import 'package:aurora_music/theme/brasa_theme.dart';
-import 'package:aurora_music/theme/modern_theme.dart';
-import 'package:aurora_music/theme/slush_theme.dart';
+import 'package:aurora_music/shared/theme/atelier_theme.dart';
+import 'package:aurora_music/shared/theme/brasa_theme.dart';
+import 'package:aurora_music/shared/theme/modern_theme.dart';
+import 'package:aurora_music/shared/theme/slush_theme.dart';
 
 import 'support/fakes.dart';
 import 'support/friends_fakes.dart';

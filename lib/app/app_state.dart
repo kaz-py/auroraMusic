@@ -4,16 +4,16 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
-import '../core/models.dart';
-import '../core/online_status.dart';
-import '../core/source_backend.dart';
-import '../dj/ai_dj.dart';
-import '../dj/dj_modes.dart';
-import '../dj/recommendations.dart';
-import '../dj/suggestions_api.dart';
-import '../import/spotify_link_import.dart';
-import '../metadata/youtube_match.dart';
-import '../sources/stream/stream_orchestrator.dart';
+import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/core/online_status.dart';
+import 'package:aurora_music/core/source_backend.dart';
+import 'package:aurora_music/features/dj/application/ai_dj.dart';
+import 'package:aurora_music/features/dj/application/dj_modes.dart';
+import 'package:aurora_music/features/dj/application/recommendations.dart';
+import 'package:aurora_music/features/dj/application/suggestions_api.dart';
+import 'package:aurora_music/features/import/application/spotify_link_import.dart';
+import 'package:aurora_music/features/sources/application/youtube_match.dart';
+import 'package:aurora_music/features/playback/application/stream_orchestrator.dart';
 
 /// Colors used by the accent palette and as the neutral fallback.
 abstract final class AppPalette {

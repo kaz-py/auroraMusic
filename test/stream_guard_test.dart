@@ -1,4 +1,4 @@
-import 'package:aurora_music/audio/stream_guard.dart';
+import 'package:aurora_music/features/playback/application/stream_guard.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

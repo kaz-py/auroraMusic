@@ -1,4 +1,4 @@
-import 'package:aurora_music/ui/shell/shell_nav.dart';
+import 'package:aurora_music/features/shell/presentation/shell_nav.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';

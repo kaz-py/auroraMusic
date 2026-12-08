@@ -1,6 +1,6 @@
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/core/source_backend.dart';
-import 'package:aurora_music/metadata/youtube_match.dart';
+import 'package:aurora_music/features/sources/application/youtube_match.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Track sp(String title, String artist, int secs, {String? album}) => Track(

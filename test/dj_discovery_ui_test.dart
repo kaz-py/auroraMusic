@@ -1,11 +1,11 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:aurora_music/app_controller.dart';
+import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/dj/discovery_controller.dart';
-import 'package:aurora_music/dj/recommendations.dart';
-import 'package:aurora_music/ui/dj_discovery_page.dart';
+import 'package:aurora_music/features/dj/application/discovery_controller.dart';
+import 'package:aurora_music/features/dj/application/recommendations.dart';
+import 'package:aurora_music/features/dj/presentation/dj_discovery_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';

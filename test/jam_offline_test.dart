@@ -1,5 +1,5 @@
 import 'package:aurora_music/core/online_status.dart';
-import 'package:aurora_music/jam/jam_controller.dart';
+import 'package:aurora_music/features/jam/application/jam_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

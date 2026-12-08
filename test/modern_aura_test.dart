@@ -1,7 +1,7 @@
 // ModernAura: el fundido de colores solo corre al cambiar de pista; reconstruir
 // con la misma pista (varias veces por segundo al reproducir) no anima nada.
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/theme/modern_cristal.dart';
+import 'package:aurora_music/shared/theme/modern_cristal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -1,5 +1,5 @@
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/ui/spotify_match_dialog.dart';
+import 'package:aurora_music/features/import/presentation/spotify_match_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

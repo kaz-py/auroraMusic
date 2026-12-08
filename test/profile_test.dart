@@ -2,10 +2,10 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:aurora_music/app_controller.dart';
-import 'package:aurora_music/library/library_database.dart';
-import 'package:aurora_music/profile/avatar_image.dart';
-import 'package:aurora_music/profile/profile_settings.dart';
+import 'package:aurora_music/app/app_controller.dart';
+import 'package:aurora_music/features/library/data/library_database.dart';
+import 'package:aurora_music/features/account/presentation/avatar_image.dart';
+import 'package:aurora_music/features/account/presentation/profile_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

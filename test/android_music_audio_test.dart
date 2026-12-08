@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:aurora_music/audio/android_music_audio.dart';
-import 'package:aurora_music/audio/eq_model.dart';
+import 'package:aurora_music/features/playback/data/android_music_audio.dart';
+import 'package:aurora_music/features/playback/domain/eq_model.dart';
 import 'package:aurora_music/core/models.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

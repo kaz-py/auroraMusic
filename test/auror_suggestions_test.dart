@@ -2,11 +2,11 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/dj/ai_dj.dart';
-import 'package:aurora_music/dj/dj_modes.dart';
-import 'package:aurora_music/dj/recommendations.dart';
-import 'package:aurora_music/dj/suggestions_api.dart';
-import 'package:aurora_music/ui/artwork_cache.dart';
+import 'package:aurora_music/features/dj/application/ai_dj.dart';
+import 'package:aurora_music/features/dj/application/dj_modes.dart';
+import 'package:aurora_music/features/dj/application/recommendations.dart';
+import 'package:aurora_music/features/dj/application/suggestions_api.dart';
+import 'package:aurora_music/shared/widgets/artwork_cache.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Track t(String id, String artist, {List<String> genres = const []}) => Track(

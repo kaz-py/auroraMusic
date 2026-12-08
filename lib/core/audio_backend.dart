@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
-import '../audio/eq_model.dart';
-import 'models.dart';
+import 'package:aurora_music/features/playback/domain/eq_model.dart';
+import 'package:aurora_music/core/models.dart';
 
 abstract class AudioBackend extends ChangeNotifier {
   bool get supportsEqualizer => true;

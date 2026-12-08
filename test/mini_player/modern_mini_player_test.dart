@@ -1,10 +1,10 @@
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/theme/modern_cristal.dart';
-import 'package:aurora_music/theme/modern_theme.dart';
-import 'package:aurora_music/ui/mini_player/cover_tone.dart' show coverContrast;
-import 'package:aurora_music/ui/mini_player/mini_player_host.dart';
-import 'package:aurora_music/ui/mini_player/modern_mini_desktop.dart';
-import 'package:aurora_music/ui/mini_player/modern_mini_player.dart';
+import 'package:aurora_music/shared/theme/modern_cristal.dart';
+import 'package:aurora_music/shared/theme/modern_theme.dart';
+import 'package:aurora_music/shared/widgets/cover_tone.dart' show coverContrast;
+import 'package:aurora_music/features/playback/presentation/mini_player/mini_player_host.dart';
+import 'package:aurora_music/features/playback/presentation/themes/modern/modern_mini_desktop.dart';
+import 'package:aurora_music/features/playback/presentation/themes/modern/modern_mini_player.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';

@@ -1,5 +1,5 @@
-import 'package:aurora_music/lastfm/lastfm_client.dart';
-import 'package:aurora_music/lastfm/lastfm_stats.dart';
+import 'package:aurora_music/features/lastfm/data/lastfm_client.dart';
+import 'package:aurora_music/features/lastfm/application/lastfm_stats.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

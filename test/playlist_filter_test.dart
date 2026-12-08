@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/ui/playlist_detail_tools.dart';
+import 'package:aurora_music/features/library/presentation/playlist_detail_tools.dart';
 
 void main() {
   Track t(String id, String title, String artist) =>

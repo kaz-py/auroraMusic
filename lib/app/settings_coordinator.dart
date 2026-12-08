@@ -7,13 +7,15 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
-import '../core/models.dart';
-import '../jam/jam_models.dart' show jamCleanName;
-import '../profile/avatar_image.dart';
-import '../sources/innertube_source.dart';
-import '../sources/stream/stream_orchestrator.dart' show AudioQuality;
-import 'app_context.dart';
-import 'app_state.dart';
+import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/features/jam/application/jam_models.dart'
+    show jamCleanName;
+import 'package:aurora_music/features/account/presentation/avatar_image.dart';
+import 'package:aurora_music/features/sources/data/innertube_source.dart';
+import 'package:aurora_music/features/playback/application/stream_orchestrator.dart'
+    show AudioQuality;
+import 'package:aurora_music/app/app_context.dart';
+import 'package:aurora_music/app/app_state.dart';
 
 /// Settings, theme, profile, accent colors and the sleep timer.
 class SettingsCoordinator {

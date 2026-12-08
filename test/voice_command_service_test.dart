@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:aurora_music/bridge/api/voice.dart' as rust;
-import 'package:aurora_music/remote/remote_control_server.dart';
-import 'package:aurora_music/voice/voice_command_service.dart';
-import 'package:aurora_music/voice/voice_model.dart';
+import 'package:aurora_music/features/remote/data/remote_control_server.dart';
+import 'package:aurora_music/features/voice/application/voice_command_service.dart';
+import 'package:aurora_music/features/voice/application/voice_model.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;

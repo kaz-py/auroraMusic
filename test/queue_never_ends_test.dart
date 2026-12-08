@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:aurora_music/app_controller.dart';
+import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/dj/suggestions_api.dart';
+import 'package:aurora_music/features/dj/application/suggestions_api.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fakes.dart';

@@ -6,8 +6,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
-import 'app_context.dart';
-import 'app_state.dart';
+import 'package:aurora_music/app/app_context.dart';
+import 'package:aurora_music/app/app_state.dart';
 
 /// YouTube session, tools, diagnostics and cache cleanup.
 class ToolsCoordinator {

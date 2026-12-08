@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:aurora_music/app_controller.dart';
+import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/jam/jam_controller.dart';
-import 'package:aurora_music/jam/jam_models.dart';
-import 'package:aurora_music/ui/jam/jam_add_sheet.dart';
-import 'package:aurora_music/ui/artwork.dart';
-import 'package:aurora_music/ui/jam/jam_session_panel.dart';
-import 'package:aurora_music/ui/studio/studio_transport.dart';
+import 'package:aurora_music/features/jam/application/jam_controller.dart';
+import 'package:aurora_music/features/jam/application/jam_models.dart';
+import 'package:aurora_music/features/jam/presentation/jam_add_sheet.dart';
+import 'package:aurora_music/shared/widgets/artwork.dart';
+import 'package:aurora_music/features/jam/presentation/jam_session_panel.dart';
+import 'package:aurora_music/features/studio/presentation/studio_transport.dart';
 import 'support/fakes.dart';
 
 const _song = Track(id: 'song', title: 'Canción base', artist: 'Artista');

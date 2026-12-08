@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:aurora_music/sources/stream/upstream_network.dart';
+import 'package:aurora_music/features/playback/data/upstream_network.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

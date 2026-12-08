@@ -1,22 +1,24 @@
 import 'dart:async';
 import 'dart:math';
 
-import '../core/models.dart';
-import '../core/queue_policy.dart';
-import '../dj/ai_dj.dart';
-import '../dj/coherence.dart';
-import '../dj/dj_modes.dart';
-import '../dj/recommendations.dart';
-import '../dj/suggestions_api.dart';
-import '../dj/suggestions_api.dart' as api show seedCoherence;
-import '../metadata/spotify/spotify_metadata_provider.dart';
-import '../metadata/spotify_recs.dart';
-import '../metadata/youtube_match.dart';
-import '../sources/innertube_source.dart';
-import 'app_context.dart';
-import 'app_state.dart';
-import 'library_store.dart';
-import 'session_store.dart';
+import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/features/queue/domain/queue_policy.dart';
+import 'package:aurora_music/features/dj/application/ai_dj.dart';
+import 'package:aurora_music/features/dj/application/coherence.dart';
+import 'package:aurora_music/features/dj/application/dj_modes.dart';
+import 'package:aurora_music/features/dj/application/recommendations.dart';
+import 'package:aurora_music/features/dj/application/suggestions_api.dart';
+import 'package:aurora_music/features/dj/application/suggestions_api.dart'
+    as api
+    show seedCoherence;
+import 'package:aurora_music/features/sources/application/spotify_metadata_provider.dart';
+import 'package:aurora_music/features/sources/application/spotify_recs.dart';
+import 'package:aurora_music/features/sources/application/youtube_match.dart';
+import 'package:aurora_music/features/sources/data/innertube_source.dart';
+import 'package:aurora_music/app/app_context.dart';
+import 'package:aurora_music/app/app_state.dart';
+import 'package:aurora_music/app/library_store.dart';
+import 'package:aurora_music/app/session_store.dart';
 
 /// Queue refill, suggestion engine and the taste/DJ signal helpers.
 class QueueEngine {

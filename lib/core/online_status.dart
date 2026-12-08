@@ -4,8 +4,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../jam/transport/jam_config.dart';
-import 'feature_flags.dart';
+import 'package:aurora_music/features/jam/data/transport/jam_config.dart';
+import 'package:aurora_music/core/feature_flags.dart';
 
 /// Cómo usa Aurora los servicios en línea (Supabase: cuenta, amigos, Jam en
 /// línea). La red local (Jam por QR) no depende de esto.
