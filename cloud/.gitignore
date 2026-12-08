@@ -4,3 +4,6 @@ dist/
 coverage/
 *.log
 .dev.vars
+
+# Real account values (D1 id, Clerk instance). Deploy with: npx wrangler deploy -c wrangler.local.toml
+wrangler.local.toml
