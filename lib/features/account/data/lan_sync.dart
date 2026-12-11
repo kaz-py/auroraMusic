@@ -18,6 +18,9 @@ const lanSyncPrefix = 'aurora-sync:';
 const _kinds = ['favorites', 'playlists', 'history', 'taste'];
 const _pageSize = 200;
 
+/// Cursor value just after the rows that carry timestamp 0.
+const _afterLegacyRows = 1;
+
 /// Lo que viaja en el QR: dónde conectar, la clave de un solo uso y cuándo caduca.
 class LanSyncInvite {
   const LanSyncInvite({
@@ -238,9 +241,13 @@ class LanSyncServer {
           ..sort((a, b) => meta[a]!.updatedAt.compareTo(meta[b]!.updatedAt));
     final rows = <Map<String, dynamic>>[];
     var last = since;
+    var consumed = 0;
     for (final key in keys) {
-      if (rows.length >= _pageSize) break;
       final m = meta[key]!;
+      // The cursor is a timestamp, so rows that share one must travel together:
+      // splitting them across pages would lose the ones after the cut.
+      if (rows.length >= _pageSize && m.updatedAt != last) break;
+      consumed++;
       final row = await database.buildSyncRow(kind, key, m.deleted);
       last = m.updatedAt;
       if (row == null) continue;
@@ -253,7 +260,10 @@ class LanSyncServer {
         'deleted': m.deleted,
       });
     }
-    return {'rows': rows, 'next': last, 'more': keys.length > rows.length};
+    // Timestamp 0 marks rows older than any sync; once they are sent the
+    // cursor must move past them or the next page would repeat them.
+    final next = consumed > 0 && last == 0 ? _afterLegacyRows : last;
+    return {'rows': rows, 'next': next, 'more': keys.length > consumed};
   }
 }
 

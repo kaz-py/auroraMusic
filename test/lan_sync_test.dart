@@ -73,6 +73,37 @@ void main() {
     },
   );
 
+  test('una biblioteca de más de una página llega completa', () async {
+    for (var i = 0; i < 450; i++) {
+      await _favorite(source.db, Track(id: 't$i', title: 'T$i', artist: 'X'));
+    }
+    final invite = await server.start('127.0.0.1');
+
+    final result = await client.receive(invite);
+
+    expect(result.applied['favorites'], 450);
+    expect((await target.db.readFavorites()).length, 450);
+  });
+
+  test(
+    'las filas anteriores a cualquier sincronización no se repiten',
+    () async {
+      for (var i = 0; i < 450; i++) {
+        await source.db.saveTrack(Track(id: 't$i', title: 'T$i', artist: 'X'));
+        await source.db.setFavorite('t$i', true);
+      }
+      // Rows written before sync metadata existed carry timestamp 0.
+      for (var i = 0; i < 450; i++) {
+        await source.db.setSyncMeta('favorites', 't$i', 0, false);
+      }
+      final invite = await server.start('127.0.0.1');
+
+      final result = await client.receive(invite);
+
+      expect(result.applied['favorites'], 450);
+    },
+  );
+
   test('lo quitado en el origen también se quita en el destino', () async {
     await _favorite(source.db, _a);
     final invite = await server.start('127.0.0.1');

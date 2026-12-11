@@ -670,13 +670,26 @@ Map<String, Object?> trackForShare(Track t) => {
 
 String _cut(String s, int n) => s.length > n ? s.substring(0, n) : s;
 
+/// Artwork links travel inside shared tracks and are fetched by whoever opens
+/// the chat, so only public https hosts are kept: never a loopback, a literal
+/// IP or a local name, which would let a friend probe this machine's network.
 String? _httpOrNull(String? url) {
   final u = url == null ? null : Uri.tryParse(url);
   return u != null &&
-          (u.scheme == 'https' || u.scheme == 'http') &&
-          url!.length <= 1000
+          u.scheme == 'https' &&
+          url!.length <= 1000 &&
+          _isPublicHost(u.host)
       ? url
       : null;
+}
+
+const _localSuffixes = ['.local', '.localhost', '.internal', '.lan', '.home'];
+
+bool _isPublicHost(String host) {
+  final name = host.toLowerCase();
+  if (!name.contains('.') || name.contains(':')) return false;
+  if (RegExp(r'^[0-9.]+$').hasMatch(name)) return false;
+  return !_localSuffixes.any(name.endsWith);
 }
 
 /// Reconstruye una pista recibida; es entrada no confiable, así que se valida
