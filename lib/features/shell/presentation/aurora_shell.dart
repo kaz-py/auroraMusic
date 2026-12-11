@@ -34,6 +34,7 @@ import 'package:aurora_music/features/jam/presentation/jam_flows.dart';
 import 'package:aurora_music/features/playback/presentation/mini_player/mini_player_host.dart';
 import 'package:aurora_music/features/playback/presentation/mini_window.dart';
 import 'package:aurora_music/features/account/presentation/profile_menu.dart';
+import 'package:aurora_music/shared/theme/aurora_tokens.dart';
 import 'package:aurora_music/features/shell/presentation/panel_visibility.dart';
 import 'package:aurora_music/features/shell/presentation/shell_chrome.dart';
 import 'package:aurora_music/features/shell/presentation/shell_nav.dart';
@@ -731,6 +732,7 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
     onOpenMini: WindowControls.supported
         ? () => unawaited(_setMiniWindow(true))
         : null,
+    suppressFor: shellChromeFor(themeKindOf(context)).miniPlayerSuppressor,
   );
 
   Future<void> _createPlaylist(AppController c) =>

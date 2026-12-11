@@ -156,6 +156,10 @@ abstract class ShellChrome {
   Widget pageFrame(BuildContext context, ShellScope scope, Widget child) =>
       child;
 
+  /// Hides the floating mini player when this theme draws its own player
+  /// elsewhere (e.g. in its sidebar); `null` (the default) never hides it.
+  MiniPlayerSuppressor? get miniPlayerSuppressor => null;
+
   /// Página propia del tema para [section] (cola 5, ecualizador 13); `null`:
   /// la genérica.
   Widget? sectionOverride(
