@@ -31,6 +31,9 @@ class HomePageData {
     this.onVinyl,
     this.onSearchQuery,
     this.onSettings,
+    this.onLibrary,
+    this.onDjPage,
+    this.onProfile,
   });
   final AppController controller;
   final VoidCallback onSearch, onDownloads, onLikes;
@@ -38,6 +41,10 @@ class HomePageData {
   final VoidCallback? onVinyl;
   final ValueChanged<String>? onSearchQuery;
   final VoidCallback? onSettings;
+
+  /// Navigate to the library section, the DJ page and the profile (Settings →
+  /// Profile); wired by the shell.
+  final VoidCallback? onLibrary, onDjPage, onProfile;
   final List<TrackRecommendation> recommendations;
   final List<Track> recommendedTracks;
   final bool personalized;

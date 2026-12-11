@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/features/shell/presentation/shell_chrome.dart';
+import 'package:aurora_music/shared/theme/aurora_tokens.dart';
 import 'package:aurora_music/features/playback/presentation/mini_player/mini_player_host.dart';
 
 import '../support/fakes.dart';
@@ -46,7 +48,7 @@ void main() {
     Future<void> mount(
       WidgetTester tester,
       dynamic controller, {
-      bool Function(BuildContext, String, {required bool rail})? suppressFor,
+      MiniPlayerSuppressor? suppressFor,
     }) => tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -102,5 +104,15 @@ void main() {
       await tester.pump();
       expect(find.byKey(const ValueKey('mini')), findsNothing);
     });
+  });
+
+  test('no theme chrome suppresses the mini player yet', () {
+    for (final kind in AuroraThemeKind.values) {
+      expect(
+        shellChromeFor(kind).miniPlayerSuppressor,
+        isNull,
+        reason: '$kind',
+      );
+    }
   });
 }

@@ -42,6 +42,11 @@ enum MiniPlayerPlacement {
   bottomBar,
 }
 
+/// Decides whether the floating mini player is hidden for the active theme
+/// [kind] (e.g. when the theme draws its own player in a sidebar).
+typedef MiniPlayerSuppressor =
+    bool Function(BuildContext context, String kind, {required bool rail});
+
 /// Mini reproductor: elige el tema, decide si se ve y a qué altura va.
 ///
 /// El shell monta dos hosts (uno por [MiniPlayerPlacement]); [placementFor]
@@ -102,8 +107,7 @@ class MiniPlayerHost extends StatelessWidget {
   /// Lets a theme hide the floating capsule when it draws its own player
   /// elsewhere (e.g. in a sidebar). Receives the active theme key and the
   /// [rail] flag; `null` (the default) never suppresses.
-  final bool Function(BuildContext context, String kind, {required bool rail})?
-  suppressFor;
+  final MiniPlayerSuppressor? suppressFor;
 
   /// Clave del tema vigente según el `ThemeData` activo.
   static String kindOf(BuildContext context) => themeKindOf(context).name;

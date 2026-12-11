@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:aurora_music/features/friends/application/friends_service.dart';
 import 'package:aurora_music/shared/theme/brasa_theme.dart';
-import 'package:aurora_music/features/friends/presentation/friends_page.dart'
+import 'package:aurora_music/features/friends/presentation/friends_avatar.dart'
     show FriendAvatar;
 import 'package:aurora_music/features/friends/presentation/chat/chat_model.dart';
 import 'package:aurora_music/features/friends/presentation/chat/chat_theme.dart';

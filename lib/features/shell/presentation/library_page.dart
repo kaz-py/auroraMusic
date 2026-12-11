@@ -8,7 +8,7 @@ import 'package:aurora_music/shared/widgets/slush_pages.dart';
 import 'package:aurora_music/shared/widgets/follow_widgets.dart';
 import 'package:aurora_music/features/library/presentation/playlist_detail_tools.dart';
 import 'package:aurora_music/features/library/presentation/playlist_shelf.dart';
-import 'package:aurora_music/features/library/presentation/playlist_views/playlist_cover.dart';
+import 'package:aurora_music/shared/widgets/playlist_cover.dart';
 import 'package:aurora_music/features/library/presentation/playlist_views/playlist_photo_menu.dart';
 import 'package:aurora_music/features/library/presentation/playlist_views/playlist_view_mode.dart';
 import 'package:aurora_music/shared/widgets/track_actions.dart';

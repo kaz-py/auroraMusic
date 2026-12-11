@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/features/library/presentation/playlist_views/playlist_cover.dart';
+import 'package:aurora_music/shared/widgets/playlist_cover.dart';
 import 'package:aurora_music/features/library/presentation/playlist_views/playlist_photo_menu.dart';
 import 'package:aurora_music/features/library/presentation/playlist_views/playlist_view_mode.dart';
 import 'package:aurora_music/shared/theme/brasa_theme.dart';

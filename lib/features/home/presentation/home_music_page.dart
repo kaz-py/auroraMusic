@@ -19,6 +19,9 @@ class HomeMusicPage extends StatelessWidget {
     this.onVinyl,
     this.onSearchQuery,
     this.onSettings,
+    this.onLibrary,
+    this.onDjPage,
+    this.onProfile,
     this.follow,
   });
   final AppController controller;
@@ -26,7 +29,7 @@ class HomeMusicPage extends StatelessWidget {
   final ValueChanged<MusicPlaylist> onOpenPlaylist;
   final VoidCallback? onVinyl;
   final ValueChanged<String>? onSearchQuery;
-  final VoidCallback? onSettings;
+  final VoidCallback? onSettings, onLibrary, onDjPage, onProfile;
   final FollowService? follow;
 
   @override
@@ -54,6 +57,9 @@ class HomeMusicPage extends StatelessWidget {
           onVinyl: onVinyl,
           onSearchQuery: onSearchQuery,
           onSettings: onSettings,
+          onLibrary: onLibrary,
+          onDjPage: onDjPage,
+          onProfile: onProfile,
           recommendations: recommendations,
           recommendedTracks: recommendedTracks,
           personalized: personalized,
