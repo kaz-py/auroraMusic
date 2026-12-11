@@ -154,6 +154,26 @@ void main() {
     expect(chats.single, 'chat de la invitada');
   });
 
+  test('the host tells the server when it blocks or expels a guest', () async {
+    final signaling = _FakeSignaling();
+    final channel = WebRtcJamChannel(
+      signaling: signaling,
+      selfId: 'host',
+      asHost: true,
+      factory: _FakeFactory(),
+    );
+    addTearDown(channel.close);
+    await channel.track();
+
+    await channel.closePeer('guest-1', ban: true);
+    await channel.closePeer('guest-2');
+
+    final kicks = signaling.sent.where((signal) => signal.type == 'kick');
+    expect(kicks.map((signal) => signal.to), ['guest-1', 'guest-2']);
+    expect(kicks.first.data, {'ban': true});
+    expect(kicks.last.data, isNull);
+  });
+
   test('guest connects over signaling and then closes it', () async {
     final signaling = _FakeSignaling();
     final factory = _FakeFactory();

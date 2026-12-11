@@ -142,7 +142,7 @@ class CloudJamTransport implements JamTransport {
 
   @override
   Future<void> kick(String code, String uid, {bool ban = false}) async {
-    await _channel?.closePeer(uid);
+    await _channel?.closePeer(uid, ban: ban);
   }
 
   @override

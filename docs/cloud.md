@@ -257,7 +257,9 @@ code. The DO uses the WebSocket Hibernation API and relays only signaling:
   `from` closes the socket with 1008.
 * `offer`, `answer` and `ice` are sent only to `to` when present; without `to`
   they are broadcast to the other members.
-* Only the host may `kick`; the target receives close code 4003.
+* Only the host may `kick`; the target receives close code 4003. With
+  `data: {"ban": true}` the user is also refused (403) if they try to rejoin
+  while the room lives.
 * `connected` means WebRTC succeeded. The client closes the signaling socket
   and the server drops the membership row.
 * Idle guest sockets are closed after 10 minutes (close code 4001); the host

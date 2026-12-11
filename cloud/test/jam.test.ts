@@ -189,6 +189,32 @@ describe("Jam rooms and signaling", () => {
     host.ws.close();
   });
 
+  it("keeps a blocked guest out but lets an expelled one return", async () => {
+    const code = await createRoom(alice);
+    const host = await connect(alice, code);
+    const blocked = await connect(bob, code);
+    const expelled = await connect(carol, code);
+    const closed = [waitForClose(blocked.ws), waitForClose(expelled.ws)];
+
+    host.ws.send(
+      JSON.stringify({ type: "kick", to: "user_bob", data: { ban: true } }),
+    );
+    host.ws.send(JSON.stringify({ type: "kick", to: "user_carol" }));
+    expect((await closed[0]).code).toBe(4003);
+    expect((await closed[1]).code).toBe(4003);
+
+    const status = async (token: string): Promise<number> =>
+      (
+        await SELF.fetch(
+          `https://aurora.test/jam/rooms/${code}/ws?token=${encodeURIComponent(token)}`,
+          { headers: { Upgrade: "websocket" } },
+        )
+      ).status;
+    expect(await status(bob)).toBe(403);
+    expect(await status(carol)).toBe(101);
+    host.ws.close();
+  });
+
   it("keeps a room alive for as long as its host stays connected", async () => {
     const code = await createRoom(alice);
     const host = await connect(alice, code);

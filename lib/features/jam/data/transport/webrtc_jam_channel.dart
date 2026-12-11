@@ -296,8 +296,23 @@ class WebRtcJamChannel implements JamChannel {
     }
   }
 
-  /// Closes one guest's channel (host kick).
-  Future<void> closePeer(String uid) async {
+  /// Closes one guest's channel (host kick). The server is told too, so a
+  /// blocked guest ([ban]) cannot rejoin with the room code.
+  Future<void> closePeer(String uid, {bool ban = false}) async {
+    if (asHost) {
+      try {
+        await signaling.send(
+          JamSignal(
+            type: 'kick',
+            from: '',
+            to: uid,
+            data: ban ? {'ban': true} : null,
+          ),
+        );
+      } catch (_) {
+        // The guest is dropped locally either way.
+      }
+    }
     _dropPeer(uid, 'Te expulsaron de la Jam.');
   }
 

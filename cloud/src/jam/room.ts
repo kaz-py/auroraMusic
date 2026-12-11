@@ -51,6 +51,19 @@ interface SignalMessage {
   data?: unknown;
 }
 
+function banKey(userId: string): string {
+  return `ban:${userId}`;
+}
+
+/** A `kick` carries `{ban: true}` when the host blocks instead of expelling. */
+function isBan(data: unknown): boolean {
+  return (
+    typeof data === "object" &&
+    data !== null &&
+    (data as Record<string, unknown>).ban === true
+  );
+}
+
 function isSignalType(value: string): value is SignalType {
   return (SIGNAL_TYPES as readonly string[]).includes(value);
 }
@@ -91,6 +104,10 @@ export class JamRoom extends DurableObject<Env> {
     if (room.expiresAt <= now) {
       await this.closeAll(1000, "expired");
       return new Response("expired", { status: 410 });
+    }
+    if (await this.isBanned(userId)) {
+      await removeJamMember(this.env.DB, code, userId);
+      return new Response("banned", { status: 403 });
     }
     if (!(await isRoomMember(this.env.DB, code, userId))) {
       const ensured = await ensureJamMember(this.env.DB, code, userId, now);
@@ -214,7 +231,7 @@ export class JamRoom extends DurableObject<Env> {
       return;
     }
     if (type === "kick") {
-      await this.kick(socket, attachment, room, to);
+      await this.kick(socket, attachment, room, to, isBan(object.data));
       return;
     }
     if (to === undefined) {
@@ -286,6 +303,10 @@ export class JamRoom extends DurableObject<Env> {
     }
   }
 
+  private async isBanned(userId: string): Promise<boolean> {
+    return (await this.ctx.storage.get(banKey(userId))) === true;
+  }
+
   private attachmentOf(socket: WebSocket): SocketAttachment | null {
     const value = socket.deserializeAttachment() as unknown;
     if (typeof value !== "object" || value === null) return null;
@@ -305,6 +326,7 @@ export class JamRoom extends DurableObject<Env> {
     attachment: SocketAttachment,
     room: RoomMeta,
     to: string | undefined,
+    ban: boolean,
   ): Promise<void> {
     if (
       !constantTimeEqual(attachment.userId, room.hostId) ||
@@ -312,6 +334,10 @@ export class JamRoom extends DurableObject<Env> {
     ) {
       this.closeSocket(socket, 1008, "forbidden");
       return;
+    }
+    // A ban outlives the connection: the person cannot come back with the code.
+    if (ban && to !== room.hostId) {
+      await this.ctx.storage.put(banKey(to), true);
     }
     for (const target of this.ctx.getWebSockets()) {
       if (this.attachmentOf(target)?.userId !== to) continue;
