@@ -20,8 +20,8 @@ export const syncQueries = {
         prev_version, prev_data, prev_updated_at)
      SELECT ?1, 1, ?2, ?3, ?4, ?5, NULL, NULL, NULL
      WHERE ?6 = 0
-       AND (SELECT COALESCE(writes, 0) FROM usage_daily
-            WHERE user_id = ?1 AND day = ?7) < ${DAILY_SYNC_SNAPSHOTS}
+       AND COALESCE((SELECT writes FROM usage_daily
+            WHERE user_id = ?1 AND day = ?7), 0) < ${DAILY_SYNC_SNAPSHOTS}
      ON CONFLICT(user_id) DO UPDATE SET
        prev_version = sync_snapshots.version,
        prev_data = sync_snapshots.data,
@@ -32,8 +32,8 @@ export const syncQueries = {
        updated_at = excluded.updated_at,
        device_id = excluded.device_id
      WHERE sync_snapshots.version = ?6
-       AND (SELECT COALESCE(writes, 0) FROM usage_daily
-            WHERE user_id = ?1 AND day = ?7) < ${DAILY_SYNC_SNAPSHOTS}
+       AND COALESCE((SELECT writes FROM usage_daily
+            WHERE user_id = ?1 AND day = ?7), 0) < ${DAILY_SYNC_SNAPSHOTS}
      RETURNING version`,
     "sync_snapshots",
     "usage_daily",
@@ -50,8 +50,8 @@ export const syncQueries = {
          device_id = ?5
      WHERE user_id = ?1
        AND version = ?6
-       AND (SELECT COALESCE(writes, 0) FROM usage_daily
-            WHERE user_id = ?1 AND day = ?7) < ${DAILY_SYNC_SNAPSHOTS}
+       AND COALESCE((SELECT writes FROM usage_daily
+            WHERE user_id = ?1 AND day = ?7), 0) < ${DAILY_SYNC_SNAPSHOTS}
      RETURNING version`,
     "sync_snapshots",
     "usage_daily",
@@ -68,8 +68,8 @@ export const syncQueries = {
          device_id = ?3
      WHERE user_id = ?1
        AND prev_data IS NOT NULL
-       AND (SELECT COALESCE(writes, 0) FROM usage_daily
-            WHERE user_id = ?1 AND day = ?4) < ${DAILY_SYNC_SNAPSHOTS}
+       AND COALESCE((SELECT writes FROM usage_daily
+            WHERE user_id = ?1 AND day = ?4), 0) < ${DAILY_SYNC_SNAPSHOTS}
      RETURNING version`,
     "sync_snapshots",
     "usage_daily",

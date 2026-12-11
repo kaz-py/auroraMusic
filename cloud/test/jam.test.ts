@@ -189,6 +189,31 @@ describe("Jam rooms and signaling", () => {
     host.ws.close();
   });
 
+  it("keeps a room alive for as long as its host stays connected", async () => {
+    const code = await createRoom(alice);
+    const host = await connect(alice, code);
+    const stub = env.JAM_ROOM.get(env.JAM_ROOM.idFromName(code));
+    const nearEnd = Date.now() + 60_000;
+    await env.DB.prepare("UPDATE jam_rooms SET expires_at = ? WHERE code = ?")
+      .bind(nearEnd, code)
+      .run();
+    await runInDurableObject(stub, async (_room, state) => {
+      const meta = (await state.storage.get("room")) as object;
+      await state.storage.put("room", { ...meta, expiresAt: nearEnd });
+    });
+
+    await runDurableObjectAlarm(stub);
+
+    const row = await env.DB.prepare(
+      "SELECT expires_at FROM jam_rooms WHERE code = ?",
+    )
+      .bind(code)
+      .first<{ expires_at: number }>();
+    expect(row?.expires_at).toBeGreaterThan(Date.now() + 90 * 60_000);
+    expect(host.ws.readyState).toBe(WebSocket.OPEN);
+    host.ws.close(1000, "done");
+  });
+
   it("keeps the silent host connected and drops an idle guest", async () => {
     const code = await createRoom(alice);
     const host = await connect(alice, code);
@@ -256,6 +281,12 @@ describe("Jam rooms and signaling", () => {
       error: "limit",
       limit: "rooms_hourly",
     });
+  });
+
+  it("creates the first room of a day that has no usage row yet", async () => {
+    await env.DB.prepare("DELETE FROM usage_daily").run();
+    const response = await api("/jam/rooms", { method: "POST", token: alice });
+    expect(response.status).toBe(201);
   });
 
   it("enforces the daily room budget", async () => {

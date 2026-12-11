@@ -89,6 +89,10 @@ describe("profiles", () => {
       "id",
       "username",
     ]);
+
+    const upper = await api("/users/search?q=ALPHA", { token });
+    expect(upper.status).toBe(200);
+    expect(((await upper.json()) as { users: unknown[] }).users).toHaveLength(2);
   });
 
   it("requires three characters for a search", async () => {

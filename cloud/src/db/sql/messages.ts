@@ -28,8 +28,8 @@ export const messageQueries = {
        WHERE status = 'accepted'
          AND ((from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?))
      )
-     AND (SELECT COALESCE(messages, 0) FROM usage_daily
-          WHERE user_id = ? AND day = ?) < ${DAILY_MESSAGES}`,
+     AND COALESCE((SELECT messages FROM usage_daily
+          WHERE user_id = ? AND day = ?), 0) < ${DAILY_MESSAGES}`,
     ["areFriends"],
     "friend_messages",
     "friend_requests",

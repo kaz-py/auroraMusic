@@ -12,6 +12,8 @@ export const UNAUTHENTICATED_RATE_PER_MINUTE = 20;
 export const ROOMS_RATE_PER_MINUTE = 5;
 
 export const DAILY_MESSAGES = 200;
+/** Most pending friend requests returned by one list call. */
+export const MAX_PENDING_REQUESTS = 100;
 export const DAILY_SYNC_SNAPSHOTS = 20;
 export const DAILY_ROOMS = 20;
 export const ROOMS_PER_HOUR = 5;
@@ -22,7 +24,13 @@ export const MAX_SEARCH_RESULTS = 20;
 
 export const MESSAGE_TTL_MS = 30 * 24 * 60 * 60_000;
 export const JAM_INVITE_TTL_MS = 2 * 60 * 60_000;
+/**
+ * A room has no maximum length: while the host stays connected the expiry is
+ * pushed forward every `JAM_ROOM_RENEW_MS`. Once the host is gone the room
+ * lasts `JAM_ROOM_TTL_MS` more, so the host can still come back.
+ */
 export const JAM_ROOM_TTL_MS = 2 * 60 * 60_000;
+export const JAM_ROOM_RENEW_MS = 30 * 60_000;
 export const JAM_IDLE_SOCKET_MS = 10 * 60_000;
 export const JAM_MAX_SIGNAL_BYTES = 16 * 1024;
 export const USAGE_RETENTION_DAYS = 7;
@@ -124,8 +132,9 @@ export function secondsUntilReset(now: number): number {
   return Math.max(60, Math.ceil((nextMidnight - now) / 1000));
 }
 
-export function dailyLimit(limit: string, now: number): ReturnType<
-  typeof tooManyRequests
-> {
+export function dailyLimit(
+  limit: string,
+  now: number,
+): ReturnType<typeof tooManyRequests> {
   return tooManyRequests(limit, secondsUntilReset(now));
 }

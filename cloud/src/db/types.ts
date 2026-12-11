@@ -17,6 +17,17 @@ export interface FriendRow {
   avatar_url: string | null;
 }
 
+export interface PendingRequestRow {
+  id: string;
+  from_id: string;
+  to_id: string;
+  status: string;
+  created_at: number;
+  other_id: string;
+  other_username: string;
+  other_avatar_url: string | null;
+}
+
 export interface MessageRow {
   id: string;
   from_id: string;

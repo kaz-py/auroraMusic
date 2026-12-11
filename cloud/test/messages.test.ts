@@ -170,6 +170,16 @@ describe("friend messages", () => {
     expect(tooLarge.status).toBe(413);
   });
 
+  it("accepts the first message of a day that has no usage row yet", async () => {
+    await env.DB.prepare("DELETE FROM usage_daily").run();
+    const response = await api("/messages/user_bob", {
+      method: "POST",
+      token: alice,
+      body: { kind: "text", body: "first of the day" },
+    });
+    expect(response.status).toBe(201);
+  });
+
   it("enforces the daily message budget", async () => {
     const day = new Date().toISOString().slice(0, 10);
     await env.DB.prepare(

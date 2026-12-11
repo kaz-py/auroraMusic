@@ -43,6 +43,9 @@ abstract class FriendsData {
   });
 }
 
+/// The Worker rejects shorter user searches.
+const minSearchLength = 3;
+
 /// Worker-backed [FriendsData].
 ///
 /// Pending requests use `GET /friends/requests`. Messages are fetched per
@@ -93,14 +96,14 @@ class CloudFriendsData implements FriendsData {
     required String excludeId,
     int limit = 20,
   }) async {
-    final json = await api.getJson(
-      '/users/search',
-      query: {'q': prefix.trim()},
-    );
+    // The Worker only accepts lowercase names of at least three characters.
+    final query = prefix.trim().toLowerCase();
+    if (query.length < minSearchLength) return const [];
+    final json = await api.getJson('/users/search', query: {'q': query});
     final users = (json['users'] as List?)?.whereType<Map>() ?? const [];
     return [
       for (final user in users)
-        if (user['user_id'] is String && user['user_id'] != excludeId)
+        if (user['id'] is String && user['id'] != excludeId)
           _cacheProfile(user),
     ].take(limit).toList();
   }

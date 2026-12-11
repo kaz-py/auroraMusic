@@ -5,7 +5,7 @@ import type { RouteDef } from "../router";
 import { isUsername } from "../validation";
 
 async function searchUsers(context: RequestContext): Promise<Response> {
-  const query = context.url.searchParams.get("q");
+  const query = context.url.searchParams.get("q")?.toLowerCase() ?? null;
   if (query === null || !isUsername(query)) {
     throw badRequest("invalid_query");
   }

@@ -10,7 +10,7 @@ extension JamServiceCommands on JamService {
   /// Validates and dispatches one frame received from a guest socket.
   void receiveCommand(String id, Object? message) {
     try {
-      if (!isHost || invite == null || !invite!.expiresAt.isAfter(clock())) {
+      if (!isHost || invite == null || !invite!.isValidAt(clock())) {
         return;
       }
       _takeRequest(id);

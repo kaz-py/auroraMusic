@@ -147,7 +147,8 @@ rejected. JSON bodies are capped at 64 KiB. `GET/PUT /sync/snapshot` use an
 | PUT | `/me` | upsert `{username, avatar_url?}` |
 | GET | `/users/search?q=` | username prefix, min 3 chars, max 20, public fields |
 | GET | `/friends` | accepted friends |
-| POST | `/friends/requests` | `{username}`, creates a pending request |
+| GET | `/friends/requests` | pending requests in both directions, with the other person's profile |
+| POST | `/friends/requests` | `{username}`, creates a pending request; whoever declined may ask again |
 | POST | `/friends/requests/:id/accept` | recipient only |
 | POST | `/friends/requests/:id/decline` | recipient only |
 | DELETE | `/friends/requests/:id` | either participant (cancel/decline/unfriend) |
@@ -249,7 +250,9 @@ code. The DO uses the WebSocket Hibernation API and relays only signaling:
 { "type": "offer|answer|ice|join|leave|kick|connected", "from": "...", "to": "...", "data": {} }
 ```
 
-* Maximum 16 KiB per message, 15 members per room, 2 hours per room.
+* Maximum 16 KiB per message and 15 members per room. A room has no maximum
+  length: while the host is connected its expiry is renewed every 30 minutes,
+  and once the host is gone it lasts 2 more hours.
 * `from` is always replaced with the authenticated user id; a mismatching
   `from` closes the socket with 1008.
 * `offer`, `answer` and `ice` are sent only to `to` when present; without `to`
@@ -257,8 +260,8 @@ code. The DO uses the WebSocket Hibernation API and relays only signaling:
 * Only the host may `kick`; the target receives close code 4003.
 * `connected` means WebRTC succeeded. The client closes the signaling socket
   and the server drops the membership row.
-* Idle sockets are closed after 10 minutes (close code 4001); an alarm also
-  closes everything when the 2-hour room expires.
+* Idle guest sockets are closed after 10 minutes (close code 4001); the host
+  is never timed out. An alarm closes everything when the room has expired.
 * The DO never sees audio, media keys or playback state. Host/queue state stays
   on the clients, as with the LAN Jam.
 

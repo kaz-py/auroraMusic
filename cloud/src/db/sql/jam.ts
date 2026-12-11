@@ -1,8 +1,4 @@
-import {
-  DAILY_ROOMS,
-  MAX_JAM_MEMBERS,
-  ROOMS_PER_HOUR,
-} from "../../limits";
+import { DAILY_ROOMS, MAX_JAM_MEMBERS, ROOMS_PER_HOUR } from "../../limits";
 import { checked, maintenance, owner, type QueryDef } from "../defs";
 
 export const jamQueries = {
@@ -24,8 +20,8 @@ export const jamQueries = {
      SELECT ?, ?, ?, ?, ?
      WHERE (SELECT COUNT(*) FROM jam_rooms
             WHERE host_id = ? AND created_at > ?) < ${ROOMS_PER_HOUR}
-       AND (SELECT COALESCE(rooms, 0) FROM usage_daily
-            WHERE user_id = ? AND day = ?) < ${DAILY_ROOMS}`,
+       AND COALESCE((SELECT rooms FROM usage_daily
+            WHERE user_id = ? AND day = ?), 0) < ${DAILY_ROOMS}`,
     "jam_rooms",
     "usage_daily",
   ),
@@ -57,9 +53,14 @@ export const jamQueries = {
     `DELETE FROM jam_rooms WHERE code = ? AND host_id = ?`,
     "jam_rooms",
   ),
+  jamRoomRenew: owner(
+    `UPDATE jam_rooms SET expires_at = ?
+     WHERE code = ? AND host_id = ? AND expires_at > ?`,
+    "jam_rooms",
+  ),
   jamRoomExpired: maintenance(
     `DELETE FROM jam_rooms WHERE expires_at <= ?`,
-    "Jam rooms expire 2 hours after creation.",
+    "Jam rooms expire 2 hours after the host was last connected.",
     "jam_rooms",
   ),
 } satisfies Record<string, QueryDef>;

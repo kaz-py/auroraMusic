@@ -11,10 +11,7 @@ export async function loadJamRoom(
   db: D1Database,
   code: string,
 ): Promise<JamRoomRow | null> {
-  return await db
-    .prepare(SQL.jamRoomGet.sql)
-    .bind(code)
-    .first<JamRoomRow>();
+  return await db.prepare(SQL.jamRoomGet.sql).bind(code).first<JamRoomRow>();
 }
 
 export async function countJamMembers(
@@ -46,8 +43,20 @@ export async function removeJamMember(
   code: string,
   userId: string,
 ): Promise<void> {
-  await db
-    .prepare(SQL.jamMemberDelete.sql)
-    .bind(code, userId)
+  await db.prepare(SQL.jamMemberDelete.sql).bind(code, userId).run();
+}
+
+/** Pushes the expiry forward; false when the room is gone or already expired. */
+export async function renewJamRoom(
+  db: D1Database,
+  code: string,
+  hostId: string,
+  expiresAt: number,
+  now: number,
+): Promise<boolean> {
+  const result = await db
+    .prepare(SQL.jamRoomRenew.sql)
+    .bind(expiresAt, code, hostId, now)
     .run();
+  return changesOf(result) > 0;
 }

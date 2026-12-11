@@ -66,6 +66,47 @@ describe("friends", () => {
     expect(fromBob.friends.map((friend) => friend.username)).toEqual(["alice"]);
   });
 
+  it("lists pending requests in both directions with the other profile", async () => {
+    const sent = await requestFriend(alice, "bob");
+    const received = await requestFriend(carol, "alice");
+    const read = async (token: string) =>
+      ((await (await api("/friends/requests", { token })).json()) as {
+        requests: { id: string; other_username: string; status: string }[];
+      }).requests;
+
+    const forAlice = await read(alice);
+    expect(forAlice.map((row) => [row.id, row.other_username])).toEqual(
+      expect.arrayContaining([
+        [sent, "bob"],
+        [received, "carol"],
+      ]),
+    );
+    expect(forAlice.every((row) => row.status === "pending")).toBe(true);
+    expect((await read(bob)).map((row) => row.other_username)).toEqual(["alice"]);
+
+    await api(`/friends/requests/${sent}/accept`, { method: "POST", token: bob });
+    expect((await read(bob)).length).toBe(0);
+  });
+
+  it("lets whoever declined ask again, but not the one declined", async () => {
+    const id = await requestFriend(alice, "bob");
+    await api(`/friends/requests/${id}/decline`, { method: "POST", token: bob });
+
+    const again = await api("/friends/requests", {
+      method: "POST",
+      token: alice,
+      body: { username: "bob" },
+    });
+    expect(again.status).toBe(409);
+
+    const fromBob = await api("/friends/requests", {
+      method: "POST",
+      token: bob,
+      body: { username: "alice" },
+    });
+    expect(fromBob.status).toBe(201);
+  });
+
   it("only the recipient can accept or decline", async () => {
     const id = await requestFriend(alice, "bob");
     const bySender = await api(`/friends/requests/${id}/accept`, {

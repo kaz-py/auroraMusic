@@ -134,6 +134,12 @@ describe("snapshot sync", () => {
     expect(missingMatch.status).toBe(400);
   });
 
+  it("accepts the first snapshot of a day that has no usage row yet", async () => {
+    await env.DB.prepare("DELETE FROM usage_daily").run();
+    const response = await put(alice, 0, payload("data"));
+    expect(response.status).toBe(200);
+  });
+
   it("enforces the daily snapshot write budget", async () => {
     const day = new Date().toISOString().slice(0, 10);
     await env.DB.prepare(

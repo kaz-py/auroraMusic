@@ -5,7 +5,7 @@ import {
   isForeignKeyViolation,
   isUniqueViolation,
 } from "../shared";
-import type { FriendRow } from "../types";
+import type { FriendRow, PendingRequestRow } from "../types";
 import type { ProfilesDb } from "./profiles";
 import type { UsageQueries } from "./usage";
 
@@ -27,6 +27,14 @@ export class FriendsDb {
     return result.results;
   }
 
+  async pending(): Promise<PendingRequestRow[]> {
+    const result = await this.db
+      .prepare(SQL.friendRequestPending.sql)
+      .bind(this.userId, this.userId, this.userId)
+      .all<PendingRequestRow>();
+    return result.results;
+  }
+
   async request(
     username: string,
     now: number,
@@ -38,6 +46,10 @@ export class FriendsDb {
     const id = crypto.randomUUID();
     try {
       await this.db.batch([
+        // Whoever declined may ask again; the one who was declined may not.
+        this.db
+          .prepare(SQL.friendRequestClearDeclined.sql)
+          .bind(target.user_id, this.userId),
         this.db
           .prepare(SQL.friendRequestInsert.sql)
           .bind(id, this.userId, target.user_id, now),

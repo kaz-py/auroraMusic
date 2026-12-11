@@ -67,7 +67,7 @@ extension JamServiceJoin on JamService {
 
   Future<void> reconnect() async {
     final session = invite;
-    if (session == null || !session.expiresAt.isAfter(clock())) {
+    if (session == null || !session.isValidAt(clock())) {
       throw const JamException(
         'La invitación de Jam venció. Solicita un QR nuevo.',
       );

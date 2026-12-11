@@ -146,6 +146,10 @@ class JamInvite {
   final String accessToken;
   final DateTime expiresAt;
   bool get isRemote => port == 0;
+
+  /// Online rooms have no maximum length (the Worker renews them while the
+  /// host is connected); only a local QR invite expires.
+  bool isValidAt(DateTime now) => isRemote || expiresAt.isAfter(now);
   String get code => sessionId;
   String get endpoint => isRemote ? sessionId : '$address:$port';
   String encode() => isRemote

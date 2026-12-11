@@ -7,10 +7,13 @@ import {
   ensureJamMember,
   loadJamRoom,
   removeJamMember,
+  renewJamRoom,
 } from "../db/room_state";
 import {
   JAM_IDLE_SOCKET_MS,
   JAM_MAX_SIGNAL_BYTES,
+  JAM_ROOM_RENEW_MS,
+  JAM_ROOM_TTL_MS,
 } from "../limits";
 import { isSafeId } from "../validation";
 
@@ -141,7 +144,11 @@ export class JamRoom extends DurableObject<Env> {
       this.closeSocket(socket, 1008, "invalid_json");
       return;
     }
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    if (
+      typeof parsed !== "object" ||
+      parsed === null ||
+      Array.isArray(parsed)
+    ) {
       this.closeSocket(socket, 1008, "invalid_message");
       return;
     }
@@ -157,7 +164,10 @@ export class JamRoom extends DurableObject<Env> {
       return;
     }
     const type = object.type;
-    if (object.to !== undefined && (typeof object.to !== "string" || !isSafeId(object.to))) {
+    if (
+      object.to !== undefined &&
+      (typeof object.to !== "string" || !isSafeId(object.to))
+    ) {
       this.closeSocket(socket, 1008, "invalid_to");
       return;
     }
@@ -218,10 +228,7 @@ export class JamRoom extends DurableObject<Env> {
     const attachment = this.attachmentOf(socket);
     if (attachment === null) return;
     await removeJamMember(this.env.DB, attachment.code, attachment.userId);
-    this.broadcast(
-      { type: "leave", from: attachment.userId },
-      socket,
-    );
+    this.broadcast({ type: "leave", from: attachment.userId }, socket);
   }
 
   async webSocketError(socket: WebSocket): Promise<void> {
@@ -236,19 +243,34 @@ export class JamRoom extends DurableObject<Env> {
     const room = await this.ctx.storage.get<RoomMeta>("room");
     if (!room) return;
     const now = Date.now();
+    const hostOnline = this.ctx
+      .getWebSockets()
+      .some((socket) => this.attachmentOf(socket)?.userId === room.hostId);
+    // No maximum length: a connected host keeps the room alive.
+    if (hostOnline) {
+      const renewed = now + JAM_ROOM_TTL_MS;
+      if (
+        await renewJamRoom(this.env.DB, room.code, room.hostId, renewed, now)
+      ) {
+        room.expiresAt = renewed;
+        await this.ctx.storage.put("room", room);
+      }
+    }
     if (now >= room.expiresAt) {
       await this.closeAll(1000, "expired");
       await this.ctx.storage.delete("room");
       return;
     }
-    let next = room.expiresAt;
+    let next = hostOnline
+      ? Math.min(room.expiresAt, now + JAM_ROOM_RENEW_MS)
+      : room.expiresAt;
     for (const socket of this.ctx.getWebSockets()) {
       const attachment = this.attachmentOf(socket);
       if (attachment === null) {
         this.closeSocket(socket, 1011, "missing_state");
         continue;
       }
-      // The host stays silent until a guest joins; the room TTL bounds it.
+      // The host stays silent until a guest joins; it is never timed out.
       if (attachment.userId === room.hostId) continue;
       const deadline = attachment.seenAt + JAM_IDLE_SOCKET_MS;
       if (now >= deadline) {
@@ -284,7 +306,10 @@ export class JamRoom extends DurableObject<Env> {
     room: RoomMeta,
     to: string | undefined,
   ): Promise<void> {
-    if (!constantTimeEqual(attachment.userId, room.hostId) || to === undefined) {
+    if (
+      !constantTimeEqual(attachment.userId, room.hostId) ||
+      to === undefined
+    ) {
       this.closeSocket(socket, 1008, "forbidden");
       return;
     }
@@ -293,10 +318,7 @@ export class JamRoom extends DurableObject<Env> {
       this.closeSocket(target, 4003, "kicked");
     }
     await removeJamMember(this.env.DB, attachment.code, to);
-    this.broadcast(
-      { type: "kick", from: attachment.userId, to },
-      socket,
-    );
+    this.broadcast({ type: "kick", from: attachment.userId, to }, socket);
   }
 
   private async drop(
@@ -322,7 +344,11 @@ export class JamRoom extends DurableObject<Env> {
     }
   }
 
-  private sendTo(userId: string, message: SignalMessage, except: WebSocket): void {
+  private sendTo(
+    userId: string,
+    message: SignalMessage,
+    except: WebSocket,
+  ): void {
     const text = JSON.stringify(message);
     for (const socket of this.ctx.getWebSockets()) {
       if (socket === except) continue;

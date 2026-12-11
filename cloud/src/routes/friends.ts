@@ -20,6 +20,10 @@ async function listFriends(context: RequestContext): Promise<Response> {
   });
 }
 
+async function listRequests(context: RequestContext): Promise<Response> {
+  return json({ requests: await context.db.friends.pending() });
+}
+
 async function createRequest(context: RequestContext): Promise<Response> {
   const body = asObject(await readJson(context.request, BODY_LIMIT_BYTES));
   rejectUnknownKeys(body, ["username"]);
@@ -63,6 +67,7 @@ async function deleteFriend(context: RequestContext): Promise<Response> {
 
 export const friendRoutes: RouteDef[] = [
   { method: "GET", path: "/friends", handler: listFriends },
+  { method: "GET", path: "/friends/requests", handler: listRequests },
   { method: "POST", path: "/friends/requests", handler: createRequest },
   {
     method: "POST",
