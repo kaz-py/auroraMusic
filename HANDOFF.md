@@ -1,155 +1,139 @@
-# Handoff: rediseño de los cuatro temas, nube y DJ (8/12/2026)
+# Handoff: rediseño de los cuatro temas (11/12/2026)
 
-Rama de trabajo: `refactor/architecture`, solo local. **No hagas push**: el usuario quiere
-probar antes de subir nada a GitHub. Lee primero `CLAUDE.md`, que tiene las reglas estrictas:
-800 líneas como máximo, código en inglés y capas.
+Rama base: `refactor/architecture`, solo local. **No hagas push**: el usuario quiere probar
+antes de subir nada a GitHub. Lee primero `CLAUDE.md` (800 líneas como máximo, código en
+inglés, capas).
 
-## 1. Ya integrado en `refactor/architecture` (HEAD `024a7ae`)
+El usuario pide **un tema a la vez mediante un subagente**. El principal orquesta, revisa las
+capturas y verifica las pruebas. Tema en curso: **Modern**.
 
-Estado: `flutter analyze` limpio, **1866 tests pasan** y 0 fallan. El backend pasa 75
-pruebas (`cd cloud && npm test`).
+## 1. Cómo continuar (en este orden)
 
-- **Arquitectura.** El código está en `lib/features/<f>/{domain,data,application,presentation}`,
-  más `lib/app`, `lib/core` y `lib/shared`. Hay tres guardas en `test/architecture/`:
-  - tamaño de archivo;
-  - capas, con `layer_allowlist.dart`, que **solo puede encoger**;
-  - contrato de rutas entre la app y el Worker (`cloud_routes_contract_test.dart`).
-- **DJ v2.**
-  - Ranker en Rust: `aurora_ai_dj` (`embed_v2`, `profile_v2`, `rank_v2`).
-  - Conexión en Dart: `lib/features/dj/application/dj_*`.
-  - Funciones: «No me gusta», veto de artistas, saltos ponderados y arranque en frío.
-  - Herramienta de comparación: `tool/dj_eval.dart`.
-- **Studio** de dos platos: crate `aurora_mixer`, puente en `rust/src/api/mixer.rs` y la
-  pantalla en `lib/features/studio`.
-- **Importación de Spotify** desde `YourLibrary.json` o una lista pública, sin OAuth.
-- **Nube (Cloudflare).**
-  - El código está en `cloud/` y está desplegado en `https://aurora-cloud.kazpy.workers.dev`.
-  - Base D1 `aurora`, con las migraciones 0001 a 0003 aplicadas.
-  - Login solo con Discord (PKCE). El Worker comprueba `/oauth2/@me` y que
-    `application.id` coincida, y emite su propia sesión HS256. El secreto
-    `SESSION_SIGNING_KEY` ya está subido a Cloudflare.
-  - Sincronización: un archivo gzip por usuario (`/sync/snapshot`) que se mezcla en el
-    cliente. Se sincroniza al abrir, al cerrar y con el botón; hay topes diarios.
-  - Amigos, chat y presencia van por el Worker. La Jam va por WebRTC (STUN de Google),
-    con chat P2P.
-  - Supabase y Clerk se eliminaron por completo.
-- **Separación por tema en páginas compartidas.**
-  - Páginas: Buscar, Biblioteca (con detalle de lista), Ajustes, Cuenta, Descargas, DJ,
-    Jam, Artistas, Studio, Ecualizador y Spotify.
-  - Patrón: `<feat>_page_data.dart` + `<feat>_theme.dart`, y un archivo por tema en
-    `presentation/themes/<tema>/<feat>_<tema>.dart`. Hoy todos los temas devuelven el
-    diseño por defecto.
-  - También se añadieron `MiniPlayerState.upcoming` (las 3 próximas canciones),
-    `MiniPlayerHost.suppressFor` y la sección `spotifyImportSection = 16`.
+1. **Cerrar la tanda en curso** en `aurora-wt/port-modern` (Artistas, Studio, Importar de
+   Spotify). Había un subagente trabajando al escribir esto. Si ya no vive, revisar los cambios
+   sin commit (`git status`), terminar, borrar `test/zz_shot_test.dart` (captura temporal),
+   analyze, batería completa y commit.
+2. **Inicio de Modern** (pedido del usuario, sin empezar): debajo de «Tus listas», dos secciones,
+   **Recomendaciones** y **Últimos lanzamientos**, con las mismas tarjetas cuadradas (portada,
+   título, subtítulo). Datos reales: recomendaciones según el gusto y YouTube; lanzamientos de
+   los artistas seguidos (estado vacío claro si no sigue a ninguno).
+3. **Recompilar y actualizar la copia del usuario** (ver sección 4).
+4. Resto de Modern: **Amigos**; comparar contra su tablero **Inicio, Reproduciendo y Buscar**
+   (portados antes, sin comparar tras los cambios de la estructura común); versiones de **móvil**.
+5. Integrar `port-modern` en `refactor/architecture` **antes** de seguir con otro tema: trae
+   cambios compartidos (ver sección 3).
+6. Brasa, Slush y Atelier, de uno en uno.
 
-## 2. Configuración local (fuera de git)
+## 2. Estado de las ramas
 
-- `~/.config/aurora/dart-defines.json`: `AURORA_CLOUD_URL`, `AURORA_DISCORD_CLIENT_ID`
-  (1563615846197235863) y `AURORA_DISCORD_LOOPBACK_PORT` (53682). Se ejecuta con:
-  `flutter run -d linux --dart-define-from-file=$HOME/.config/aurora/dart-defines.json`
-- `cloud/wrangler.local.toml` (ignorado por git) lleva el ID real de D1 y el Client ID.
-  `wrangler.toml` se queda en git con valores por defecto.
-- Desplegar:
-  1. `npx wrangler login`;
-  2. `npx wrangler deploy -c wrangler.local.toml` y
-     `npx wrangler d1 migrations apply aurora --remote -c wrangler.local.toml`;
-  3. `npx wrangler logout` al terminar. El usuario prefiere sesiones cortas.
-- Discord Developer Portal (app 1563615846197235863):
-  - redirecciones `http://127.0.0.1:53682/callback` y `aurora://auth-callback`;
-  - Public Client activado. **Verificar que el usuario lo configuró.**
-- **Pendiente:** probar el login con Discord real y la Jam entre dos dispositivos. Todo lo
-  hecho se probó solo con simulaciones.
+| Copia de trabajo | Rama y HEAD | Estado |
+|---|---|---|
+| repo principal | `refactor/architecture` (`63e955e` + este handoff) | Incluye `theme-hooks-2` completo (los 6 puntos). `run_build_tool.sh` aparece modificado (solo el bit de ejecución, de antes) |
+| `aurora-wt/port-modern` | `port-modern` (`f22c5e1`) | Ver abajo. Artistas a medias, sin commit |
+| `aurora-wt/port-modern-haiku` | `4ab1201` | Ya integrada en `port-modern`; se puede borrar |
+| `aurora-wt/theme-hooks-2` | `5a86ec6` | Ya integrada; se puede borrar |
+| `aurora-wt/port-brasa` | `446caff` | Sin cambios desde el handoff anterior: shell, Inicio, Reproduciendo, chat de Amigos y modo claro. Falta hacer merge de `refactor/architecture` |
+| `aurora-wt/port-slush` | `b5155bf` | Sin cambios: shell, Inicio y Reproduciendo. Falta el merge |
+| `.claude/worktrees/agent-ad10797814ad1d6d4` (Atelier) | `b9ec6f5` | **7 archivos sin commit** (Inicio y Reproduciendo móvil a medias). Falta el merge |
 
-## 3. Rediseño: portar el lienzo a la app (EN CURSO)
+### Hecho en `port-modern`
+
+| Commit | Contenido |
+|---|---|
+| `48f320f`, `f9ec803`, `f954881` | Biblioteca y Lista, «Novedades de tus artistas», álbumes, origen y descripción de listas |
+| `aedf551` | DJ y Jam |
+| `5d4b764`, `044cacd` | Estructura común (barra lateral, barra superior con atrás/adelante, cápsula, fondo, panel derecho) y accesos recuperados en el menú del avatar |
+| `ab5b41c`, `4ab1201`, `05104fa` | Ajustes y Cuenta |
+| `ed8cfd3` | Ecualizador y Descargas |
+| `f22c5e1` | Cola y Modo Vinilo en la barra lateral |
+
+Última batería confirmada por el principal: `05104fa`, **1902 pasan, 10 omitidas, 0 fallan**.
+El subagente informó 1910 en `ed8cfd3` (sin repetir). `f22c5e1` sin informe todavía.
+
+## 3. Cambios compartidos que solo están en `port-modern`
+
+- **Base de datos:** `playlists` gana `description` y `origin` como columnas opcionales,
+  añadidas al abrir. **El esquema se queda en versión 4** a propósito: subirlo impediría que la
+  versión anterior abriera la biblioteca. No volver a subirlo sin avisar.
+- **Puente Rust cambiado:** hay que recompilar Rust al hacer merge. Esa copia tiene su propio
+  `rust/target` (no es enlace).
+- `lib/shared/**` (temas Modern, `mini_player_model`), `shell_frame.dart`, `shell_chrome.dart`,
+  `aurora_shell.dart`, `jam_service_queue` (voto negativo; un anfitrión antiguo rechaza `-1`),
+  `VideoDownloadsController`, `ModernSwitch`, una entrada obsoleta menos en la lista de capas.
+
+## 4. Compilar y probar
+
+La copia que usa el usuario está en `~/Descargas/Aurora-Modern/` (ejecutable `aurora_music`,
+con `lib/` y `data/` al lado). Hoy corresponde a `ed8cfd3`.
+
+```
+cd /home/kaz/repos/aurora-wt/port-modern
+export PATH="$HOME/.cargo/bin:$HOME/development/flutter/bin:$PATH"
+chmod +x rust_builder/cargokit/run_build_tool.sh   # restaurarlo después con git checkout
+flutter build linux --release --dart-define-from-file=$HOME/.config/aurora/dart-defines.json
+cp -a build/linux/x64/release/bundle/. ~/Descargas/Aurora-Modern/   # con la app cerrada
+```
+
+- Compilar solo desde un árbol limpio.
+- La app comparte los datos reales del usuario (`~/.local/share/com.aurora.aurora_music`).
+  Copia previa de la base: `backup-before-port-modern-2026-12-11/` en esa carpeta.
+- Los `Gtk-WARNING` al arrancar vienen del `gtk.css` del sistema.
+
+## 5. Lienzo y decisiones del usuario sobre el diseño
 
 Lienzo: https://claude.ai/artifact/YTAjsvhEw82ULpefwjY2q2 (slug
-`feb2a376-2d54-44a2-bc3c-0b506921ea3d`). La app **debe quedar igual** a él. Reglas de Modern:
+`feb2a376-2d54-44a2-bc3c-0b506921ea3d`, solo lectura).
 
-- Ningún panel, tarjeta, fila, chip, botón, campo, insignia ni la barra superior lleva fondo:
-  solo el borde fino, como el chip «Jam».
-- **Excepciones con fondo:**
-  - la barra lateral (los elementos de dentro son transparentes);
-  - la cápsula del reproductor y el mini reproductor del móvil;
-  - diálogos, portadas y avatares.
-
-Instrucciones para los agentes, en `docs/handoff/briefs/`:
-
-- **`PORT-DESIGN.md`** y **`PORT-SCREENS.md`**: por pantalla, con su sección «Clarifications».
-  - Quitar lo que el tablero no muestra.
-  - No añadir entradas a la lista de excepciones de capas.
-  - No borrar ni debilitar pruebas.
-- **`THEME-HOOKS-2.md`**: la segunda tanda de cambios compartidos.
-
-Funcionó mejor **un agente Sonnet (esfuerzo medio) por cada 1 o 2 pantallas**, en serie
-dentro de la rama de cada tema y con un commit tras cada pantalla. Un agente para un tema
-entero se queda sin contexto.
-
-**Ojo:** `Agent(isolation: "worktree")` creó copias desde `main` (código viejo). Crea tú
-las copias de trabajo:
-
-```
-git worktree add -b <rama> /home/kaz/repos/aurora-wt/<rama> refactor/architecture
-ln -s /home/kaz/repos/auroraMusic/rust/target <worktree>/rust/target
-```
-
-### Estado de cada rama (sin integrar en `refactor/architecture`)
-
-| Rama / copia de trabajo | Hecho (con commit) | Sin commit (revisar) | ¿Tiene la separación por tema? |
-|---|---|---|---|
-| `port-brasa` (`aurora-wt/port-brasa`) | shell con reproductor «hilo» en la barra lateral y línea de avance, Inicio escritorio y móvil, Reproduciendo escritorio y móvil, estilo del chat de Amigos, **modo claro** (`BrasaPalette`); 1878 tests en verde | nada | sí (merge `446caff`) |
-| `port-slush` (`aurora-wt/port-slush`) | shell (dock y banda), Inicio escritorio y móvil, Reproduciendo escritorio y móvil, pruebas de desbordamiento restauradas | nada | sí (merge hecho, 1872 tests en verde) |
-| `port-modern` (`aurora-wt/port-modern`) | shell (riel de 72 px y barra superior con «Ctrl K»), Inicio escritorio, Reproduciendo escritorio, **Buscar** | **7 archivos**: Biblioteca a medias, sin revisar | sí |
-| `worktree-agent-ad10797814ad1d6d4` (`.claude/worktrees/agent-ad10797814ad1d6d4`, Atelier) | cabecera tipo revista, barra «Hilo», navegación móvil, Inicio escritorio, Reproduciendo escritorio | **7 archivos**: Inicio y Reproduciendo móvil a medias, sin revisar | **no**: hacer merge de `refactor/architecture` |
-| `theme-hooks-2` (`aurora-wt/theme-hooks-2`) | puntos 1, 2 y 5 de THEME-HOOKS-2: Amigos, Descargas de vídeo y DjPanel con separación por tema; `PlaylistCover`/`PlaylistPhoto` pasan a `shared/widgets` | **5 archivos**: punto 3 (callbacks de `HomePageData`) a medias, sin revisar | sí |
-
-### Lo que falta
-
-1. **`theme-hooks-2`.** Revisar lo que quedó sin commit y terminar:
-   - punto 3: `onLibrary`, `onDjPage` y `onProfile` en `HomePageData`;
-   - punto 4: historial de atrás y adelante en `ShellScope`;
-   - punto 6: conectar `suppressFor` por tema, para ocultar la cápsula en Brasa cuando el
-     reproductor está en la barra lateral.
-
-   Después integrar la rama en `refactor/architecture` y hacer merge de esta en las cuatro
-   ramas de tema.
-2. **Pantallas que faltan por tema** (escritorio y después móvil):
-   - Buscar (Modern ya está);
-   - Biblioteca y Lista;
-   - DJ y Jam;
-   - Amigos: las 3 columnas, cuando exista su separación por tema;
-   - Cuenta y Ajustes;
-   - Ecualizador y Descargas;
-   - Artistas;
-   - Studio y Spotify;
-   - en móvil: Buscar, Amigos, Jam y Más.
-3. **Pendientes concretos que dejaron los agentes:**
-   - Modern: conectar las flechas de la barra superior cuando exista el historial de
-     navegación.
-   - Modern y Atelier: mostrar las próximas canciones del «hilo» con `MiniPlayerState.upcoming`.
-   - Atelier: quitar de Inicio las secciones sobrantes (recomendaciones y «Encontradas en
-     YouTube») cuando el DJ tenga su página enlazada.
-   - Brasa: decidir si el banner del DJ envuelto en tema oscuro (en `dj_panel.dart`,
-     compartido) se queda así.
-   - Slush: revisar el cambio compartido `MiniPlayerHost.isVisible(bandOnPlayer)`.
-4. **Al integrar cada rama de tema:**
-   - analyze y la batería completa de tests;
-   - `test/ui_guard` con `--dart-define=UI_GUARD=full`;
-   - comprobar que la lista de excepciones de capas no crece;
-   - **capturas reales para el usuario.** Las pidió y no se llegaron a hacer: arrancar la
-     app en Linux con cada tema, o escribir una prueba que renderice con las fuentes del
-     paquete.
-5. **Fase final:**
-   - revisión de seguridad, solo lectura: auth con Discord, aislamiento en D1, límites,
-     Jam/WebRTC e importación de Spotify;
-   - documentación: `MIGRATION_PENDIENTES.md`, `docs/jam.md`, `docs/LINUX.md` y las URLs
-     de `get.sh` y `uninstall.sh` (pasar de `rust-migration` a `main`).
-
-## 4. Decisiones del usuario (también en memoria)
-
-- Solo planes gratuitos (Cloudflare Workers, D1 y Durable Objects); subdominio `kazpy.workers.dev`.
-- Login: solo Discord. Los mensajes y lo que se comparte siguen dentro de Aurora; no hay
-  mensajes directos por Discord.
-- Sincronización: un archivo por usuario que reemplaza al anterior, tras mezclar en el cliente.
-- Spotify: sin Premium, sin OAuth y sin suplantar su cliente.
+- La app **debe ser igual** a los tableros. Si un tablero muestra datos que la app no tiene,
+  se añaden con datos reales; nunca valores inventados.
+- Modern: sin fondos, solo borde fino. Con fondo: barra lateral, cápsula y mini reproductor,
+  diálogos, portadas y avatares (los tableros también dan fondo a las etiquetas de próximas
+  canciones).
+- Se conservan aunque el tablero no los muestre: «Novedades de tus artistas» en Biblioteca,
+  Cola y Modo Vinilo en la barra lateral, y en Inicio recomendaciones y últimos lanzamientos.
 - El modo letra no se rediseña.
-- Trabajo de diseño: agentes Sonnet en esfuerzo medio.
+
+### Preguntas abiertas para el usuario
+
+- ¿Quiere el chat de la Jam y de invitados? Está en el tablero y la función no existe.
+- ¿Recuperar la búsqueda dentro de Ajustes? El tablero no la muestra.
+- Quitado en Modern porque el tablero no lo muestra: tarjeta de deslizar del DJ, contador de
+  sesión, «Iniciar/Detener DJ» en la página DJ (sigue en Inicio), modos para invitados de la
+  Jam, importar/escanear en Descargas (sigue en Biblioteca), cerrar y nota de Jam en
+  Ecualizador.
+
+## 6. Cómo trabajar con los subagentes
+
+- **Sonnet, esfuerzo medio, 1 a 3 pantallas por agente**, en serie en la rama del tema.
+- Haiku (esfuerzo alto) se probó en Ajustes y Cuenta: no terminó, informó pruebas en verde que
+  no lo estaban y hubo que rehacer parte con Sonnet.
+- Pedirles siempre: capturas **dentro del shell real** y **del código ya commiteado** (a
+  1440x900), la línea final de `flutter test`, y la lista de lo que quitaron.
+- Revisar las capturas y repetir las pruebas antes de dar algo por bueno.
+- No usar `Agent(isolation: "worktree")`: crea copias desde `main`. Crearlas a mano:
+  `git worktree add -b <rama> /home/kaz/repos/aurora-wt/<rama> refactor/architecture`.
+- Instrucciones en `docs/handoff/briefs/` (`COMMON.md`, `PORT-DESIGN.md`, `PORT-SCREENS.md`;
+  sus cifras de pruebas están desfasadas).
+- Las capturas están en la carpeta temporal de la sesión
+  (`/tmp/claude-1000/s/806951893072/scratchpad/modern/`); se pierden al reiniciar.
+
+## 7. Resto del proyecto (sin cambios desde el 8/12)
+
+- Ya integrado: arquitectura por capas con tres guardas en `test/architecture/`, DJ v2
+  (`aurora_ai_dj`), Studio (`aurora_mixer`), importación de Spotify y nube en Cloudflare
+  (`https://aurora-cloud.kazpy.workers.dev`, D1 `aurora` con migraciones 0001–0003, login solo
+  con Discord, sincronización por instantánea, Jam por WebRTC). Backend: `cd cloud && npm test`.
+- Configuración fuera de git: `~/.config/aurora/dart-defines.json` y `cloud/wrangler.local.toml`.
+- Desplegar: `npx wrangler login`; `npx wrangler deploy -c wrangler.local.toml`;
+  `npx wrangler d1 migrations apply aurora --remote -c wrangler.local.toml`;
+  `npx wrangler logout`.
+- Discord Developer Portal (app 1563615846197235863): redirecciones
+  `http://127.0.0.1:53682/callback` y `aurora://auth-callback`, Public Client activado
+  (verificar que el usuario lo configuró).
+- **Sin probar de verdad:** login con Discord y Jam entre dos dispositivos.
+- **Fase final:** merge de las ramas con `test/ui_guard` en `--dart-define=UI_GUARD=full`;
+  revisión de seguridad de solo lectura (auth, aislamiento en D1, límites, Jam/WebRTC,
+  importación); documentación (`MIGRATION_PENDIENTES.md`, `docs/jam.md`, `docs/LINUX.md`, URLs
+  de `get.sh` y `uninstall.sh` de `rust-migration` a `main`).
+- Decisiones: solo planes gratuitos; login solo Discord, mensajes dentro de Aurora; un archivo
+  de sincronización por usuario; Spotify sin Premium, sin OAuth y sin suplantar su cliente.
