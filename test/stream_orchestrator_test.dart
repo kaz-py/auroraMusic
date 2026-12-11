@@ -57,6 +57,7 @@ class _Harness {
       clients: clients,
       quality: quality,
       now: () => clock?.call() ?? now,
+      visitorRetryDelay: Duration.zero,
       post: (url, headers, body) async {
         final client =
             (body['context'] as Map)['client']['clientName'] as String;
@@ -67,8 +68,10 @@ class _Harness {
       get: (url, headers, {timeout = const Duration(seconds: 10)}) async {
         gets.add((url: url, headers: headers));
         if (url.path == '/sw.js_data') {
+          final failing = swFailuresLeft > 0;
+          if (failing) swFailuresLeft--;
           return HttpGetResult(
-            swStatus,
+            failing ? 500 : swStatus,
             body: utf8.encode(')]}\'\n[[["x"],["en","Cgtvisitor%3D","Cgs2"]]]'),
           );
         }
@@ -104,6 +107,7 @@ class _Harness {
   Object? probeError;
   String? probeErrorUa; // null: every client
   int swStatus = 200;
+  int swFailuresLeft = 0;
 
   /// Client of the first post made by a fresh resolve.
   Future<String> firstClient(String video) async {
@@ -219,7 +223,38 @@ void main() {
     h.swStatus = 200;
     await h.orch.resolve('v', forceRefresh: true);
     expect(h.posts.last.headers['x-goog-visitor-id'], 'Cgtvisitor%3D');
+    // Three tries on the first resolve, then one more on the next.
+    expect(h.gets.where((g) => g.url.path == '/sw.js_data'), hasLength(4));
+  });
+
+  test(
+    'a failed visitorData download is retried before asking player',
+    () async {
+      final h = _Harness()..swFailuresLeft = 1;
+      await h.orch.resolve('v');
+      expect(h.posts.single.headers['x-goog-visitor-id'], 'Cgtvisitor%3D');
+    },
+  );
+
+  test('a 400 from player is retried once with a fresh visitorData', () async {
+    final h = _Harness();
+    var calls = 0;
+    h.respond = (_, _) {
+      if (calls++ == 0) throw const HttpStatusException(400);
+      return _ok([_fmt(251)]);
+    };
+    final stream = await h.orch.resolve('v');
+    expect(stream.itag, 251);
+    expect(h.posts, hasLength(2));
     expect(h.gets.where((g) => g.url.path == '/sw.js_data'), hasLength(2));
+  });
+
+  test('a repeated 400 from player is reported', () async {
+    final h = _Harness(clients: const [_a])
+      ..respond = (_, _) => throw const HttpStatusException(400);
+    final error = await _failure(h.orch.resolve('v'));
+    expect(error.message, contains('HTTP 400'));
+    expect(h.posts, hasLength(2));
   });
 
   test('forceRefresh with sameItag returns that itag', () async {

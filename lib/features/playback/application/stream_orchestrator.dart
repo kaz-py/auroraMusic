@@ -113,11 +113,16 @@ class StreamOrchestrator {
     List<PlayerClient>? clients,
     AudioQuality quality = AudioQuality.high,
     DateTime Function()? now,
-  }) : _quality = quality,
+    Duration visitorRetryDelay = const Duration(milliseconds: 400),
+  }) : _visitorRetryDelay = visitorRetryDelay,
+       _quality = quality,
        _post = post ?? defaultPlayerPost,
        _get = get ?? defaultHttpGet,
        _clients = clients ?? defaultPlayerClients,
        _now = now ?? DateTime.now;
+
+  /// Pause between attempts to download the visitor id.
+  final Duration _visitorRetryDelay;
 
   static final _playerUri = Uri.parse(
     'https://music.youtube.com/youtubei/v1/player?prettyPrint=false',
@@ -265,24 +270,22 @@ class StreamOrchestrator {
     String videoId,
     int? sameItag,
   ) async {
-    final visitor = await (_visitor ??= _fetchVisitorData(client));
-    if (visitor == null) _visitor = null; // retry next time
+    var visitor = await _visitorFor(client);
     Map<String, dynamic> json;
-    try {
-      json = await _post(_playerUri, {
-        'content-type': 'application/json',
-        'accept': 'application/json',
-        'x-goog-api-format-version': '1',
-        'x-youtube-client-name': '${client.id}',
-        'x-youtube-client-version': client.version,
-        'x-origin': 'https://music.youtube.com',
-        'referer': 'https://music.youtube.com/',
-        'user-agent': client.userAgent,
-        'accept-language': 'en-US,en;q=0.9',
-        'x-goog-visitor-id': ?visitor,
-      }, _body(client, videoId, visitor));
-    } catch (e) {
-      throw _fail(client, e);
+    for (var attempt = 0; ; attempt++) {
+      try {
+        json = await _requestPlayer(client, videoId, visitor);
+        break;
+      } catch (e) {
+        // `player` answers 400 "Precondition check failed" when the visitor id
+        // is missing or stale: fetch a fresh one and ask once more.
+        if (attempt == 0 && e is HttpStatusException && e.statusCode == 400) {
+          _visitor = null;
+          visitor = await _visitorFor(client);
+          continue;
+        }
+        throw _fail(client, e);
+      }
     }
 
     final playability = json['playabilityStatus'];
@@ -386,6 +389,36 @@ class StreamOrchestrator {
         'contentCheckOk': true,
         'racyCheckOk': true,
       };
+
+  Future<Map<String, dynamic>> _requestPlayer(
+    PlayerClient client,
+    String videoId,
+    String? visitor,
+  ) => _post(_playerUri, {
+    'content-type': 'application/json',
+    'accept': 'application/json',
+    'x-goog-api-format-version': '1',
+    'x-youtube-client-name': '${client.id}',
+    'x-youtube-client-version': client.version,
+    'x-origin': 'https://music.youtube.com',
+    'referer': 'https://music.youtube.com/',
+    'user-agent': client.userAgent,
+    'accept-language': 'en-US,en;q=0.9',
+    'x-goog-visitor-id': ?visitor,
+  }, _body(client, videoId, visitor));
+
+  /// The cached visitor id, fetching it up to three times: without it the
+  /// `player` call is rejected with 400, so a single failed download must not
+  /// doom the request. A failure is never cached.
+  Future<String?> _visitorFor(PlayerClient client) async {
+    for (var attempt = 0; attempt < 3; attempt++) {
+      final visitor = await (_visitor ??= _fetchVisitorData(client));
+      if (visitor != null) return visitor;
+      _visitor = null;
+      if (attempt < 2) await Future<void>.delayed(_visitorRetryDelay);
+    }
+    return null;
+  }
 
   /// First `Cgt…`/`Cgs…` string of sw.js_data; null (and not cached) on failure.
   Future<String?> _fetchVisitorData(PlayerClient client) async {

@@ -10,6 +10,9 @@ class FakeSnapshotRemote implements SnapshotRemote {
   int downloads = 0;
   int uploads = 0;
   int conflictsLeft = 0;
+
+  /// Runs once before the next upload, to let another device write first.
+  Future<void> Function()? beforeUpload;
   @override
   bool paused = false;
 
@@ -28,6 +31,9 @@ class FakeSnapshotRemote implements SnapshotRemote {
     required Map<String, SnapshotItem> items,
   }) async {
     uploads++;
+    final hook = beforeUpload;
+    beforeUpload = null;
+    if (hook != null) await hook();
     if (paused) throw Exception('paused');
     if (conflictsLeft > 0) {
       conflictsLeft--;

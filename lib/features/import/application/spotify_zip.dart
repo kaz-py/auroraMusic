@@ -84,6 +84,7 @@ List<SpotifyZipJsonEntry> readSpotifyZipJsonEntries(
       method: method,
       localOffset: localOffset,
       compressedSize: compressedSize,
+      limit: budget,
     );
     if (content.length > budget) {
       throw const FormatException(
@@ -109,6 +110,7 @@ List<int> _readEntry(
   required int method,
   required int localOffset,
   required int compressedSize,
+  required int limit,
 }) {
   if (localOffset + 30 > bytes.length ||
       data.getUint32(localOffset, Endian.little) != _localFileHeader) {
@@ -125,7 +127,11 @@ List<int> _readEntry(
   if (method == 0) return compressed;
   if (method == 8) {
     try {
-      return ZLibCodec(raw: true).decode(compressed);
+      return _inflateBounded(compressed, limit: limit);
+    } on _ZipTooLarge {
+      throw const FormatException(
+        'El ZIP contiene datos que superan el límite permitido.',
+      );
     } on FormatException {
       throw const FormatException('No se pudo descomprimir el ZIP.');
     }
@@ -144,3 +150,38 @@ int _findEndOfCentralDirectory(ByteData data) {
 
 String _baseName(String path) =>
     path.replaceAll('\\', '/').split('/').last.trim();
+
+/// Inflates [compressed] and stops as soon as the output passes [limit]. The
+/// size declared in the ZIP header cannot be trusted, so the limit is enforced
+/// while decompressing instead of after.
+List<int> _inflateBounded(List<int> compressed, {required int limit}) {
+  final sink = _LimitedSink(limit);
+  final conversion = ZLibDecoder(raw: true).startChunkedConversion(sink);
+  conversion.add(compressed);
+  conversion.close();
+  return sink.takeBytes();
+}
+
+class _ZipTooLarge implements Exception {
+  const _ZipTooLarge();
+}
+
+class _LimitedSink extends ByteConversionSinkBase {
+  _LimitedSink(this.limit);
+
+  final int limit;
+  final _out = BytesBuilder(copy: false);
+
+  @override
+  void add(List<int> chunk) {
+    if (_out.length + chunk.length > limit) {
+      throw const _ZipTooLarge();
+    }
+    _out.add(chunk);
+  }
+
+  @override
+  void close() {}
+
+  List<int> takeBytes() => _out.takeBytes();
+}

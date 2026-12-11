@@ -244,9 +244,11 @@ class SnapshotSyncService extends ChangeNotifier with WidgetsBindingObserver {
         await preferences.setInt(_versionKey(uid), version);
         if (changed) await onPulled();
         return;
-      } on SnapshotConflict catch (conflict) {
-        knownVersion = conflict.version;
-        await preferences.setInt(_versionKey(uid), conflict.version);
+      } on SnapshotConflict {
+        // Another device wrote that version and we never read its content, so
+        // the next download must be complete: a "not modified" answer would
+        // make us overwrite it with only our own items.
+        knownVersion = 0;
         if (attempt == maxAttempts - 1) rethrow;
       }
     }

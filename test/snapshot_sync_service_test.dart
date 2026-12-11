@@ -104,6 +104,29 @@ void main() {
     expect(remote.items.containsKey('favorites:a'), isTrue);
   });
 
+  test('a 412 conflict keeps what another device wrote meanwhile', () async {
+    final remote = FakeSnapshotRemote();
+    final (db1, sync1, _) = await _device(remote, deviceId: 'd1');
+    final (db2, sync2, _) = await _device(remote, deviceId: 'd2');
+    await db1.saveTrack(track('a'));
+    await db1.setFavorite('a', true);
+    await sync1.runSync('u1');
+
+    await db1.saveTrack(track('b'));
+    await db1.setFavorite('b', true);
+    await db2.saveTrack(track('c'));
+    await db2.setFavorite('c', true);
+    // Device 2 uploads between device 1's download and its upload.
+    remote.beforeUpload = () => sync2.runSync('u1');
+    await sync1.runSync('u1');
+
+    expect(
+      remote.items.keys,
+      containsAll(['favorites:a', 'favorites:b', 'favorites:c']),
+    );
+    expect(await db1.readFavorites(), {'a', 'b', 'c'});
+  });
+
   test('close-time sync is best effort and respects the timeout', () async {
     final remote = BlockingSnapshotRemote();
     final (_, sync, _) = await _device(remote, deviceId: 'd1');
