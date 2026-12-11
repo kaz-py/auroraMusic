@@ -9,6 +9,13 @@ import 'package:aurora_music/features/jam/data/transport/jam_transport.dart';
 import 'package:aurora_music/features/jam/data/transport/webrtc_jam_channel.dart';
 import 'package:aurora_music/features/jam/data/transport/webrtc_peer.dart';
 
+typedef JamSignalingFactory =
+    JamSignaling Function(
+      Uri uri,
+      Future<String?> Function() token, {
+      required bool reconnect,
+    });
+
 /// [JamTransport] for the cloud: the Worker creates the room, the Durable
 /// Object relays WebRTC signaling and the media/data path is peer-to-peer.
 ///
@@ -18,19 +25,18 @@ class CloudJamTransport implements JamTransport {
   CloudJamTransport({
     required this.api,
     WebRtcPeerFactory? peerFactory,
-    JamSignaling Function(Uri uri, Future<String?> Function() token)?
-    signalingFactory,
+    JamSignalingFactory? signalingFactory,
     DateTime Function()? clock,
   }) : peerFactory = peerFactory ?? const FlutterWebRtcPeerFactory(),
        _signalingFactory =
            signalingFactory ??
-           ((uri, token) => IoJamSignaling(uri: uri, token: token)),
+           ((uri, token, {required reconnect}) =>
+               IoJamSignaling(uri: uri, token: token, reconnect: reconnect)),
        _clock = clock ?? DateTime.now;
 
   final CloudApi? api;
   final WebRtcPeerFactory peerFactory;
-  final JamSignaling Function(Uri uri, Future<String?> Function() token)
-  _signalingFactory;
+  final JamSignalingFactory _signalingFactory;
   final DateTime Function() _clock;
 
   WebRtcJamChannel? _channel;
@@ -187,6 +193,7 @@ class CloudJamTransport implements JamTransport {
       signaling: _signalingFactory(
         client.uri('/jam/rooms/$code/ws'),
         () => client.auth.accessToken(),
+        reconnect: asHost,
       ),
       selfId: _uid,
       asHost: asHost,

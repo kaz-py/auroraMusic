@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
+import 'package:aurora_music/features/jam/data/transport/ice_candidate_gate.dart';
 import 'package:aurora_music/features/jam/data/transport/jam_signaling.dart';
 import 'package:aurora_music/features/jam/data/transport/jam_transport.dart';
 
@@ -31,6 +32,9 @@ abstract class WebRtcPeerFactory {
   WebRtcPeer create(String peerId);
 }
 
+const _jamLabel = 'jam';
+const _chatLabel = 'chat';
+
 /// Production factory using `flutter_webrtc`.
 class FlutterWebRtcPeerFactory implements WebRtcPeerFactory {
   const FlutterWebRtcPeerFactory();
@@ -45,15 +49,27 @@ const _iceServers = [
   {'urls': 'stun:stun.l.google.com:19302'},
 ];
 
+typedef PeerConnectionFactory =
+    Future<RTCPeerConnection> Function(Map<String, dynamic> configuration);
+
 class FlutterWebRtcPeer implements WebRtcPeer {
-  FlutterWebRtcPeer({required this.peerId});
+  FlutterWebRtcPeer({
+    required this.peerId,
+    this.connect = createPeerConnection,
+  });
 
   final String peerId;
+  final PeerConnectionFactory connect;
   final _jam = StreamController<String>.broadcast();
   final _chat = StreamController<String>.broadcast();
   final _errors = StreamController<String>.broadcast();
   final _connected = Completer<void>();
 
+  late final _remoteCandidates = IceCandidateGate<RTCIceCandidate>(
+    (candidate) =>
+        unawaited(_pc?.addCandidate(candidate).catchError((Object _) {})),
+  );
+  IceCandidateGate<JamSignal>? _localCandidates;
   RTCPeerConnection? _pc;
   RTCDataChannel? _jamChannel;
   RTCDataChannel? _chatChannel;
@@ -72,12 +88,13 @@ class FlutterWebRtcPeer implements WebRtcPeer {
   bool get isConnected => _connected.isCompleted && !_failed;
 
   Future<RTCPeerConnection> _connection(void Function(JamSignal) send) async {
-    final pc = await createPeerConnection({'iceServers': _iceServers});
+    final pc = await connect({'iceServers': _iceServers});
     _pc = pc;
+    final local = _localCandidates = IceCandidateGate<JamSignal>(send);
     pc.onIceCandidate = (candidate) {
       final value = candidate.candidate;
       if (value == null || value.isEmpty) return;
-      send(
+      local.add(
         JamSignal(
           type: 'ice',
           from: '',
@@ -90,7 +107,7 @@ class FlutterWebRtcPeer implements WebRtcPeer {
         ),
       );
     };
-    pc.onDataChannel = (channel) => _bind(channel);
+    pc.onDataChannel = _adopt;
     pc.onConnectionState = (state) {
       if (state == RTCPeerConnectionState.RTCPeerConnectionStateFailed) {
         _fail(JamRemoteException('ice').message);
@@ -107,10 +124,10 @@ class FlutterWebRtcPeer implements WebRtcPeer {
   @override
   Future<void> startAsHost({required void Function(JamSignal) send}) async {
     final pc = await _connection(send);
-    _jamChannel = await pc.createDataChannel('jam', RTCDataChannelInit());
-    _chatChannel = await pc.createDataChannel('chat', RTCDataChannelInit());
-    _bind(_jamChannel!, label: 'jam');
-    _bind(_chatChannel!, label: 'chat');
+    _jamChannel = await pc.createDataChannel(_jamLabel, RTCDataChannelInit());
+    _chatChannel = await pc.createDataChannel(_chatLabel, RTCDataChannelInit());
+    _bind(_jamChannel!, label: _jamLabel);
+    _bind(_chatChannel!, label: _chatLabel);
     final offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
     send(
@@ -121,6 +138,7 @@ class FlutterWebRtcPeer implements WebRtcPeer {
         data: {'sdp': offer.sdp, 'type': offer.type ?? 'offer'},
       ),
     );
+    _localCandidates?.open();
   }
 
   @override
@@ -141,6 +159,7 @@ class FlutterWebRtcPeer implements WebRtcPeer {
         data['type'] is String ? data['type'] as String : 'offer',
       ),
     );
+    _remoteCandidates.open();
     final answer = await pc.createAnswer();
     await pc.setLocalDescription(answer);
     send(
@@ -151,29 +170,31 @@ class FlutterWebRtcPeer implements WebRtcPeer {
         data: {'sdp': answer.sdp, 'type': answer.type ?? 'answer'},
       ),
     );
+    _localCandidates?.open();
   }
 
   @override
   Future<void> handle(JamSignal signal) async {
+    if (_closed) return;
     final pc = _pc;
-    if (pc == null || _closed) return;
     final data = signal.data is Map ? signal.data as Map : const {};
     switch (signal.type) {
       case 'answer':
         final sdp = data['sdp'];
-        if (sdp is String) {
+        if (pc != null && sdp is String) {
           await pc.setRemoteDescription(
             RTCSessionDescription(
               sdp,
               data['type'] is String ? data['type'] as String : 'answer',
             ),
           );
+          _remoteCandidates.open();
         }
       case 'ice':
         final candidate = data['candidate'];
         if (candidate is! String || candidate.isEmpty) return;
         final line = data['sdpMLineIndex'];
-        await pc.addCandidate(
+        _remoteCandidates.add(
           RTCIceCandidate(
             candidate,
             data['sdpMid'] is String ? data['sdpMid'] as String : null,
@@ -185,19 +206,33 @@ class FlutterWebRtcPeer implements WebRtcPeer {
     }
   }
 
+  /// Keeps the channels opened by the host, so the guest can also send on them.
+  void _adopt(RTCDataChannel channel) {
+    switch (channel.label) {
+      case _jamLabel:
+        _jamChannel = channel;
+      case _chatLabel:
+        _chatChannel = channel;
+      default:
+        return;
+    }
+    _bind(channel);
+  }
+
   void _bind(RTCDataChannel channel, {String? label}) {
     final name = label ?? channel.label ?? '';
     channel.onMessage = (message) {
       if (message.isBinary) return;
       final text = message.text;
-      if (name == 'chat') {
+      if (name == _chatLabel) {
         if (!_chat.isClosed) _chat.add(text);
       } else if (!_jam.isClosed) {
         _jam.add(text);
       }
     };
     void state(RTCDataChannelState value) {
-      if (value == RTCDataChannelState.RTCDataChannelOpen && name == 'jam') {
+      if (value == RTCDataChannelState.RTCDataChannelOpen &&
+          name == _jamLabel) {
         _markConnected();
       }
     }

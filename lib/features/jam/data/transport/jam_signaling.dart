@@ -64,20 +64,46 @@ abstract class JamSignaling {
   Future<void> close();
 }
 
-/// `GET /jam/rooms/:code/ws` with the Aurora session access token in the Authorization
-/// header (preferred by the Worker) and JSON signaling frames.
+/// Cloud API URLs are `https`, but `WebSocket.connect` only takes `ws`/`wss`.
+Uri jamWebSocketUri(Uri uri) => switch (uri.scheme) {
+  'https' => uri.replace(scheme: 'wss'),
+  'http' => uri.replace(scheme: 'ws'),
+  _ => uri,
+};
+
+/// `GET /jam/rooms/:code/ws` with the Aurora session access token in the
+/// Authorization header (preferred by the Worker) and JSON signaling frames.
+///
+/// With [reconnect] (the host, which listens for as long as the room lives) a
+/// lost socket is reopened with backoff and [messages] stays open.
 class IoJamSignaling implements JamSignaling {
   IoJamSignaling({
     required this.uri,
     required this.token,
+    this.reconnect = false,
     this.connectTimeout = const Duration(seconds: 12),
+    this.pingInterval = const Duration(seconds: 25),
+    this.retryDelay = const Duration(seconds: 1),
   });
+
+  static const _maxRetryDelay = Duration(seconds: 30);
+
+  /// Bounded so a dead room does not spend the Worker's request budget.
+  static const _maxRetries = 30;
+
+  /// Close reasons that end the room or this participant's part in it.
+  static const _finalReasons = {'expired', 'connected', 'left'};
+  static const _kickedCode = 4003;
 
   final Uri uri;
   final Future<String?> Function() token;
+  final bool reconnect;
   final Duration connectTimeout;
+  final Duration pingInterval;
+  final Duration retryDelay;
   final _messages = StreamController<JamSignal>.broadcast();
   WebSocket? _socket;
+  Timer? _retry;
   bool _closed = false;
 
   @override
@@ -86,6 +112,10 @@ class IoJamSignaling implements JamSignaling {
   @override
   Future<void> connect() async {
     if (_socket != null) return;
+    _listen(await _open());
+  }
+
+  Future<WebSocket> _open() async {
     final access = await token();
     if (access == null || access.isEmpty) {
       throw JamRemoteException(
@@ -94,29 +124,63 @@ class IoJamSignaling implements JamSignaling {
       );
     }
     try {
-      final socket = await WebSocket.connect(
-        uri.toString(),
+      return await WebSocket.connect(
+        jamWebSocketUri(uri).toString(),
         headers: {'Authorization': 'Bearer $access'},
       ).timeout(connectTimeout);
-      _socket = socket;
-      socket.listen(
-        (data) {
-          if (_closed) return;
-          try {
-            final parsed = jsonDecode(data as String);
-            final signal = JamSignal.tryParse(parsed);
-            if (signal != null && !_messages.isClosed) _messages.add(signal);
-          } catch (_) {
-            // Ignore malformed frames; the DO closes invalid senders.
-          }
-        },
-        onDone: _finish,
-        onError: (_) => _finish(),
-        cancelOnError: true,
-      );
     } catch (_) {
       throw JamRemoteException('network');
     }
+  }
+
+  void _listen(WebSocket socket) {
+    // Keeps NAT mappings alive and notices a dead link.
+    socket.pingInterval = pingInterval;
+    _socket = socket;
+    socket.listen(
+      (data) {
+        if (_closed) return;
+        try {
+          final signal = JamSignal.tryParse(jsonDecode(data as String));
+          if (signal != null) _messages.add(signal);
+        } catch (_) {
+          // Ignore malformed frames; the DO closes invalid senders.
+        }
+      },
+      onDone: () => _lost(socket),
+      onError: (_) => _lost(socket),
+      cancelOnError: true,
+    );
+  }
+
+  void _lost(WebSocket socket) {
+    if (_closed || !identical(socket, _socket)) return;
+    _socket = null;
+    if (!reconnect ||
+        socket.closeCode == _kickedCode ||
+        _finalReasons.contains(socket.closeReason)) {
+      _finish();
+    } else {
+      _scheduleRetry(0);
+    }
+  }
+
+  void _scheduleRetry(int attempt) {
+    if (attempt >= _maxRetries) return _finish();
+    var delay = retryDelay * (1 << (attempt < 5 ? attempt : 5));
+    if (delay > _maxRetryDelay) delay = _maxRetryDelay;
+    _retry = Timer(delay, () async {
+      try {
+        final socket = await _open();
+        if (_closed) {
+          await socket.close();
+        } else {
+          _listen(socket);
+        }
+      } on JamRemoteException {
+        if (!_closed) _scheduleRetry(attempt + 1);
+      }
+    });
   }
 
   void _finish() {
@@ -140,6 +204,7 @@ class IoJamSignaling implements JamSignaling {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
+    _retry?.cancel();
     try {
       await _socket?.close();
     } catch (_) {}

@@ -113,9 +113,13 @@ void jamKeys(Map<String, dynamic> value, Set<String> allowed) {
   }
 }
 
+/// Ids of participants, entries and sessions. Cloud user ids look like
+/// `discord:1234`, so `:` belongs to the alphabet.
+final jamIdPattern = RegExp(r'^[a-zA-Z0-9_:-]{1,64}$');
+
 String jamIdentifier(Object? value) {
   final id = jamText(value, max: 64);
-  if (!RegExp(r'^[a-zA-Z0-9_-]{1,64}$').hasMatch(id)) {
+  if (!jamIdPattern.hasMatch(id)) {
     throw const JamException('Identificador de Jam inválido.');
   }
   return id;

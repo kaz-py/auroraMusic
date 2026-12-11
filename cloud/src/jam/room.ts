@@ -248,6 +248,8 @@ export class JamRoom extends DurableObject<Env> {
         this.closeSocket(socket, 1011, "missing_state");
         continue;
       }
+      // The host stays silent until a guest joins; the room TTL bounds it.
+      if (attachment.userId === room.hostId) continue;
       const deadline = attachment.seenAt + JAM_IDLE_SOCKET_MS;
       if (now >= deadline) {
         this.closeSocket(socket, 4001, "idle");

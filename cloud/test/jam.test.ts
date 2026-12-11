@@ -1,4 +1,9 @@
-import { env, SELF } from "cloudflare:test";
+import {
+  env,
+  runDurableObjectAlarm,
+  runInDurableObject,
+  SELF,
+} from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { resetDatabase } from "./db";
@@ -99,6 +104,21 @@ describe("Jam rooms and signaling", () => {
     expect(members.results).toEqual([{ user_id: "user_alice" }]);
   });
 
+  it("creates a room from an empty body without a content type", async () => {
+    const empty = await api("/jam/rooms", {
+      method: "POST",
+      token: alice,
+      rawBytes: new Uint8Array(),
+    });
+    expect(empty.status).toBe(201);
+    const untyped = await api("/jam/rooms", {
+      method: "POST",
+      token: alice,
+      rawBytes: new TextEncoder().encode("{}"),
+    });
+    expect(untyped.status).toBe(415);
+  });
+
   it("relays offers and answers between host and guest", async () => {
     const code = await createRoom(alice);
     const host = await connect(alice, code);
@@ -167,6 +187,32 @@ describe("Jam rooms and signaling", () => {
     expect(members.results).toEqual([{ user_id: "user_alice" }]);
 
     host.ws.close();
+  });
+
+  it("keeps the silent host connected and drops an idle guest", async () => {
+    const code = await createRoom(alice);
+    const host = await connect(alice, code);
+    const guest = await connect(bob, code);
+    const guestClosed = waitForClose(guest.ws);
+
+    const stub = env.JAM_ROOM.get(env.JAM_ROOM.idFromName(code));
+    await runInDurableObject(stub, async (_room, state) => {
+      for (const socket of state.getWebSockets()) {
+        const attachment = socket.deserializeAttachment() as object;
+        socket.serializeAttachment({ ...attachment, seenAt: 0 });
+      }
+    });
+    await runDurableObjectAlarm(stub);
+
+    expect(await guestClosed).toEqual({ code: 4001, reason: "idle" });
+    await runInDurableObject(stub, async (_room, state) => {
+      const open = state
+        .getWebSockets()
+        .filter((socket) => socket.readyState === WebSocket.OPEN)
+        .map((socket) => socket.deserializeAttachment() as { userId: string });
+      expect(open.map((entry) => entry.userId)).toEqual(["user_alice"]);
+    });
+    host.ws.close(1000, "done");
   });
 
   it("drops a socket that reports connected", async () => {

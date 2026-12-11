@@ -299,7 +299,12 @@ extension JamServiceJoin on JamService {
       hostUid: room.hostUid,
       name: localName,
     );
-    await guest.start();
+    try {
+      await guest.start();
+    } catch (_) {
+      await guest.close();
+      rethrow;
+    }
     startBeat();
     return guest;
   }

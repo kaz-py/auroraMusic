@@ -191,7 +191,13 @@ export async function readOptionalJson(
   request: Request,
   maxBytes: number,
 ): Promise<unknown> {
-  if (request.body === null) return {};
+  // Over HTTP a bodyless POST arrives as an empty stream, not as a null body,
+  // and the client sends no Content-Type with it.
+  if (request.headers.get("Content-Type") === null) {
+    const bytes = await readBinary(request, maxBytes);
+    if (bytes.byteLength === 0) return {};
+    throw new HttpError(415, "unsupported_media_type");
+  }
   return readJson(request, maxBytes);
 }
 

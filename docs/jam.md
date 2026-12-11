@@ -16,6 +16,10 @@ cuenta ni migración de base de datos; la cola personal se conserva aparte.
 5. Cerrar Jam invalida sus accesos, desconecta participantes y cierra el servidor.
    El QR vence tras cuatro horas como máximo; crea otra sesión para renovar acceso.
 
+La Jam local usa el puerto TCP **47891** (si está ocupado, uno libre). En Linux con
+`ufw` hay que permitirlo en tu red, por ejemplo:
+`sudo ufw allow from 192.168.0.0/16 to any port 47891 proto tcp`.
+
 No se abre red ni cámara al iniciar Aurora o visitar Jam. La cámara se solicita
 únicamente al abrir Escanear QR. Windows puede mostrar un aviso del firewall al
 crear el servidor; habilita Aurora en una red privada de confianza. Los errores
@@ -128,6 +132,8 @@ audio y el estado de reproducción van de par a par, nunca por el servidor.
 - Solo se usa `stun:stun.l.google.com:19302`; no hay TURN ni retransmisión de
   audio. Si ICE no conecta se muestra «Sin conexión directa (ICE): …» y se
   ofrece crear una Jam por red local con QR.
+- La señalización del anfitrión se reabre sola si se corta; el servidor no la
+  cierra por inactividad mientras viva la sala.
 - El invitado envía `connected` al Durable Object y cierra la señalización en
   cuanto el canal `jam` está abierto; el anfitrión la mantiene mientras la sala
   siga viva.

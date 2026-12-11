@@ -30,8 +30,15 @@ export 'package:aurora_music/features/jam/application/jam_service_wire.dart';
 /// `jam_service_*.dart` files as extensions on this class. Members documented
 /// as internal are shared with those files only.
 class JamService extends ChangeNotifier {
-  JamService({DateTime Function()? clock, this.allowLoopback = false})
-    : clock = clock ?? DateTime.now;
+  JamService({
+    DateTime Function()? clock,
+    this.allowLoopback = false,
+    this.lanPort = jamLanPort,
+  }) : clock = clock ?? DateTime.now;
+
+  /// Fixed so a firewall rule can allow it; any free port when it is taken.
+  static const jamLanPort = 47891;
+  final int lanPort;
   final DateTime Function() clock;
   final bool allowLoopback;
   JamConnection connection = JamConnection.idle;

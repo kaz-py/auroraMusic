@@ -27,8 +27,8 @@ class JamEnvelope {
     if (f is! String ||
         t is! String ||
         m is! String ||
-        !RegExp(r'^[a-zA-Z0-9_-]{1,64}$').hasMatch(f) ||
-        !(t == '*' || RegExp(r'^[a-zA-Z0-9_-]{1,64}$').hasMatch(t)) ||
+        !jamIdPattern.hasMatch(f) ||
+        !(t == '*' || jamIdPattern.hasMatch(t)) ||
         m.length > jamMaxEnvelopeBytes ||
         utf8.encode(m).length > jamMaxEnvelopeBytes) {
       return null;

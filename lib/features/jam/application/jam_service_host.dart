@@ -24,11 +24,7 @@ extension JamServiceHosting on JamService {
     await close();
     final generation = ++this.generation;
     try {
-      final server = await HttpServer.bind(
-        InternetAddress(address),
-        0,
-        backlog: 16,
-      );
+      final server = await _bindLan(InternetAddress(address));
       if (disposed || generation != this.generation) {
         await server.close(force: true);
         return;
@@ -79,6 +75,14 @@ extension JamServiceHosting on JamService {
       error = JamService.connectionHelp;
       notifyChanged();
       throw const JamException(JamService.connectionHelp);
+    }
+  }
+
+  Future<HttpServer> _bindLan(InternetAddress address) async {
+    try {
+      return await HttpServer.bind(address, lanPort, backlog: 16);
+    } on SocketException {
+      return HttpServer.bind(address, 0, backlog: 16);
     }
   }
 

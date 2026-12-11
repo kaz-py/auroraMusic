@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:aurora_music/features/jam/application/jam_models.dart';
 import 'package:aurora_music/features/jam/application/jam_peer.dart';
 import 'package:aurora_music/features/jam/data/transport/jam_transport.dart';
 
@@ -288,7 +289,7 @@ class JamGuestPeer implements JamPeer {
       final m = jsonDecode(text);
       if (m is Map && m['kind'] == 'handoff' && m['to'] is String) {
         final next = m['to'] as String;
-        if (RegExp(r'^[a-zA-Z0-9_-]{1,64}$').hasMatch(next)) hostUid = next;
+        if (jamIdPattern.hasMatch(next)) hostUid = next;
       }
     } catch (_) {}
   }
