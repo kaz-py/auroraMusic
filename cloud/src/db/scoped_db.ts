@@ -2,7 +2,6 @@ import type { Env } from "../env";
 import { FriendsDb } from "./queries/friends";
 import { JamDb } from "./queries/jam";
 import { MessagesDb } from "./queries/messages";
-import { PresenceDb } from "./queries/presence";
 import { ProfilesDb } from "./queries/profiles";
 import { SyncDb } from "./queries/sync";
 import { UsageQueries } from "./queries/usage";
@@ -16,7 +15,6 @@ export class ScopedDb {
   readonly profiles: ProfilesDb;
   readonly friends: FriendsDb;
   readonly messages: MessagesDb;
-  readonly presence: PresenceDb;
   readonly sync: SyncDb;
   readonly jam: JamDb;
   readonly usage: UsageQueries;
@@ -27,7 +25,6 @@ export class ScopedDb {
     this.profiles = new ProfilesDb(db, userId, usage);
     this.friends = new FriendsDb(db, userId, usage, this.profiles);
     this.messages = new MessagesDb(db, userId, usage);
-    this.presence = new PresenceDb(db, userId, usage);
     this.sync = new SyncDb(db, userId, usage, this.profiles);
     this.jam = new JamDb(db, userId, usage, this.profiles);
   }

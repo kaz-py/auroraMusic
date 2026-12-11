@@ -8,8 +8,6 @@ import { HttpError, badRequest } from "./http";
 export const USERNAME_PATTERN = /^[a-z0-9_.]{3,24}$/;
 export const MESSAGE_KINDS = ["text", "track", "playlist", "jam"] as const;
 export type MessageKind = (typeof MESSAGE_KINDS)[number];
-export const PRESENCE_STATUSES = ["online", "away", "busy", "offline"] as const;
-export type PresenceStatus = (typeof PRESENCE_STATUSES)[number];
 export const JAM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 export const MAX_USERNAME_LENGTH = 24;
@@ -17,7 +15,6 @@ export const MIN_USERNAME_LENGTH = 3;
 export const MAX_AVATAR_URL_LENGTH = 512;
 export const MAX_MESSAGE_BODY_LENGTH = 65536;
 export const MAX_MESSAGE_BYTES = 65536;
-export const MAX_TRACK_BYTES = 4096;
 export const MAX_DEVICE_ID_LENGTH = 64;
 export const MAX_ID_LENGTH = 128;
 
@@ -250,33 +247,6 @@ export function messageBodyField(value: unknown, kind: MessageKind): string {
     throw new HttpError(413, "body_too_large");
   }
   return value;
-}
-
-export function presenceTrackField(value: unknown): string | null {
-  if (value === undefined || value === null) return null;
-  const object = asObject(value);
-  rejectUnknownKeys(object, ["title", "artist", "artworkUrl"]);
-  const title = stringField(object, "title", { min: 1, max: 256 });
-  const artist = stringField(object, "artist", { min: 1, max: 256 });
-  const artworkUrl = stringField(object, "artworkUrl", {
-    min: 1,
-    max: MAX_AVATAR_URL_LENGTH,
-  });
-  if (artworkUrl !== undefined && !isHttpsUrl(artworkUrl, MAX_AVATAR_URL_LENGTH)) {
-    throw new HttpError(400, "invalid_field", { details: { field: "artworkUrl" } });
-  }
-  if (title === undefined && artist === undefined && artworkUrl === undefined) {
-    throw badRequest("empty_track");
-  }
-  const payload: Record<string, string> = {};
-  if (title !== undefined) payload.title = title;
-  if (artist !== undefined) payload.artist = artist;
-  if (artworkUrl !== undefined) payload.artworkUrl = artworkUrl;
-  const text = JSON.stringify(payload);
-  if (nameByteLength(text) > MAX_TRACK_BYTES) {
-    throw new HttpError(400, "payload_too_large");
-  }
-  return text;
 }
 
 export function nameByteLength(value: string): number {

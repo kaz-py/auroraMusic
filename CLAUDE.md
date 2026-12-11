@@ -136,7 +136,7 @@ Obligatorias en todo cambio, también para los subagentes.
   Durable Object para la Jam) con OAuth 2.0 + PKCE de Discord y sesiones propias
   (ver `docs/cloud.md` y `docs/servicios_en_linea.md`). La cuenta sincroniza una
   instantánea gzip por usuario (favoritos, listas, historial, gusto y vetos) y da
-  amigos, chat, presencia y Jam por internet. Sin credenciales funcionan la
+  amigos, chat y Jam por internet. Sin credenciales funcionan la
   reproducción, la biblioteca, el DJ, las letras, la Jam por red local y la
   transferencia por QR.
 - Jam (`lib/jam/`, `docs/jam.md`): por defecto en red local con código QR. La cola de la

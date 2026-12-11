@@ -72,11 +72,6 @@ describe("HTTP security defaults", () => {
   it("requires a profile before any user-owned write", async () => {
     const token = await signSessionToken(keys, "user_no_profile");
     const cases = [
-      api("/presence", {
-        method: "PUT",
-        token,
-        body: { status: "online" },
-      }),
       api("/messages/user_other", {
         method: "POST",
         token,

@@ -20,7 +20,6 @@ export const MAX_JAM_MEMBERS = 15;
 export const MAX_MESSAGES_PAGE = 50;
 export const MAX_SEARCH_RESULTS = 20;
 
-export const PRESENCE_TTL_MS = 5 * 60_000;
 export const MESSAGE_TTL_MS = 30 * 24 * 60 * 60_000;
 export const JAM_INVITE_TTL_MS = 2 * 60 * 60_000;
 export const JAM_ROOM_TTL_MS = 2 * 60 * 60_000;

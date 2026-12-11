@@ -13,7 +13,6 @@ import {
 interface FriendView {
   id: string;
   username: string;
-  presence: { status: string; track: unknown } | null;
 }
 
 interface FriendList {
@@ -157,24 +156,18 @@ describe("friends", () => {
     expect(after.friends).toEqual([]);
   });
 
-  it("includes fresh presence and hides expired presence", async () => {
+  it("lists friends with public profile fields only", async () => {
     const id = await requestFriend(alice, "bob");
     await api(`/friends/requests/${id}/accept`, { method: "POST", token: bob });
-    const presence = await api("/presence", {
-      method: "PUT",
-      token: bob,
-      body: { status: "online", track: { title: "Song", artist: "Artist" } },
-    });
-    expect(presence.status).toBe(200);
 
     const list = (await (
       await api("/friends", { token: alice })
     ).json()) as FriendList;
-    expect(list.friends[0]?.presence?.status).toBe("online");
-    expect(list.friends[0]?.presence?.track).toEqual({
-      title: "Song",
-      artist: "Artist",
-    });
+    expect(Object.keys(list.friends[0] ?? {}).sort()).toEqual([
+      "avatar_url",
+      "id",
+      "username",
+    ]);
   });
 
   it("does not let a third user delete someone else's request", async () => {

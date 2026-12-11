@@ -6,7 +6,6 @@ import type { Env } from "../src/env";
 import { resetDatabase } from "./db";
 import {
   dayKey,
-  PRESENCE_TTL_MS,
   USAGE_RETENTION_DAYS,
 } from "../src/limits";
 
@@ -30,7 +29,7 @@ describe("cron cleanup", () => {
     ]);
   });
 
-  it("deletes expired messages, presence, rooms and usage", async () => {
+  it("deletes expired messages, rooms and usage", async () => {
     await env.DB.batch([
       env.DB.prepare(
         `INSERT INTO friend_messages
@@ -42,9 +41,6 @@ describe("cron cleanup", () => {
            (id, from_id, to_id, kind, body, created_at, expires_at)
          VALUES (?, ?, ?, 'text', 'new', ?, ?)`,
       ).bind("fresh_message", "user_a", "user_b", NOW, NOW + 60_000),
-      env.DB.prepare(
-        "INSERT INTO presence (user_id, status, track, updated_at) VALUES (?, 'online', NULL, ?)",
-      ).bind("user_a", NOW - PRESENCE_TTL_MS - 1),
       env.DB.prepare(
         "INSERT INTO jam_rooms (code, host_id, created_at, expires_at, max_members) VALUES ('AAAAAA', ?, ?, ?, 15)",
       ).bind("user_a", NOW - 10_000, NOW - 1),
@@ -71,7 +67,6 @@ describe("cron cleanup", () => {
         "SELECT COUNT(*) AS n FROM friend_messages WHERE id = 'fresh_message'",
       ),
     ).toBe(1);
-    expect(await count("SELECT COUNT(*) AS n FROM presence")).toBe(0);
     expect(await count("SELECT COUNT(*) AS n FROM jam_rooms")).toBe(0);
     expect(await count("SELECT COUNT(*) AS n FROM jam_members")).toBe(0);
     expect(

@@ -15,9 +15,6 @@ export interface FriendRow {
   id: string;
   username: string;
   avatar_url: string | null;
-  presence_status: string | null;
-  presence_track: string | null;
-  presence_updated_at: number | null;
 }
 
 export interface MessageRow {

@@ -19,10 +19,10 @@ export class FriendsDb {
     private readonly profiles: ProfilesDb,
   ) {}
 
-  async list(presenceCutoff: number): Promise<FriendRow[]> {
+  async list(): Promise<FriendRow[]> {
     const result = await this.db
       .prepare(SQL.friendList.sql)
-      .bind(this.userId, presenceCutoff, this.userId, this.userId)
+      .bind(this.userId, this.userId, this.userId)
       .all<FriendRow>();
     return result.results;
   }

@@ -1,7 +1,6 @@
 import { profileQueries } from "./profile";
 import { friendQueries } from "./friends";
 import { messageQueries } from "./messages";
-import { presenceQueries } from "./presence";
 import { syncQueries } from "./sync";
 import { jamQueries } from "./jam";
 import { usageQueries } from "./usage";
@@ -13,7 +12,6 @@ export const SQL = {
   ...profileQueries,
   ...friendQueries,
   ...messageQueries,
-  ...presenceQueries,
   ...syncQueries,
   ...jamQueries,
   ...usageQueries,

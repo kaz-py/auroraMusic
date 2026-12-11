@@ -45,9 +45,9 @@ abstract class FriendsData {
 
 /// Worker-backed [FriendsData].
 ///
-/// Pending requests use `GET /friends/requests`; accepted friends carry fresh
-/// presence. Messages are fetched per friend on demand (never polled), and
-/// "seen" is kept in memory as the Worker does not store it.
+/// Pending requests use `GET /friends/requests`. Messages are fetched per
+/// friend on demand (never polled), and "seen" is kept in memory as the Worker
+/// does not store it.
 class CloudFriendsData implements FriendsData {
   CloudFriendsData(
     this.api, {
@@ -137,14 +137,11 @@ class CloudFriendsData implements FriendsData {
       ..addAll([
         for (final friend in friends)
           if (friend['id'] is String)
-            {
-              ..._cacheProfile({
-                'user_id': friend['id'],
-                'username': friend['username'],
-                'avatar_url': friend['avatar_url'],
-              }),
-              'presence': friend['presence'],
-            },
+            _cacheProfile({
+              'user_id': friend['id'],
+              'username': friend['username'],
+              'avatar_url': friend['avatar_url'],
+            }),
       ]);
     return _cached;
   }
@@ -365,7 +362,7 @@ class CloudFriendsData implements FriendsData {
         }
       }
     } catch (_) {
-      // Presence is best effort.
+      // Best effort: the next poll retries.
     } finally {
       _polling = false;
     }

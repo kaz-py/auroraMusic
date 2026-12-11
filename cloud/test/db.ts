@@ -11,7 +11,6 @@ export async function resetDatabase(): Promise<void> {
     env.DB.prepare("DELETE FROM jam_rooms"),
     env.DB.prepare("DELETE FROM usage_daily"),
     env.DB.prepare("DELETE FROM sync_snapshots"),
-    env.DB.prepare("DELETE FROM presence"),
     env.DB.prepare("DELETE FROM friend_messages"),
     env.DB.prepare("DELETE FROM friend_requests"),
     env.DB.prepare("DELETE FROM profiles"),

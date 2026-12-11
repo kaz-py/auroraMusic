@@ -146,7 +146,7 @@ rejected. JSON bodies are capped at 64 KiB. `GET/PUT /sync/snapshot` use an
 | GET | `/me` | own profile (`404 profile_required` if absent) |
 | PUT | `/me` | upsert `{username, avatar_url?}` |
 | GET | `/users/search?q=` | username prefix, min 3 chars, max 20, public fields |
-| GET | `/friends` | accepted friends with fresh presence |
+| GET | `/friends` | accepted friends |
 | POST | `/friends/requests` | `{username}`, creates a pending request |
 | POST | `/friends/requests/:id/accept` | recipient only |
 | POST | `/friends/requests/:id/decline` | recipient only |
@@ -154,7 +154,6 @@ rejected. JSON bodies are capped at 64 KiB. `GET/PUT /sync/snapshot` use an
 | DELETE | `/friends/:userId` | either side removes an accepted friendship |
 | GET | `/messages/:friendId?before=&limit=` | ≤50, newest first |
 | POST | `/messages/:friendId` | `{kind, body}`; `body` is a string |
-| PUT | `/presence` | `{status, track?}`; TTL 5 min |
 | GET | `/sync/snapshot` | own gzip snapshot + version headers, `204` if none |
 | PUT | `/sync/snapshot` | gzip body, `If-Match: <version>` |
 | POST | `/sync/snapshot/restore-previous` | swap current and previous snapshot |
@@ -168,10 +167,6 @@ rejected. JSON bodies are capped at 64 KiB. `GET/PUT /sync/snapshot` use an
 Message `kind` is `text`, `track`, `playlist` or `jam`. The `body` is always a
 string: plain text, a JSON-encoded track/playlist, or a 6-character Jam code.
 Messages expire after 30 days; Jam invites after 2 hours.
-
-Presence status is `online`, `away`, `busy` or `offline`. `track` may contain
-only `title`, `artist` and `artworkUrl` (HTTPS, ≤512 chars). Presence is only
-shown in `GET /friends` while younger than 5 minutes.
 
 ### Sync
 
@@ -285,8 +280,6 @@ A normal client wakes up a handful of times per hour, not every minute:
 
 * One snapshot download at start, one best-effort upload when the app pauses
   or closes, plus the «Sincronizar ahora» button. No polling and no timers.
-* Presence at most every 2 minutes while the app is in the foreground (a
-  4-hour session is about 120 writes); pause it when the app is hidden.
 * Signaling only while a Jam is being established.
 
 At that budget 100 000 Workers requests/day covers roughly 300+ active users.
@@ -314,7 +307,7 @@ cap costs no extra read. Over-limit writes return `429` with `Retry-After` and:
 
 Daily counters reset at 00:00 UTC. Rate Limiting bindings are approximate and
 per Cloudflare location; D1 daily counters are the strict backstop. The daily
-cron deletes expired messages, presence, rooms, Jam invites and `usage_daily`
+cron deletes expired messages, rooms, Jam invites and `usage_daily`
 rows older than 7 days.
 
 ## Client rules
@@ -329,14 +322,13 @@ rows older than 7 days.
    persisted in preferences; when a cap is reached the UI shows
    «Sincronización en pausa hasta mañana» and disables the button. Upload best
    effort on pause/close with a short timeout.
-4. **Presence** at most every 2 minutes while the app is in the foreground.
-5. **Jam**: keep the signaling WebSocket open only until WebRTC reports
+4. **Jam**: keep the signaling WebSocket open only until WebRTC reports
    `connected`, then close it. Send `connected` first so the server also drops
    the membership row. Signaling messages are capped at 16 KiB; send SDP/ICE
    individually, not whole queues.
-6. **Messages**: do not poll; fetch a conversation when opened and page with
+5. **Messages**: do not poll; fetch a conversation when opened and page with
    `before`.
-7. **Errors**: `429` includes `Retry-After`; back off. `401` means the Aurora
+6. **Errors**: `429` includes `Retry-After`; back off. `401` means the Aurora
    session must be refreshed once, then sign out. `409 profile_required` means
    `PUT /me` is needed.
 
@@ -362,7 +354,7 @@ Object storage. Coverage includes:
 * Discord sign-in: profile upsert, `global_name`, avatar URL, duplicate username
   suffix, Discord 401 → 401, refresh rotation and replay revocation, logout,
   ten-session cap, auth rate limit.
-* Profiles, search, friend request lifecycle, messages and TTLs, presence,
+* Profiles, search, friend request lifecycle, messages and TTLs,
   snapshot version conflicts (412), revalidation (304), restore, size cap,
   daily cap, cron cleanup.
 * Isolation: another user cannot read, accept, delete, message or sync data

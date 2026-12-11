@@ -6,42 +6,16 @@ import {
   usernameField,
 } from "../validation";
 import { json, readJson } from "../http";
-import { BODY_LIMIT_BYTES, PRESENCE_TTL_MS } from "../limits";
+import { BODY_LIMIT_BYTES } from "../limits";
 import type { RouteDef } from "../router";
-import type { FriendRow } from "../db/types";
-
-interface PresenceView {
-  status: string;
-  track: unknown;
-  updated_at: number;
-}
-
-function presenceOf(row: FriendRow): PresenceView | null {
-  if (row.presence_status === null) return null;
-  let track: unknown = null;
-  if (row.presence_track !== null) {
-    try {
-      track = JSON.parse(row.presence_track) as unknown;
-    } catch {
-      track = null;
-    }
-  }
-  return {
-    status: row.presence_status,
-    track,
-    updated_at: row.presence_updated_at ?? 0,
-  };
-}
 
 async function listFriends(context: RequestContext): Promise<Response> {
-  const now = Date.now();
-  const rows = await context.db.friends.list(now - PRESENCE_TTL_MS);
+  const rows = await context.db.friends.list();
   return json({
     friends: rows.map((row) => ({
       id: row.id,
       username: row.username,
       avatar_url: row.avatar_url,
-      presence: presenceOf(row),
     })),
   });
 }

@@ -73,7 +73,7 @@ servidor está pausado o sin cuota:
 
 Ajustes → Cuenta y servicios → **Servicios en línea** deja elegir «solo local».
 
-## Sincronización, amigos, chat y presencia
+## Sincronización, amigos y chat
 
 - `CloudSnapshotRemote` implementa `SnapshotRemote` sobre `/v1/sync/snapshot`:
   baja un archivo gzip con `If-None-Match` (304 si no cambió), lo fusiona en
@@ -89,8 +89,8 @@ Ajustes → Cuenta y servicios → **Servicios en línea** deja elegir «solo lo
   mañana» con el botón desactivado; el contador se reinicia a las 00:00 UTC.
 - Amigos y chat usan las rutas del Worker. El chat de la Jam viaja por su propio
   DataChannel de WebRTC y se mantiene solo en memoria.
-- La presencia se escribe como mucho cada 2 minutos y solo con la app en primer
-  plano; al pasar a segundo plano se marca `offline`.
+- No hay presencia: Aurora no envía ni muestra el estado en línea de los amigos
+  ni lo que escuchan.
 
 ## Jam por internet (WebRTC)
 

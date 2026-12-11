@@ -32,12 +32,6 @@ export const TABLE_POLICIES = {
     update: "No route: messages are immutable.",
     delete: "Expiry cron only.",
   },
-  presence: {
-    read: "Friends of the owner, through GET /friends.",
-    insert: "Own user_id only.",
-    update: "Own user_id only.",
-    delete: "Expiry cron only.",
-  },
   sync_snapshots: {
     read: "Own user_id only.",
     insert: "Own user_id only.",

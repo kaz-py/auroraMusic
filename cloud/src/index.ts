@@ -5,7 +5,6 @@ import { healthRoutes } from "./routes/health";
 import { jamRoutes } from "./routes/jam";
 import { meRoutes } from "./routes/me";
 import { messageRoutes } from "./routes/messages";
-import { presenceRoutes } from "./routes/presence";
 import { syncRoutes } from "./routes/sync";
 import { userRoutes } from "./routes/users";
 import { runScheduled } from "./cron";
@@ -19,7 +18,6 @@ const ROUTES: readonly RouteDef[] = [
   ...userRoutes,
   ...friendRoutes,
   ...messageRoutes,
-  ...presenceRoutes,
   ...syncRoutes,
   ...jamRoutes,
 ];

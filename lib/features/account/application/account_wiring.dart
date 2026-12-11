@@ -5,14 +5,13 @@ import 'dart:typed_data';
 import 'package:aurora_music/core/cloud_config.dart';
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/app/app_controller.dart';
-import 'package:aurora_music/features/account/application/presence_service.dart';
 import 'package:aurora_music/features/account/application/snapshot_sync_service.dart';
 import 'package:aurora_music/features/account/data/account_service.dart';
 import 'package:aurora_music/features/account/data/cloud_snapshot_remote.dart';
 import 'package:aurora_music/features/account/data/library_snapshot_store.dart';
 import 'package:aurora_music/features/account/domain/snapshot.dart';
 
-/// Creates account + sync + presence and links them to the controller: with a
+/// Creates account + sync and links them to the controller: with a
 /// session, the displayed name is the cloud username and its avatar replaces the
 /// local one.
 Future<void> connectAccount(AppController c) async {
@@ -36,15 +35,11 @@ Future<void> connectAccount(AppController c) async {
         applyVetoes: (items) => _applyVetoes(c, items),
       ),
     );
-    c.presence = CloudPresenceService(api: api);
   }
   String? lastAvatar;
   accounts.addListener(() {
     final p = accounts.profile;
-    if (p == null) {
-      c.presence?.setForeground(false);
-      return;
-    }
+    if (p == null) return;
     if (p.username.isNotEmpty) unawaited(c.setProfileName(p.username));
     final url = p.avatarUrl;
     if (url != null && url != lastAvatar) {
@@ -56,7 +51,7 @@ Future<void> connectAccount(AppController c) async {
       );
     }
   });
-  // Sync reacts to sign-in on its own; presence waits for a signed session.
+  // Sync reacts to sign-in on its own.
   c.sync?.start();
   // Nothing here waits for the network: without a server (paused, no quota or
   // no connection) Aurora starts the same and retries on its own.
@@ -68,7 +63,6 @@ Future<void> connectAccount(AppController c) async {
     );
     if (!accounts.signedIn) return;
     await accounts.ensureProfile();
-    c.presence?.start();
   }
 
   c.online.onRecovered(() => unawaited(connect()));
