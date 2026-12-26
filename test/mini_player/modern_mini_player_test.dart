@@ -49,6 +49,7 @@ class _Calls {
 }
 
 MiniPlayerState _state({
+  double? cornerRadius,
   Track? track = _track,
   bool playing = false,
   double progress = .4,
@@ -68,6 +69,7 @@ MiniPlayerState _state({
   bool canShuffle = false,
 }) => MiniPlayerState(
   track: track,
+  cornerRadius: cornerRadius,
   isPlaying: playing,
   progress: progress,
   buffering: buffering,
@@ -177,6 +179,17 @@ void main() {
     }
     return c;
   }
+
+  testWidgets('custom corners clip the mobile and desktop music bar', (
+    tester,
+  ) async {
+    for (final width in [390.0, 1200.0]) {
+      await mount(tester, width: width, state: _state(cornerRadius: 8));
+      final clips = tester.elementList(find.byType(ClipRRect));
+      final bar = clips.firstWhere((e) => e.size!.width > width / 2);
+      expect((bar.widget as ClipRRect).borderRadius, BorderRadius.circular(8));
+    }
+  });
 
   Offset textSpot(WidgetTester tester, String text) =>
       tester.getCenter(find.text(text));

@@ -232,39 +232,37 @@ void main() {
       return app;
     }
 
-    test(
-      'saltar no consume: la cola sigue entera y nunca repite seguido',
-      () async {
-        final app = await start();
-        var previous = app.currentTrack!.id;
-        final seen = <String>{previous};
-        // Más saltos que pistas: antes la cola se agotaba y se paraba.
-        for (var i = 0; i < 20; i++) {
+    test('early skips visit every track once per shuffle round', () async {
+      final app = await start();
+      app.repeat = RepeatMode.all;
+      String? previous;
+      for (var round = 0; round < 5; round++) {
+        final seen = <String>{};
+        for (var i = 0; i < tracks.length; i++) {
+          final now = app.currentTrack!.id;
+          expect(now, isNot(previous));
+          expect(seen.add(now), isTrue);
+          previous = now;
           audio.position = const Duration(seconds: 10);
           await app.next();
-          final now = app.currentTrack!.id;
-          expect(now, isNot(previous), reason: 'repetida seguida en $i');
-          expect(audio.isPlaying, isTrue, reason: 'se paró en $i');
-          seen.add(now);
-          previous = now;
+          expect(audio.isPlaying, isTrue);
         }
-        expect(app.queue.map((t) => t.id), tracks.map((t) => t.id));
-        // Lo saltado vuelve a tener oportunidad: incluida la primera.
-        expect(seen, hasLength(tracks.length));
-      },
-    );
+      }
+      expect(app.queue.map((t) => t.id), tracks.map((t) => t.id));
+    });
 
     test('lo escuchado no vuelve hasta que reinicia la vuelta', () async {
       final app = await start();
       final listened = app.currentTrack!.id;
       audio.position = const Duration(minutes: 2); // ≥30 s y ≥30 %
       await app.next();
-      for (var i = 0; i < 20; i++) {
-        audio.position = Duration.zero;
-        await app.next();
+      for (var i = 1; i < tracks.length; i++) {
         expect(app.currentTrack!.id, isNot(listened));
         expect(audio.isPlaying, isTrue);
+        audio.position = Duration.zero;
+        await app.next();
       }
+      expect(audio.isPlaying, isFalse);
       expect(app.queue, hasLength(tracks.length));
     });
   });

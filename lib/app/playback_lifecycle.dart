@@ -218,8 +218,7 @@ class PlaybackLifecycle {
           };
           unawaited(task.catchError(ctx.report));
         });
-      } else if (mediaControls && !Platform.isLinux && controls == null) {
-        // (audio_service has no Linux implementation.)
+      } else if (mediaControls && controls == null) {
         try {
           controls = MediaControls(
             audio: ctx.audio,

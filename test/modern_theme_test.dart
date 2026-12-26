@@ -80,6 +80,18 @@ void main() {
           final filled = theme.filledButtonTheme.style!;
           expect(filled.backgroundColor!.resolve({}), Colors.transparent);
           expect(filled.side!.resolve({}), isNotNull);
+          for (final style in [filled, theme.textButtonTheme.style!]) {
+            final ink = style.foregroundColor!.resolve({})!.computeLuminance();
+            for (final color in [
+              theme.colorScheme.surface,
+              theme.colorScheme.surfaceContainerLow,
+              theme.colorScheme.surfaceContainerHighest,
+            ]) {
+              final bg = color.computeLuminance();
+              final ratio = (ink + .05) / (bg + .05);
+              expect(ratio < 1 ? 1 / ratio : ratio, greaterThanOrEqualTo(4.5));
+            }
+          }
           expect(
             theme.elevatedButtonTheme.style!.backgroundColor!.resolve({}),
             Colors.transparent,

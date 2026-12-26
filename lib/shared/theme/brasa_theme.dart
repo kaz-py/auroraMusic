@@ -191,7 +191,6 @@ ThemeData brasaTheme(Brightness brightness, Color accent) {
         ? states.hover
         : null,
   );
-  const pill = StadiumBorder();
   const squircle = RoundedRectangleBorder(
     borderRadius: BorderRadius.all(Radius.circular(14)),
   );
@@ -231,7 +230,7 @@ ThemeData brasaTheme(Brightness brightness, Color accent) {
         visualDensity: VisualDensity.standard,
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
         textStyle: t(14, 1.2, FontWeight.w700),
-        shape: pill,
+        shape: squircle,
         side: BorderSide(color: scheme.onSurface.withValues(alpha: .35)),
       ).copyWith(overlayColor: overlay),
     ),
@@ -240,7 +239,7 @@ ThemeData brasaTheme(Brightness brightness, Color accent) {
         minimumSize: const Size(0, 40),
         visualDensity: VisualDensity.standard,
         textStyle: t(14, 1.2, FontWeight.w700),
-        shape: pill,
+        shape: squircle,
       ).copyWith(overlayColor: overlay),
     ),
     appBarTheme: const AppBarTheme(

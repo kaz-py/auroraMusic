@@ -92,6 +92,35 @@ SettingsSection accentSection(ShellSettingsContext ctx) {
   );
 }
 
+SettingsSection musicBarSection(ShellSettingsContext ctx) {
+  final c = ctx.controller;
+  return SettingsSection(
+    title: 'Barra de música',
+    subtitle: 'Curvatura de las esquinas del minirreproductor',
+    tab: 0,
+    builder: () => [
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final option in const <String, double?>{
+            'Del tema': null,
+            'Recta': 0,
+            'Suave': 8,
+            'Media': 16,
+            'Redonda': 32,
+          }.entries)
+            ShellChip(
+              label: option.key,
+              selected: c.miniPlayerRadius == option.value,
+              onTap: () => c.setMiniPlayerRadius(option.value),
+            ),
+        ],
+      ),
+    ],
+  );
+}
+
 SettingsSection motionSection(ShellSettingsContext ctx) {
   final c = ctx.controller;
   return SettingsSection(

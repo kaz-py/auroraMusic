@@ -34,8 +34,7 @@ void main() {
     expect(ids(c).take(3), ['a', 'e', 'd']);
     expect(ids(c).contains('b'), isFalse);
     expect(ids(c).contains('c'), isFalse);
-    expect(ids(c).contains('f'), isFalse);
-    expect(ids(c).contains('x'), isFalse);
+    expect(ids(c).skip(3).take(2), ['f', 'x']);
   });
 
   test('tapped track already queued is not duplicated', () async {
@@ -46,12 +45,17 @@ void main() {
     expect(ids(c).take(2), ['a', 'c']);
   });
 
-  test('empty queue starts from the tapped seed only', () async {
+  test('last result wraps to earlier results without duplicates', () async {
     final c = await createTestController(tracks: all);
     addTearDown(() => closeTestController(c));
-    await c.playTrack(all[4], context: [all[4], all[5]], replaceQueue: false);
+    await c.playTrack(
+      all[4],
+      context: [all[5], all[5], all[4]],
+      replaceQueue: false,
+    );
     expect(c.currentTrack?.id, 'e');
-    expect(ids(c).first, 'e');
+    expect(ids(c).take(2), ['e', 'f']);
+    expect(ids(c).where((id) => id == 'f'), hasLength(1));
     expect(ids(c).where((id) => id == 'e'), hasLength(1));
   });
 

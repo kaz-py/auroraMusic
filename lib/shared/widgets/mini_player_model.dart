@@ -40,6 +40,7 @@ class MiniPlayerQueueEntry {
 class MiniPlayerState {
   const MiniPlayerState({
     required this.track,
+    this.cornerRadius,
     required this.isPlaying,
     required this.progress,
     required this.buffering,
@@ -66,6 +67,8 @@ class MiniPlayerState {
     this.duration = Duration.zero,
     this.upcoming = const [],
   });
+
+  final double? cornerRadius;
 
   /// Pista que suena (en Jam, la de la sesión). `null`: nada cargado.
   final Track? track;
@@ -185,6 +188,7 @@ class MiniPlayerState {
                         c.queueIndex < c.queue.length - 1);
     return MiniPlayerState(
       track: track,
+      cornerRadius: c.miniPlayerRadius,
       isPlaying: c.audio.isPlaying,
       progress: progress,
       buffering: (c.busy && !jamAudio) || c.audio.isBuffering,

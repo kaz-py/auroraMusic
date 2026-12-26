@@ -58,7 +58,7 @@ class BrasaMiniPlayer extends StatelessWidget {
         ? Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             child: _Floating(
-              radius: 20,
+              radius: state.cornerRadius ?? 20,
               minHeight: 88 * scale,
               child: _Desktop(state: state, actions: actions, scale: scale),
             ),
@@ -66,7 +66,7 @@ class BrasaMiniPlayer extends StatelessWidget {
         : Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
             child: _Floating(
-              radius: 18,
+              radius: state.cornerRadius ?? 18,
               minHeight: 64 * scale,
               child: _Mobile(state: state, actions: actions),
             ),

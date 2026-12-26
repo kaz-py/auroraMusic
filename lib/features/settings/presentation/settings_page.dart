@@ -113,6 +113,7 @@ class SettingsDefaultLayout extends StatelessWidget {
       ?voiceSection(ctx),
       ?remoteControlSection(ctx),
       motionSection(ctx),
+      musicBarSection(ctx),
       ?miniPlayerSection(ctx),
       ?windowTraySection(ctx),
       equalizerSection(ctx),

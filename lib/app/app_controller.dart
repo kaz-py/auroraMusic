@@ -303,6 +303,8 @@ class AppController extends ChangeNotifier {
   set adaptiveColors(bool value) => _state.adaptiveColors = value;
   String get accentPalette => _state.accentPalette;
   set accentPalette(String value) => _state.accentPalette = value;
+  double? get miniPlayerRadius =>
+      preferences.getDouble('miniPlayerRadius')?.clamp(0.0, 32.0);
   bool get reducedMotion => _state.reducedMotion;
   set reducedMotion(bool value) => _state.reducedMotion = value;
   ThemeMode get themeMode => _state.themeMode;
@@ -543,6 +545,16 @@ class AppController extends ChangeNotifier {
   void setThemeMode(ThemeMode value) => _settings.setThemeMode(value);
   void setAdaptiveColors(bool value) => _settings.setAdaptiveColors(value);
   void setAccentPalette(String value) => _settings.setAccentPalette(value);
+  void setMiniPlayerRadius(double? value) {
+    if (value == miniPlayerRadius) return;
+    unawaited(
+      value == null
+          ? preferences.remove('miniPlayerRadius')
+          : preferences.setDouble('miniPlayerRadius', value.clamp(0.0, 32.0)),
+    );
+    _notify();
+  }
+
   void setReducedMotion(bool value) => _settings.setReducedMotion(value);
   void setSleepAtTrackEnd() => _settings.setSleepAtTrackEnd();
   void setSleepTimer(Duration? duration) => _settings.setSleepTimer(duration);

@@ -62,7 +62,7 @@ class ModernMiniPlayer extends StatelessWidget {
                 ? c.canvas
                 : Color.alphaBlend(tint.withValues(alpha: .17), c.canvas);
             return ModernGlass(
-              radius: 20,
+              radius: state.cornerRadius ?? 20,
               tint: tint,
               // The mini-player card keeps its own fill.
               fill: fill,

@@ -56,7 +56,9 @@ class _SlushMiniPlayerState extends State<SlushMiniPlayer>
     final wide = widget.wide;
     final p = context.slush;
     final reduce = SlushMotion.reduce(context);
-    final radius = BorderRadius.circular(wide ? 40 : 32);
+    final radius = BorderRadius.circular(
+      widget.state.cornerRadius ?? (wide ? 40 : 32),
+    );
 
     final base = SlushMiniPlayerLook.of(context, wide: wide);
     final content = SlushMiniBody(

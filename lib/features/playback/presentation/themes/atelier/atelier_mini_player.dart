@@ -65,8 +65,10 @@ class AtelierMiniPlayer extends StatelessWidget {
           final t = AtelierTokens.of(context);
           final scale = MediaQuery.textScalerOf(context).scale(1);
           if (wide) {
-            return ColoredBox(
+            return Material(
               color: t.paper,
+              borderRadius: BorderRadius.circular(state.cornerRadius ?? 0),
+              clipBehavior: Clip.antiAlias,
               child: _Bar(
                 state: state,
                 actions: actions,
@@ -81,11 +83,11 @@ class AtelierMiniPlayer extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: t.panel,
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(state.cornerRadius ?? 4),
                 border: Border.all(color: t.rule),
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(state.cornerRadius ?? 4),
                 child: _Strip(
                   state: state,
                   actions: actions,

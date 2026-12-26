@@ -4,9 +4,12 @@ import 'dart:io';
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_service_win/audio_service_win.dart';
 import 'package:audio_session/audio_session.dart';
+import 'package:dbus/dbus.dart';
 
 import 'package:aurora_music/core/audio_backend.dart';
 import 'package:aurora_music/core/models.dart';
+
+part 'linux_mpris.dart';
 
 class MediaControls {
   MediaControls({
@@ -21,6 +24,7 @@ class MediaControls {
   final AudioBackend audio;
   final Future<void> Function() onPlay, onPause, onStop, onNext, onPrevious;
   final Future<void> Function(Duration) onSeek;
+  _LinuxMpris? _mpris;
   _MediaHandler? _handler;
   AudioSession? _session;
   StreamSubscription<AudioInterruptionEvent>? _interruptions;
@@ -28,6 +32,12 @@ class MediaControls {
   bool _resumeAfterInterruption = false;
 
   Future<void> initialize() async {
+    if (Platform.isLinux) {
+      final service = _LinuxMpris(this);
+      await service.start();
+      _mpris = service;
+      return;
+    }
     if (Platform.isWindows) AudioServiceWin.registerWith();
     _handler = await AudioService.init<_MediaHandler>(
       builder: () => _MediaHandler(this),
@@ -64,6 +74,10 @@ class MediaControls {
   Future<bool> activate() async => await _session?.setActive(true) ?? true;
 
   void updateTrack(Track? track) {
+    if (Platform.isLinux) {
+      _mpris?.updateTrack(track);
+      return;
+    }
     _handler?.mediaItem.add(
       track == null
           ? null
@@ -140,6 +154,10 @@ class MediaControls {
   }
 
   Future<void> dispose() async {
+    if (Platform.isLinux) {
+      await _mpris?.close();
+      return;
+    }
     audio.removeListener(_publish);
     await _handler?.seekForward(false);
     await _interruptions?.cancel();

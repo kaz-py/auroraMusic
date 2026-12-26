@@ -19,6 +19,29 @@ void main() {
     await harness.dispose();
   });
 
+  testWidgets('music bar corners persist and reset to the theme', (
+    tester,
+  ) async {
+    await harness.mount(tester, const Size(800, 900));
+    await tester.tap(find.byIcon(Icons.tune).last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('settings-search')),
+      'Barra de música',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Barra de música').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Recta'));
+    await tester.pumpAndSettle();
+    final prefs = harness.controller.preferences;
+    expect(prefs.getDouble('miniPlayerRadius'), 0);
+    await tester.tap(find.text('Del tema'));
+    await tester.pumpAndSettle();
+    expect(prefs.containsKey('miniPlayerRadius'), isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('experimental playback setting is visible and responds', (
     tester,
   ) async {

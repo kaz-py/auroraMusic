@@ -371,7 +371,11 @@ ThemeData slushTheme(
       );
 
   final states = AuroraStates.from(scheme);
-  final pill = StadiumBorder(side: p.border);
+  const corners = BorderRadius.all(Radius.circular(14));
+  final controlShape = RoundedRectangleBorder(
+    side: p.border,
+    borderRadius: corners,
+  );
   RoundedRectangleBorder card(double r, {bool soft = true}) =>
       RoundedRectangleBorder(
         side: soft ? p.borderSoft : p.border,
@@ -462,7 +466,7 @@ ThemeData slushTheme(
         disabledBackgroundColor: p.disabledFill,
         disabledForegroundColor: p.disabledText,
         textStyle: heavy,
-        shape: pill,
+        shape: controlShape,
       ).copyWith(side: ringSide, overlayColor: overlay),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -473,7 +477,7 @@ ThemeData slushTheme(
         disabledBackgroundColor: p.disabledFill,
         disabledForegroundColor: p.disabledText,
         textStyle: heavy,
-        shape: pill,
+        shape: controlShape,
       ).copyWith(side: ringSide, overlayColor: overlay),
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
@@ -495,7 +499,7 @@ ThemeData slushTheme(
             disabledForegroundColor: p.disabledText,
             textStyle: heavy,
             // Sin contorno propio: dentro de listas el borde se recortaba.
-            shape: const StadiumBorder(),
+            shape: const RoundedRectangleBorder(borderRadius: corners),
           ).copyWith(
             side: WidgetStateProperty.resolveWith(
               (s) => s.contains(WidgetState.focused) ? p.focusRing : null,

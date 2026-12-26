@@ -102,7 +102,7 @@ ThemeData modernTheme(Brightness brightness, Color accent) {
   });
   RoundedRectangleBorder shape(double r) =>
       RoundedRectangleBorder(borderRadius: BorderRadius.circular(r));
-  const pill = StadiumBorder();
+  final controlShape = shape(12);
   OutlineInputBorder border(Color color, [double w = 1]) => OutlineInputBorder(
     borderRadius: BorderRadius.circular(16),
     borderSide: BorderSide(color: color, width: w),
@@ -130,9 +130,9 @@ ThemeData modernTheme(Brightness brightness, Color accent) {
             minimumSize: const Size(0, 44),
             backgroundColor: Colors.transparent,
             disabledBackgroundColor: Colors.transparent,
-            foregroundColor: c.accent,
+            foregroundColor: c.accentStrong,
             disabledForegroundColor: states.disabledText,
-            shape: pill,
+            shape: controlShape,
             textStyle: label,
           ).copyWith(
             overlayColor: noFill,
@@ -151,7 +151,7 @@ ThemeData modernTheme(Brightness brightness, Color accent) {
             disabledBackgroundColor: Colors.transparent,
             foregroundColor: c.text,
             disabledForegroundColor: states.disabledText,
-            shape: pill,
+            shape: controlShape,
             textStyle: label,
           ).copyWith(
             overlayColor: noFill,
@@ -168,7 +168,7 @@ ThemeData modernTheme(Brightness brightness, Color accent) {
             disabledBackgroundColor: Colors.transparent,
             foregroundColor: c.text,
             disabledForegroundColor: states.disabledText,
-            shape: pill,
+            shape: controlShape,
             textStyle: label,
           ).copyWith(
             overlayColor: noFill,
@@ -180,9 +180,9 @@ ThemeData modernTheme(Brightness brightness, Color accent) {
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         minimumSize: const Size(0, 44),
-        foregroundColor: c.accent,
+        foregroundColor: c.accentStrong,
         disabledForegroundColor: states.disabledText,
-        shape: pill,
+        shape: controlShape,
         textStyle: label,
       ).copyWith(overlayColor: noFill),
     ),
@@ -205,7 +205,7 @@ ThemeData modernTheme(Brightness brightness, Color accent) {
       // Alto >= 40 para el toque en móvil (texto 13,5 * 1,4 + 2 * 11).
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
       side: BorderSide(color: c.border),
-      shape: pill,
+      shape: controlShape,
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(

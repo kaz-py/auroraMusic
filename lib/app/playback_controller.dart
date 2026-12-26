@@ -44,8 +44,8 @@ class PlaybackController {
   Track? get nowTrack =>
       state.jamPlaybackActive ? state.jamNowPlaying : currentTrack;
 
-  /// [replaceQueue] false (search/discovery results): only [track] plays and
-  /// what is ahead is kept; [context] is ignored.
+  /// With [replaceQueue] false, keep manual picks ahead of the remaining
+  /// search results. An active DJ keeps control of its own queue.
   Future<void> playTrack(
     Track track, {
     List<Track>? context,
@@ -88,6 +88,21 @@ class PlaybackController {
               (state.personalDjActive || state.manualQueuedIds.contains(t.id)))
             t,
       ];
+      if (!state.personalDjActive && context != null && context.isNotEmpty) {
+        seen.addAll(recommendationTrackKeys(selected));
+        for (final item in ahead) {
+          seen.addAll(recommendationTrackKeys(item));
+        }
+        final start = context.indexWhere((item) => item.id == selected.id) + 1;
+        for (var i = 0; i < context.length; i++) {
+          final candidate = context[(start + i) % context.length];
+          final item = remembered[candidate.id] ?? candidate;
+          final keys = recommendationTrackKeys(item);
+          if (keys.any(seen.contains)) continue;
+          seen.addAll(keys);
+          ahead.add(item);
+        }
+      }
       state.queue = [...state.queue.take(head), selected, ...ahead];
       state.queueIndex = head;
       state.autoAddedIds.remove(selected.id);
@@ -567,11 +582,8 @@ class PlaybackController {
     if (state.jamPlaybackActive) return;
     if (state.queue.isEmpty) return;
     final heard = state.loadedTrackId == currentTrack?.id;
-    final skipped =
-        !fromCompletion &&
-        (!heard || djIsSkip(ctx.audio.position, ctx.audio.duration));
     // Every manual advance is a skip signal with the fraction heard, even
-    // mid-track; only early skips also change shuffle "heard" bookkeeping.
+    // mid-track. Skipping still consumes the track for this shuffle round.
     if (!fromCompletion && heard) {
       engine.recordDjSignal(DjSignal.skip);
     }
@@ -581,15 +593,11 @@ class PlaybackController {
         ? state.queueIndex + 1
         : null;
     if (state.shuffle && state.queue.length > 1) {
-      // Random: skipping (Next before djIsSkip: <30 s or <30% of the track, or
-      // without having loaded) does not count as heard; it stays in the queue
-      // and may come back this round, but never right next.
-      if (skipped) state.shufflePlayed.remove(state.queueIndex);
-      List<int> unplayed() => List.generate(state.queue.length, (i) => i)
-          .where(
-            (i) => i != state.queueIndex && !state.shufflePlayed.contains(i),
-          )
-          .toList();
+      state.shufflePlayed.add(state.queueIndex);
+      List<int> unplayed() => [
+        for (var i = 0; i < state.queue.length; i++)
+          if (i != state.queueIndex && !state.shufflePlayed.contains(i)) i,
+      ];
       var candidates = unplayed();
       if (candidates.isEmpty &&
           state.repeat != RepeatMode.all &&
@@ -610,13 +618,9 @@ class PlaybackController {
           await endOfQueue();
           return;
         }
-        state.shufflePlayed
-          ..clear()
-          ..add(state.queueIndex);
-        candidates = List.generate(
-          state.queue.length,
-          (i) => i,
-        ).where((i) => i != state.queueIndex).toList();
+        // Exclude the previous song only for the first pick of the new round.
+        state.shufflePlayed.clear();
+        candidates = unplayed();
       }
       if (candidates.isEmpty) {
         await endOfQueue();

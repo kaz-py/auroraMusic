@@ -167,6 +167,9 @@ Funciona igual que en Windows:
 - Last.fm.
 - Jam.
 - La bandeja del sistema y cerrar a la bandeja (ver «Bandeja y ventana»).
+- Controles multimedia por MPRIS en el bus de sesión. El escritorio puede mostrar
+  la canción y controlar la reproducción, también con la ventana oculta.
+  Con `playerctl --player=AuroraMusic play-pause` puedes probarlo desde la terminal.
 
 Discord muestra lo que escuchas si su app de escritorio está abierta, incluso en Flatpak
 o Snap.
@@ -177,7 +180,6 @@ para Linux.
 
 En Linux no están disponibles:
 
-- Los controles multimedia del sistema (MPRIS) y las teclas multimedia.
 - El inicio automático con la sesión.
 - Los enlaces `aurora://`. Para unirte a una Jam, escribe su código.
 - El actualizador integrado y el actualizador de yt-dlp.
