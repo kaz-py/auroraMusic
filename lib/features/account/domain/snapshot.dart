@@ -1,3 +1,5 @@
+part 'listen_snapshot.dart';
+
 /// One item inside a cloud snapshot. The server stores the gzip bytes as an
 /// opaque blob; all validation and merging happens here on the client.
 class SnapshotItem {
@@ -91,8 +93,20 @@ Map<String, SnapshotItem>? decodeSnapshotDocument(Object? raw) {
     final key = entry.key;
     if (key is! String) continue;
     final item = SnapshotItem.fromJson(entry.value);
+    final rawItem = entry.value;
+    if (key.startsWith('listens:') ||
+        key.startsWith('listenTracks:') ||
+        rawItem is Map &&
+            const {'listens', 'listenTracks'}.contains(rawItem['kind'])) {
+      if (item == null || key != item.key) return null;
+    }
     if (item == null) continue;
     items[item.key] = item;
+  }
+  try {
+    _Listens().add(items);
+  } on FormatException {
+    return null;
   }
   return items;
 }
@@ -136,6 +150,9 @@ Map<String, SnapshotItem> mergeSnapshotItems(
       merged.remove(item.key);
     }
   }
+  final listens = _Listens()..add(local);
+  if (remote != null) listens.add(remote);
+  listens.write(merged);
   return merged;
 }
 

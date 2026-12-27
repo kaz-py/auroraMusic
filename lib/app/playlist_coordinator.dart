@@ -41,6 +41,7 @@ class PlaylistCoordinator {
       id: id,
       name: name.trim().isEmpty ? 'Playlist de un amigo' : name.trim(),
       trackIds: [for (final t in shared) t.id],
+      origin: PlaylistOrigin.friend,
     );
     await ctx.database.savePlaylist(playlist);
     state.playlists.add(playlist);
@@ -50,13 +51,18 @@ class PlaylistCoordinator {
   Future<void> renamePlaylist(MusicPlaylist playlist, String name) async {
     if (name.trim().isEmpty) return;
     playlist = latestPlaylist(playlist);
-    await replacePlaylist(
-      MusicPlaylist(
-        id: playlist.id,
-        name: name.trim(),
-        trackIds: playlist.trackIds,
-      ),
-    );
+    await replacePlaylist(playlist.copyWith(name: name.trim()));
+  }
+
+  /// An empty [description] removes it.
+  Future<void> setPlaylistDescription(
+    MusicPlaylist playlist,
+    String description,
+  ) async {
+    final text = description.trim();
+    final latest = latestPlaylist(playlist);
+    if (text == (latest.description ?? '')) return;
+    await replacePlaylist(latest.copyWith(description: text));
   }
 
   Future<void> deletePlaylist(MusicPlaylist playlist) async {
@@ -177,20 +183,14 @@ class PlaylistCoordinator {
     playlist = latestPlaylist(playlist);
     if (playlist.trackIds.contains(track.id)) return;
     await replacePlaylist(
-      MusicPlaylist(
-        id: playlist.id,
-        name: playlist.name,
-        trackIds: [...playlist.trackIds, track.id],
-      ),
+      playlist.copyWith(trackIds: [...playlist.trackIds, track.id]),
     );
   }
 
   Future<void> removeFromPlaylist(MusicPlaylist playlist, Track track) async {
     playlist = latestPlaylist(playlist);
     await replacePlaylist(
-      MusicPlaylist(
-        id: playlist.id,
-        name: playlist.name,
+      playlist.copyWith(
         trackIds: playlist.trackIds.where((id) => id != track.id).toList(),
       ),
     );
@@ -213,8 +213,6 @@ class PlaylistCoordinator {
       newIndex > oldIndex ? newIndex - 1 : newIndex,
       ids.removeAt(oldIndex),
     );
-    await replacePlaylist(
-      MusicPlaylist(id: playlist.id, name: playlist.name, trackIds: ids),
-    );
+    await replacePlaylist(playlist.copyWith(trackIds: ids));
   }
 }

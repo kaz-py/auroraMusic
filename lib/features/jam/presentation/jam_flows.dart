@@ -1,16 +1,18 @@
-import 'package:aurora_music/features/friends/presentation/friends_page.dart';
 import 'package:aurora_music/shared/theme/slush_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/features/jam/application/jam_controller.dart';
 import 'package:aurora_music/shared/widgets/studio_components.dart';
+import 'package:aurora_music/shared/theme/aurora_tokens.dart';
 import 'package:aurora_music/shared/theme/brasa_theme.dart';
 import 'package:aurora_music/shared/theme/modern_theme.dart';
 import 'package:aurora_music/shared/theme/modern_widgets.dart';
 import 'package:aurora_music/shared/widgets/undo_snackbar.dart';
+import 'package:aurora_music/features/friends/presentation/friends_page.dart';
 import 'package:aurora_music/features/jam/presentation/jam_qr_code.dart';
 import 'package:aurora_music/features/jam/presentation/jam_session_panel.dart';
+import 'package:aurora_music/features/jam/presentation/jam_theme.dart';
 import 'package:aurora_music/features/jam/presentation/jam_widgets.dart';
 
 void _say(BuildContext context, String text) =>
@@ -68,7 +70,14 @@ Future<void> showJamInviteSheet(BuildContext context, JamController jam) =>
       showDragHandle: true,
       shape: jamSheetShape(context),
       constraints: const BoxConstraints(maxWidth: 520),
-      builder: (_) => _InviteSheet(jam: jam),
+      builder: (_) =>
+          jamThemes[themeKindOf(context)]!.buildInviteSheet(
+            context,
+            jam,
+            friendButton: (style) =>
+                JamInviteFriendButton(jam: jam, style: style),
+          ) ??
+          _InviteSheet(jam: jam),
     );
 
 class _InviteSheet extends StatelessWidget {
@@ -249,6 +258,7 @@ class _InviteSheet extends StatelessWidget {
 Future<void> showJamPanel(BuildContext context, JamController jam) {
   final wide = Breakpoints.isWide(MediaQuery.sizeOf(context).width);
   final slush = isSlush(context);
+  final theme = jamThemes[themeKindOf(context)]!;
   if (!wide) {
     return showModalBottomSheet<void>(
       context: context,
@@ -261,6 +271,12 @@ Future<void> showJamPanel(BuildContext context, JamController jam) {
         initialChildSize: .85,
         maxChildSize: .95,
         builder: (_, scroll) =>
+            theme.buildSessionPanel(
+              context,
+              jam,
+              scroll: scroll,
+              openInvite: showJamInviteSheet,
+            ) ??
             JamSessionPanel(controller: jam, scroll: scroll),
       ),
     );
@@ -282,7 +298,15 @@ Future<void> showJamPanel(BuildContext context, JamController jam) {
               ? context.slush.raised
               : Theme.of(context).colorScheme.surface,
           shape: slush ? Border(left: context.slush.borderSoft) : null,
-          child: SafeArea(child: JamSessionPanel(controller: jam)),
+          child: SafeArea(
+            child:
+                theme.buildSessionPanel(
+                  context,
+                  jam,
+                  openInvite: showJamInviteSheet,
+                ) ??
+                JamSessionPanel(controller: jam),
+          ),
         ),
       ),
     ),

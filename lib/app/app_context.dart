@@ -7,8 +7,7 @@ import 'package:aurora_music/core/audio_backend.dart';
 import 'package:aurora_music/core/source_backend.dart';
 import 'package:aurora_music/features/discord/application/discord_presence.dart';
 import 'package:aurora_music/features/dj/application/artist_graph.dart';
-import 'package:aurora_music/features/lastfm/application/lastfm_service.dart';
-import 'package:aurora_music/features/lastfm/application/lastfm_stats.dart';
+import 'package:aurora_music/features/fmtracker/application/fmtracker_service.dart';
 import 'package:aurora_music/features/library/data/library_database.dart';
 import 'package:aurora_music/features/sources/data/innertube_source.dart';
 import 'package:aurora_music/app/app_state.dart';
@@ -23,7 +22,7 @@ class AppContext {
     required this.database,
     required this.preferences,
     required this.supportDirectory,
-    required this.lastfm,
+    required this.fmtracker,
     required this.discord,
     required this.eq,
     required this.notify,
@@ -35,12 +34,12 @@ class AppContext {
   final LibraryDatabase database;
   final SharedPreferences preferences;
   final Directory supportDirectory;
-  final LastfmService? lastfm;
+  final FmTrackerService? fmtracker;
   final DiscordPresence discord;
   final EqualizerController eq;
   final void Function() notify;
 
-  /// Artist neighborhood (YouTube Music, Last.fm and co-listening in the radio)
+  /// Artist neighborhood (YouTube Music and co-listening in the radio)
   /// with genre tags; used by the engine, the queue and the DJ.
   late final ArtistGraph artistGraph = ArtistGraph(
     preferences: preferences,
@@ -48,16 +47,11 @@ class AppContext {
       final InnerTubeSource s => s.relatedArtists,
       _ => null,
     },
-    lastfmSimilar: lastfm == null
+    artistTags: fmtracker == null
         ? null
-        : (a) async => lastfm!.active
-              ? lastfm!.client.similarArtists(a)
-              : throw StateError('Last.fm inactivo'),
-    lastfmTags: lastfm == null
-        ? null
-        : (a) async => lastfm!.active
-              ? lastfm!.client.artistTopTags(a)
-              : throw StateError('Last.fm inactivo'),
+        : (a) async => fmtracker!.active
+              ? fmtracker!.artistTags(a)
+              : throw StateError('FMTracker inactivo'),
   );
 
   /// Removes the exception prefix so user-facing messages stay clean.

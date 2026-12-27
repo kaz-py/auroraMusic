@@ -8,6 +8,8 @@ import 'package:aurora_music/features/account/data/sync_store.dart';
 import 'package:aurora_music/features/account/domain/snapshot.dart';
 import 'package:aurora_music/features/library/data/library_database.dart';
 
+part 'listen_store.dart';
+
 /// Reads DJ vetoes as snapshot items and applies merged vetoes back locally.
 typedef SnapshotVetoReader = List<Map<String, Object?>> Function();
 typedef SnapshotVetoApplier =
@@ -23,7 +25,7 @@ class LibrarySnapshotStore implements SnapshotLocalStore {
     this.applyVetoes,
     String? deviceId,
     DateTime Function()? clock,
-  }) : deviceId = deviceId ?? _deviceIdFor(preferences),
+  }) : deviceId = deviceId ?? cloudDeviceId(preferences),
        _clock = clock ?? DateTime.now;
 
   static const List<String> mainKinds = [
@@ -52,6 +54,8 @@ class LibrarySnapshotStore implements SnapshotLocalStore {
     final items = <String, SnapshotItem>{};
     var dirty = false;
     for (final kind in mainKinds) {
+      // The shared recents list includes anonymous, LAN and other accounts.
+      if (kind == 'history') continue;
       final meta = await database.readSyncMeta(kind);
       for (final entry in meta.entries) {
         final row = await database.buildSyncRow(
@@ -78,7 +82,15 @@ class LibrarySnapshotStore implements SnapshotLocalStore {
     for (final item in _readStored(uid, 'settings').values) {
       items[item.key] = item;
     }
-    return LocalSnapshot(items: items, dirty: dirty);
+    final revision = database.listensRevision.value;
+    _exportListens(database, uid, items);
+    return LocalSnapshot(
+      items: items,
+      dirty:
+          dirty ||
+          _total(items) != (preferences.getInt('sync.plays.$uid') ?? 0),
+      revision: () => database.listensRevision.value - revision,
+    );
   }
 
   @override
@@ -88,6 +100,11 @@ class LibrarySnapshotStore implements SnapshotLocalStore {
     Map<String, SnapshotItem> merged,
   ) async {
     var changed = false;
+    if (!_sameKind(local.items, merged, 'listens') ||
+        !_sameKind(local.items, merged, 'listenTracks')) {
+      _importListens(database, uid, merged);
+      changed = true;
+    }
     for (final item in merged.values) {
       if (!mainKinds.contains(item.kind)) continue;
       final previous = local.items[item.key];
@@ -117,6 +134,8 @@ class LibrarySnapshotStore implements SnapshotLocalStore {
       for (final item in merged.values)
         if (item.kind == 'settings') item,
     ]);
+    final plays = _total(merged);
+    if (plays > 0) await preferences.setInt('sync.plays.$uid', plays);
     await preferences.setString(_lastUserKey, uid);
     return changed;
   }
@@ -152,6 +171,8 @@ class LibrarySnapshotStore implements SnapshotLocalStore {
         return {
           'name': row['name'] ?? '-',
           'tracks': row['tracks'] ?? const <Object>[],
+          'description': ?row['description'],
+          'origin': ?row['origin'],
         };
       case 'history':
         final track = row['track'];
@@ -186,6 +207,17 @@ class LibrarySnapshotStore implements SnapshotLocalStore {
         return {'profile': payload['profile']};
     }
     return null;
+  }
+
+  /// DJ vetoes changed since the last upload of [uid].
+  int pendingVetoes(String uid) {
+    final stored = _readStored(uid, 'vetoes');
+    final items = <String, SnapshotItem>{};
+    _readVetoes(uid, items);
+    return items.values.where((item) {
+      final old = stored[item.key];
+      return old == null || !item.sameAs(old);
+    }).length;
   }
 
   bool _readVetoes(String uid, Map<String, SnapshotItem> items) {
@@ -290,16 +322,16 @@ class LibrarySnapshotStore implements SnapshotLocalStore {
     }
     return null;
   }
+}
 
-  static String _deviceIdFor(SharedPreferences preferences) {
-    final saved = preferences.getString('cloud.deviceId');
-    if (saved != null && saved.isNotEmpty) return saved;
-    final random = Random.secure();
-    final id = List.generate(
-      16,
-      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
-    ).join();
-    preferences.setString('cloud.deviceId', id);
-    return id;
-  }
+String cloudDeviceId(SharedPreferences preferences) {
+  final saved = preferences.getString('cloud.deviceId');
+  if (saved != null && saved.isNotEmpty) return saved;
+  final random = Random.secure();
+  final id = List.generate(
+    16,
+    (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ).join();
+  preferences.setString('cloud.deviceId', id);
+  return id;
 }

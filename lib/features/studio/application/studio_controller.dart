@@ -47,6 +47,7 @@ class StudioController extends ChangeNotifier {
   Timer? _pollTimer;
   String? _error;
   String? _recordingPath;
+  DateTime? _enteredAt;
   MixerCrossfadeCurve _curve = MixerCrossfadeCurve.linear;
 
   final _tracks = <MixerDeck, Track?>{MixerDeck.a: null, MixerDeck.b: null};
@@ -62,6 +63,12 @@ class StudioController extends ChangeNotifier {
   final _kills = <MixerDeck, Map<MixerEqBand, bool>>{
     MixerDeck.a: _flatKills(),
     MixerDeck.b: _flatKills(),
+  };
+
+  /// Time since the mixer was opened; zero while it is closed.
+  Duration get sessionElapsed => switch (_enteredAt) {
+    final at? when _active => _now().difference(at),
+    _ => Duration.zero,
   };
 
   bool get active => _active;
@@ -106,6 +113,7 @@ class StudioController extends ChangeNotifier {
     }
     final generation = ++_generation;
     _active = true;
+    _enteredAt = _now();
     _starting = true;
     _visible = true;
     _error = null;
@@ -346,6 +354,7 @@ class StudioController extends ChangeNotifier {
   void _resetDeckState() {
     _snapshot = null;
     _recordingPath = null;
+    _enteredAt = null;
     _starting = false;
     _error = null;
     for (final deck in MixerDeck.values) {

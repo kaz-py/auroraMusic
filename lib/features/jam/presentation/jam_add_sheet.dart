@@ -6,6 +6,8 @@ import 'package:aurora_music/shared/theme/slush_theme.dart';
 import 'package:aurora_music/shared/widgets/artwork.dart';
 import 'package:aurora_music/shared/widgets/undo_snackbar.dart';
 import 'package:aurora_music/features/jam/presentation/jam_session_panel.dart';
+import 'package:aurora_music/features/jam/presentation/jam_theme.dart';
+import 'package:aurora_music/shared/theme/aurora_tokens.dart';
 import 'package:aurora_music/features/jam/presentation/jam_widgets.dart';
 
 Future<void> showJamAddSheet(BuildContext context, JamController jam) {
@@ -17,7 +19,9 @@ Future<void> showJamAddSheet(BuildContext context, JamController jam) {
     useSafeArea: true,
     shape: jamSheetShape(context),
     constraints: BoxConstraints(maxWidth: 640, maxHeight: height * .9),
-    builder: (_) => JamAddSheet(jam: jam),
+    builder: (_) =>
+        jamThemes[themeKindOf(context)]!.buildAddSheet(context, jam) ??
+        JamAddSheet(jam: jam),
   );
 }
 

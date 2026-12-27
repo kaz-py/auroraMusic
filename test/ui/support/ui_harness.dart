@@ -79,12 +79,13 @@ class UiHarness {
     final container = ProviderContainer(
       overrides: [controllerProvider.overrideWith((ref) => controller)],
     );
+    container.read(controllerProvider);
     return UiHarness(controller, container, audio, source);
   }
 
   Future<void> dispose() async {
     container.dispose();
-    await controller.database.close();
+    await controller.closed;
     if (await controller.supportDirectory.exists()) {
       await controller.supportDirectory.delete(recursive: true);
     }

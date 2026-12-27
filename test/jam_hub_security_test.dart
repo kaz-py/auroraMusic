@@ -129,30 +129,16 @@ void main() {
     await g.peer.close();
   });
 
-  test(
-    'el handoff legítimo sigue funcionando y traspasa la confianza',
-    () async {
-      final g = await _guest();
-      final handoff = _kind('handoff', {'to': 'n', 'from': 'h'});
-      g.ch.in_.add(_from('h', handoff));
-      await _pause();
-      expect(g.got, [handoff]);
-      expect(g.peer.hostUid, 'n');
-      // Ahora manda el nuevo anfitrión; el anterior ya no.
-      g.ch.in_.add(_from('n', _kind('state')));
-      g.ch.in_.add(_from('h', _kind('closed')));
-      await _pause();
-      expect(g.got, [handoff, _kind('state')]);
-      // La salida del anfitrión anterior de la presencia es irrelevante...
-      g.ch.pres.add(const JamPresenceEvent('h', joined: false));
-      await _pause(250);
-      expect(g.peer.isOpen, isTrue);
-      // ...y la del nuevo, si calla, sí cuenta.
-      g.ch.pres.add(const JamPresenceEvent('n', joined: false));
-      await _pause(300);
-      expect(g.peer.closeReason, 'host');
-    },
-  );
+  test('data handoff cannot grant authority', () async {
+    final g = await _guest();
+    final handoff = _kind('handoff', {'to': 'n', 'from': 'h'});
+    g.ch.in_.add(_from('h', handoff));
+    g.ch.in_.add(_from('n', _kind('state')));
+    await _pause();
+    expect(g.peer.hostUid, 'h');
+    expect(g.got, [handoff]);
+    await g.peer.close();
+  });
 
   test('el anfitrión descarta lo que dice venir de él mismo', () async {
     final ch = _Stub();

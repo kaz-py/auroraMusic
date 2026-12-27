@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/core/source_backend.dart';
+import 'package:aurora_music/features/dj/application/home_recommendations.dart';
 import 'package:aurora_music/features/library/domain/follow_models.dart';
 import 'package:aurora_music/features/library/application/follow_service.dart';
 import 'package:aurora_music/features/home/presentation/home_theme.dart';
@@ -23,6 +25,8 @@ class HomeMusicPage extends StatelessWidget {
     this.onDjPage,
     this.onProfile,
     this.follow,
+    this.suggestions,
+    this.onOpenEntry,
   });
   final AppController controller;
   final VoidCallback onSearch, onDownloads, onLikes;
@@ -31,6 +35,8 @@ class HomeMusicPage extends StatelessWidget {
   final ValueChanged<String>? onSearchQuery;
   final VoidCallback? onSettings, onLibrary, onDjPage, onProfile;
   final FollowService? follow;
+  final HomeRecommendations? suggestions;
+  final ValueChanged<SearchEntry>? onOpenEntry;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -64,6 +70,9 @@ class HomeMusicPage extends StatelessWidget {
           recommendedTracks: recommendedTracks,
           personalized: personalized,
           followed: followed,
+          suggestions: suggestions,
+          follow: follow,
+          onOpenEntry: onOpenEntry,
         ),
       );
     },

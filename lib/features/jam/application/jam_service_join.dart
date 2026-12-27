@@ -7,6 +7,7 @@ import 'package:aurora_music/features/jam/application/jam_peer.dart';
 import 'package:aurora_music/features/jam/application/jam_service.dart';
 import 'package:aurora_music/features/jam/data/transport/jam_hub.dart';
 import 'package:aurora_music/features/jam/data/transport/jam_transport.dart';
+import 'package:aurora_music/features/jam/data/transport/webrtc_jam_channel.dart';
 
 /// Guest side: joining, reconnecting and the client-side wire handling.
 extension JamServiceJoin on JamService {
@@ -291,9 +292,37 @@ extension JamServiceJoin on JamService {
     );
     this.room = room;
     this.uid = uid;
+    final channel = transport.openChannel(room.code, asHost: false);
+    final sessionGeneration = generation;
+    if (channel is WebRtcJamChannel) {
+      channel.onAuthority = (previous, host, present) {
+        if (disposed ||
+            generation != sessionGeneration ||
+            this.transport != transport)
+          return;
+        if (host == uid && !handingOff && participantId.isNotEmpty) {
+          receiveHandoffNotice(uid, previous ?? this.room!.hostUid);
+        } else if (host != uid) {
+          this.room = JamRoomInfo(
+            code: room.code,
+            hostUid: host,
+            expiresAt: room.expiresAt,
+          );
+          if (present) {
+            hostLostTimer?.cancel();
+            hostLostTimer = null;
+          } else {
+            hostLostTimer ??= Timer(
+              const Duration(seconds: 60),
+              claimAbandoned,
+            );
+          }
+        }
+      };
+    }
     final guest = JamGuestPeer(
       transport: transport,
-      channel: transport.openChannel(room.code, asHost: false),
+      channel: channel,
       code: room.code,
       uid: uid,
       hostUid: room.hostUid,
@@ -439,7 +468,9 @@ extension JamServiceJoin on JamService {
     if (!isRemote || target == null || id == 'host') {
       throw const JamException('Elige a un invitado conectado.');
     }
+    final activeGeneration = generation;
     await transport!.transferHost(room!.code, id);
+    if (disposed || generation != activeGeneration || !isHost) return;
     final message = jsonEncode({'kind': 'handoff', 'to': id, 'from': uid});
     for (final peer in sockets.values) {
       jamSendTo(peer, message);

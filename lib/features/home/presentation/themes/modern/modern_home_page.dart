@@ -4,8 +4,7 @@
 /// chrome). Dueño: tema Modern.
 library;
 
-import 'dart:math' as math;
-
+import 'package:aurora_music/shared/theme/modern_panel.dart';
 import 'package:flutter/material.dart';
 
 import 'package:aurora_music/app/app_controller.dart';
@@ -15,12 +14,12 @@ import 'package:aurora_music/shared/widgets/horizontal_music_row.dart';
 import 'package:aurora_music/shared/widgets/mini_player_model.dart'
     show miniClock;
 import 'package:aurora_music/features/library/presentation/playlist_shelf.dart';
-import 'package:aurora_music/shared/widgets/home_introduction.dart'
-    show studioClock;
 import 'package:aurora_music/shared/widgets/track_actions.dart';
 import 'package:aurora_music/shared/widgets/artwork.dart';
 import 'package:aurora_music/features/home/presentation/home_theme.dart';
 import 'package:aurora_music/features/home/presentation/themes/modern/modern_home_cards.dart';
+import 'package:aurora_music/features/home/presentation/themes/modern/modern_home_desktop.dart';
+import 'package:aurora_music/features/home/presentation/themes/modern/modern_home_feed.dart';
 import 'package:aurora_music/features/home/presentation/themes/modern/modern_home_widgets.dart';
 
 enum _Filter { todo, musica, dj, descargas, jam }
@@ -46,7 +45,6 @@ class ModernHomePage extends StatefulWidget {
 
 class _ModernHomePageState extends State<ModernHomePage> {
   _Filter _filter = _Filter.todo;
-  bool _allRecs = false;
 
   HomePageData get d => widget.data;
   AppController get c => d.controller;
@@ -107,7 +105,7 @@ class _ModernHomePageState extends State<ModernHomePage> {
       }
       if (on({_Filter.todo, _Filter.dj})) blocks.add(djBlock);
     } else {
-      blocks.add(_Header(data: d));
+      blocks.add(ModernHomeGreeting(data: d));
       blocks.add(
         LayoutBuilder(
           builder: (context, box) {
@@ -117,12 +115,12 @@ class _ModernHomePageState extends State<ModernHomePage> {
                 children: [heroBlock, const SizedBox(height: 20), djBlock],
               );
             }
-            final djWidth = (box.maxWidth * .34).clamp(340.0, 440.0);
+            final djWidth = (box.maxWidth * .26).clamp(300.0, 340.0);
             return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(child: heroBlock),
-                const SizedBox(width: 24),
+                const SizedBox(width: 36),
                 SizedBox(width: djWidth, child: djBlock),
               ],
             );
@@ -130,12 +128,29 @@ class _ModernHomePageState extends State<ModernHomePage> {
         ),
       );
     }
-    if (on({_Filter.todo, _Filter.musica})) blocks.add(_recs(mobile));
-    if (on({_Filter.todo, _Filter.descargas})) blocks.add(_downloads(mobile));
-    if (on({_Filter.todo, _Filter.dj})) {
+    if (!mobile) {
+      blocks.add(ModernHomePlaylists(data: d));
+      blocks.addAll(_feed());
+      blocks.add(
+        ModernHomeDuo(
+          data: d,
+          downloads: _downloaded,
+          onPlayDownload: (t) => d.play(context, t, _downloaded),
+        ),
+      );
+    }
+    if (mobile && on({_Filter.todo, _Filter.musica})) {
+      blocks.addAll(_feed());
+    }
+    if (mobile && on({_Filter.todo, _Filter.descargas})) {
+      blocks.add(_downloads(mobile));
+    }
+    if (mobile && on({_Filter.todo, _Filter.dj})) {
       blocks.add(ModernHomeDjMore(controller: c));
     }
-    if (on({_Filter.todo, _Filter.musica})) blocks.addAll(_shelves(mobile));
+    if (mobile && on({_Filter.todo, _Filter.musica})) {
+      blocks.addAll(_shelves(mobile));
+    }
 
     final children = <Widget>[];
     for (var i = 0; i < blocks.length; i++) {
@@ -145,107 +160,21 @@ class _ModernHomePageState extends State<ModernHomePage> {
     return ListView(
       padding: EdgeInsets.fromLTRB(
         margin,
-        mobile ? 8 : 28,
+        mobile ? 8 : 24,
         margin,
-        mobile ? 160 : 120,
+        mobile ? 160 : kModernPlayerClearance,
       ),
       children: children,
     );
   }
 
-  // --- Recomendaciones ----------------------------------------------------
-
-  Widget _recs(bool mobile) {
-    final cr = Cristal.of(context);
-    final recs = d.recommendations;
-    final subtitle = d.personalized
-        ? 'Basado en tus favoritos, listas y escucha reciente'
-        : 'Aún no hay señales personales; elegimos de tu biblioteca';
-    final title = mobile ? 'Recomendaciones' : 'Recomendaciones para ti';
-    final link = recs.length > (mobile ? 6 : 8)
-        ? ModernHomePill(
-            link: mobile,
-            label: _allRecs ? 'Ver menos' : 'Ver todo',
-            onTap: () => setState(() => _allRecs = !_allRecs),
-          )
-        : null;
-    return Column(
-      key: const ValueKey('home-recommendations'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ModernHomeSection(
-          title: title,
-          subtitle: mobile ? null : subtitle,
-          trailing: link,
-        ),
-        const SizedBox(height: 16),
-        if (recs.isEmpty)
-          Text(
-            c.tracks.isEmpty
-                ? 'Añade canciones reproducibles y aparecerán recomendaciones aquí.'
-                : 'No hay recomendaciones disponibles con tus filtros y escucha actual.',
-            style: Cristal.ui(14, weight: 500, color: cr.text2),
-          )
-        else
-          LayoutBuilder(
-            builder: (context, box) {
-              final w = box.maxWidth;
-              Widget tile(int i, {double radius = 16}) {
-                final r = recs[i];
-                return HomeTrackCard(
-                  controller: c,
-                  track: r.track,
-                  reason: r.reason,
-                  actionLabel: 'Reproducir',
-                  onPlay: () => d.play(
-                    context,
-                    r.track,
-                    d.recommendedTracks,
-                    replaceQueue: false,
-                  ),
-                );
-              }
-
-              if (mobile) {
-                final item = (w - 12) / 2;
-                final shown = _allRecs ? recs.length : math.min(6, recs.length);
-                return Wrap(
-                  spacing: 12,
-                  runSpacing: 20,
-                  children: [
-                    for (var i = 0; i < shown; i++)
-                      SizedBox(width: item, child: tile(i)),
-                  ],
-                );
-              }
-              final item = ((w - 7 * 16) / 8).clamp(132.0, 220.0);
-              if (_allRecs) {
-                return Wrap(
-                  spacing: 16,
-                  runSpacing: 24,
-                  children: [
-                    for (var i = 0; i < recs.length; i++)
-                      SizedBox(width: item, child: tile(i)),
-                  ],
-                );
-              }
-              return SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (var i = 0; i < math.min(8, recs.length); i++) ...[
-                      if (i > 0) const SizedBox(width: 16),
-                      SizedBox(width: item, child: tile(i)),
-                    ],
-                  ],
-                ),
-              );
-            },
-          ),
-      ],
-    );
-  }
+  /// «Recomendaciones» and «Últimos lanzamientos».
+  List<Widget> _feed() => [
+    if (d.suggestions case final suggestions?)
+      ModernHomeRecommendations(data: d, suggestions: suggestions),
+    if (d.follow case final follow?)
+      ModernHomeReleases(data: d, follow: follow),
+  ];
 
   // --- Descargas ----------------------------------------------------------
 
@@ -365,7 +294,7 @@ class _ModernHomePageState extends State<ModernHomePage> {
             ),
           ),
         ),
-      if (c.playlists.isNotEmpty)
+      if (mobile && c.playlists.isNotEmpty)
         PlaylistShelf(
           controller: c,
           horizontal: true,
@@ -397,121 +326,6 @@ class _ModernHomePageState extends State<ModernHomePage> {
           ),
         ),
     ];
-  }
-}
-
-/// Saludo de escritorio: «Buenas noches, Pablo», resumen real, búsqueda y
-/// temporizador de sueño (solo si está activo).
-class _Header extends StatelessWidget {
-  const _Header({required this.data});
-
-  final HomePageData data;
-
-  @override
-  Widget build(BuildContext context) {
-    final cr = Cristal.of(context);
-    final c = data.controller;
-    final local = c.tracks.where((t) => t.isLocal).length;
-    final summary = c.tracks.isEmpty
-        ? 'Tu biblioteca está vacía · empieza buscando música'
-        : local == 0
-        ? '${c.tracks.length} canciones en tu biblioteca · tu música lista'
-        : '$local ${local == 1 ? 'canción local' : 'canciones locales'} · tu música lista';
-    final sleep = c.sleepRemaining;
-    final minutes = sleep == null ? 0 : (sleep.inSeconds / 60).ceil();
-    final actions = Wrap(
-      spacing: 12,
-      runSpacing: 10,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        SizedBox(
-          width: 280,
-          child: Material(
-            color: Colors.transparent,
-            shape: StadiumBorder(side: BorderSide(color: cr.border)),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: data.onSearch,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 8,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.search, size: 18, color: cr.text2),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'Buscar…',
-                          style: Cristal.ui(14, weight: 500, color: cr.text2),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        if (sleep != null)
-          Semantics(
-            label: 'Temporizador de sueño',
-            child: ModernGlass(
-              radius: 999,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.bedtime_outlined, size: 16, color: cr.text2),
-                  const SizedBox(width: 8),
-                  Text(
-                    minutes < 1 ? 'Dormir · <1 min' : 'Dormir · $minutes min',
-                    style: Cristal.ui(13, weight: 600, color: cr.text),
-                  ),
-                ],
-              ),
-            ),
-          ),
-      ],
-    );
-    final greeting = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            modernGreeting(studioClock(), c.profileName),
-            style: Cristal.ui(
-              34,
-              weight: 800,
-              color: cr.text,
-              tracking: -.03,
-              height: 1.1,
-            ),
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(summary, style: Cristal.ui(15, weight: 500, color: cr.text2)),
-      ],
-    );
-    return LayoutBuilder(
-      builder: (context, box) => box.maxWidth < 760
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [greeting, const SizedBox(height: 16), actions],
-            )
-          : Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: greeting),
-                const SizedBox(width: 24),
-                actions,
-              ],
-            ),
-    );
   }
 }
 

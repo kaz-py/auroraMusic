@@ -36,21 +36,7 @@ Future<void> connectAccount(AppController c) async {
       ),
     );
   }
-  String? lastAvatar;
-  accounts.addListener(() {
-    final p = accounts.profile;
-    if (p == null) return;
-    if (p.username.isNotEmpty) unawaited(c.setProfileName(p.username));
-    final url = p.avatarUrl;
-    if (url != null && url != lastAvatar) {
-      lastAvatar = url;
-      unawaited(
-        _downloadAvatar(
-          url,
-        ).then((b) => b == null ? null : c.setProfileAvatar(b)),
-      );
-    }
-  });
+  bindAccountProfile(c, accounts);
   // Sync reacts to sign-in on its own.
   c.sync?.start();
   // Nothing here waits for the network: without a server (paused, no quota or
@@ -67,6 +53,44 @@ Future<void> connectAccount(AppController c) async {
 
   c.online.onRecovered(() => unawaited(connect()));
   unawaited(connect());
+}
+
+void bindAccountProfile(AppController c, AccountService accounts) {
+  String? lastAvatar;
+  String? previousUid;
+  var generation = 0;
+  accounts.addListener(() {
+    final p = accounts.profile;
+    if (previousUid != p?.id) {
+      final signingIn = previousUid == null && p != null;
+      previousUid = p?.id;
+      generation++;
+      c.listenClaim.value = null;
+      c.database.listensRevision.value++;
+      if (signingIn) {
+        final count = c.database.engine.anonymousPlays().toInt();
+        if (count > 0) {
+          c.listenClaim.value = (
+            uid: p.id,
+            name: p.username,
+            count: count,
+            generation: generation,
+          );
+        }
+      }
+    }
+    if (p == null) return;
+    if (p.username.isNotEmpty) unawaited(c.setProfileName(p.username));
+    final url = p.avatarUrl;
+    if (url != null && url != lastAvatar) {
+      lastAvatar = url;
+      unawaited(
+        _downloadAvatar(
+          url,
+        ).then((b) => b == null ? null : c.setProfileAvatar(b)),
+      );
+    }
+  });
 }
 
 /// Applies the vetoes/dislikes that won the snapshot merge to the DJ feedback

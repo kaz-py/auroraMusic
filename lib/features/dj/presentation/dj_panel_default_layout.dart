@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:aurora_music/app/app_controller.dart';
+import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/shared/widgets/artwork.dart';
 import 'package:aurora_music/shared/widgets/track_actions.dart';
 import 'package:aurora_music/features/dj/presentation/dj_cold_start.dart';
@@ -19,7 +20,15 @@ class DjPanelDefaultLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = controller;
-    final recommendations = c.recommendations;
+    final recommendations = c.djPanelRecommendations;
+    void playRecommendation(Track track) {
+      if (c.personalDjActive) {
+        c.playQueueAt(c.queue.indexOf(track));
+      } else {
+        c.playTrack(track, replaceQueue: false);
+      }
+    }
+
     final filters = c.djFilters;
     final filtered =
         filters.artists.isNotEmpty ||
@@ -41,8 +50,10 @@ class DjPanelDefaultLayout extends StatelessWidget {
         if (showRecommendations)
           _sectionTitle(
             context,
-            'Para ti',
-            personalized
+            c.personalDjActive ? 'A continuación' : 'Para ti',
+            c.personalDjActive
+                ? 'Canciones en tu cola'
+                : personalized
                 ? 'Basado en tus favoritos, listas y escucha reciente'
                 : 'Aún no hay señales personales; elegimos de tu biblioteca',
           ),
@@ -65,7 +76,9 @@ class DjPanelDefaultLayout extends StatelessWidget {
           _empty(
             context,
             Icons.auto_awesome_outlined,
-            filtered
+            c.personalDjActive
+                ? 'No hay canciones en cola'
+                : filtered
                 ? 'No hay canciones para estos filtros'
                 : 'Tu biblioteca está lista para crecer',
             filtered
@@ -94,23 +107,19 @@ class DjPanelDefaultLayout extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
-                onTap: () =>
-                    c.playTrack(recommendation.track, replaceQueue: false),
+                onTap: () => playRecommendation(recommendation.track),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
                       tooltip: 'Reproducir ${recommendation.track.title}',
-                      onPressed: () => c.playTrack(
-                        recommendation.track,
-                        replaceQueue: false,
-                      ),
+                      onPressed: () => playRecommendation(recommendation.track),
                       icon: const Icon(Icons.play_arrow_rounded),
                     ),
                     TrackMenuButton(
                       controller: c,
                       track: recommendation.track,
-                      quickAdd: true,
+                      quickAdd: !c.personalDjActive,
                       quickAddVisible: hot,
                     ),
                   ],

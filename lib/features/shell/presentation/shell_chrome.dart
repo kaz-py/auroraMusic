@@ -46,7 +46,11 @@ class ShellScope {
     required this.onOpenLibrary,
     required this.miniPlayer,
     this.sidebarCollapsed = false,
+    this.onToggleAside,
   });
+
+  /// Hides or shows the right panel, for themes with their own buttons.
+  final VoidCallback? onToggleAside;
 
   final AppController controller;
 
@@ -110,6 +114,24 @@ abstract class ShellChrome {
 
   /// Barra superior de escritorio (`null`: ninguna).
   Widget? topBar(BuildContext context, ShellScope scope);
+
+  /// The sidebar takes the full window height and the top bar, content and
+  /// player sit to its right.
+  bool get topBarBesideSidebar => false;
+
+  /// The desktop player floats over the bottom of the page instead of taking
+  /// layout space; the page pads its own scroll end.
+  bool playerOverContent(ShellScope shell) => false;
+
+  /// Painted over the bottom of the page, under the floating player.
+  Widget? playerFade(BuildContext context, ShellScope shell) => null;
+
+  /// The shell draws the handle that hides the right panel. Themes with their
+  /// own buttons return `false` and draw [asideReveal] when it is hidden.
+  bool get asideSeam => true;
+
+  /// Button over the page that brings a hidden right panel back.
+  Widget? asideReveal(BuildContext context, ShellScope scope) => null;
 
   /// Barra lateral (`null`: ninguna). El shell solo la pide con carril.
   Widget? sidebar(BuildContext context, ShellScope scope);

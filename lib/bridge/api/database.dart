@@ -7,10 +7,14 @@ import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `collect`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LibraryDb>>
 abstract class LibraryDb implements RustOpaqueInterface {
+  BigInt anonymousPlays();
+
+  void claimAnonymousListens({required String scope});
+
   void clearSyncDirty({
     required String kind,
     required String key,
@@ -25,6 +29,8 @@ abstract class LibraryDb implements RustOpaqueInterface {
   void deletePlaylist({required String id, required bool mark});
 
   List<String> dirtySyncKeys({required String kind});
+
+  String exportListens({required String scope});
 
   void followAdd({
     required String browseId,
@@ -46,6 +52,8 @@ abstract class LibraryDb implements RustOpaqueInterface {
   });
 
   PlatformInt64? historyPlayedAt({required String id});
+
+  void importListens({required String scope, required String data});
 
   void markAllSyncDirty();
 
@@ -74,11 +82,20 @@ abstract class LibraryDb implements RustOpaqueInterface {
 
   PlaylistRow? playlistRow({required String id});
 
+  String previousHistory();
+
   List<DownloadRow> readDownloads();
 
   List<String> readFavorites();
 
   List<String> readHistory();
+
+  String readListens({
+    required String scope,
+    required bool top,
+    required int offset,
+    required int limit,
+  });
 
   List<PlaylistRow> readPlaylists();
 
@@ -88,6 +105,12 @@ abstract class LibraryDb implements RustOpaqueInterface {
 
   List<String> readTracks();
 
+  void recordListen({
+    required String scope,
+    required String device,
+    required String trackJson,
+  });
+
   void recordPlay({
     required String id,
     PlatformInt64? playedAtMs,
@@ -96,12 +119,7 @@ abstract class LibraryDb implements RustOpaqueInterface {
 
   void saveDownload({required String id, required String data});
 
-  void savePlaylist({
-    required String id,
-    required String name,
-    required String tracksJson,
-    required bool mark,
-  });
+  void savePlaylist({required PlaylistRow playlist, required bool mark});
 
   void saveTaste({
     required PlatformInt64 dims,
@@ -271,15 +289,24 @@ class PlaylistRow {
   final String id;
   final String name;
   final String tracksJson;
+  final String? description;
+  final String? origin;
 
   const PlaylistRow({
     required this.id,
     required this.name,
     required this.tracksJson,
+    this.description,
+    this.origin,
   });
 
   @override
-  int get hashCode => id.hashCode ^ name.hashCode ^ tracksJson.hashCode;
+  int get hashCode =>
+      id.hashCode ^
+      name.hashCode ^
+      tracksJson.hashCode ^
+      description.hashCode ^
+      origin.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -288,7 +315,9 @@ class PlaylistRow {
           runtimeType == other.runtimeType &&
           id == other.id &&
           name == other.name &&
-          tracksJson == other.tracksJson;
+          tracksJson == other.tracksJson &&
+          description == other.description &&
+          origin == other.origin;
 }
 
 class SyncMetaRow {

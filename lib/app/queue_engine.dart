@@ -5,6 +5,7 @@ import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/features/queue/domain/queue_policy.dart';
 import 'package:aurora_music/features/dj/application/ai_dj.dart';
 import 'package:aurora_music/features/dj/application/coherence.dart';
+import 'package:aurora_music/features/dj/application/dj_feedback.dart';
 import 'package:aurora_music/features/dj/application/dj_modes.dart';
 import 'package:aurora_music/features/dj/application/recommendations.dart';
 import 'package:aurora_music/features/dj/application/suggestions_api.dart';
@@ -68,6 +69,36 @@ class QueueEngine {
     ).whenComplete(() => state.refillFuture = null);
   }
 
+  /// Keep playback moving while a network refill is still in flight.
+  bool queueLocalContinuation() {
+    if (!canAutoRefill || upcomingCount > 0) return false;
+    final seen = state.queue.expand(recommendationTrackKeys).toSet();
+    final recent = state.recentTracks
+        .take(20)
+        .expand(recommendationTrackKeys)
+        .toSet();
+    Track? older;
+    for (final track in state.tracks) {
+      if (!library.isNativePlayable(track) ||
+          !state.djFilters.permits(track) ||
+          !permitsRecommendation(track, state.djFeedback)) {
+        continue;
+      }
+      final keys = recommendationTrackKeys(track);
+      if (keys.any(seen.contains)) continue;
+      if (keys.any(recent.contains)) {
+        older ??= track;
+        continue;
+      }
+      older = track;
+      break;
+    }
+    if (older == null) return false;
+    state.queue.add(older);
+    state.autoAddedIds.add(older.id);
+    return true;
+  }
+
   /// Artists from user signals: favorites, skipped (last 30 events) and fully
   /// listened (last 10). Events for tracks outside the library use the artist
   /// stored in the event.
@@ -124,13 +155,14 @@ class QueueEngine {
     final matcher = YoutubeMatcher(
       search: (q, k) => ctx.source.searchPage(q, k).then((p) => p.tracks),
     );
-    // With Last.fm active, its recommendations lead (DJ and Jam).
+    // With FMTracker active, its recommendations lead (DJ and Jam).
     final mix = {...defaultRecMix};
-    void syncMix() => mix[RecBucket.lastfm] = ctx.lastfm?.active == true
+    void syncMix() =>
+        mix[RecBucket.fmtracker] = ctx.fmtracker?.canRecommend == true
         ? 0.40
-        : defaultRecMix[RecBucket.lastfm]!;
+        : defaultRecMix[RecBucket.fmtracker]!;
     syncMix();
-    ctx.lastfm?.addListener(syncMix);
+    ctx.fmtracker?.addListener(syncMix);
     return state.suggestionsApi = SuggestionsApi(
       graph: ctx.artistGraph,
       mix: mix,
@@ -140,7 +172,7 @@ class QueueEngine {
                 catalog: ProviderSpotifyCatalog(SpotifyMetadataProvider()),
                 matcher: matcher,
               ),
-              if (ctx.lastfm != null) ctx.lastfm!.recSource(matcher),
+              if (ctx.fmtracker != null) ctx.fmtracker!.recSource(matcher),
             ]
           : const [],
     );
@@ -281,6 +313,7 @@ class QueueEngine {
     bool fallbacks = true,
     int Function()? insertAt,
   }) async {
+    if (!allowed() || upcomingCount >= target) return;
     final current = currentTrack;
     final before = {for (final t in state.queue) t.id};
     final recent = state.recentTracks
@@ -298,9 +331,20 @@ class QueueEngine {
       perArtist.update(djPrimaryArtist(t), (n) => n + 1, ifAbsent: () => 1);
     }
     final artistCap = max(2, (target * 0.3).ceil());
+    late final skipped = djArtistSignals().skipped;
+    late final at = (insertAt?.call() ?? state.queue.length).clamp(
+      0,
+      state.queue.length,
+    );
+    String previous(int distance) {
+      final back = picked.length - distance;
+      if (back >= 0) return djPrimaryArtist(picked[back]);
+      return at + back >= 0 ? djPrimaryArtist(state.queue[at + back]) : '';
+    }
+
     void takeOnce(
       Iterable<Track> pool,
-      bool relaxed, {
+      int pass, {
       bool allowRecent = false,
       bool reuse = false,
     }) {
@@ -312,23 +356,18 @@ class QueueEngine {
         for (final t in pool) {
           if (need() <= 0) return;
           final keys = recommendationTrackKeys(t);
-          if (t.isPendingSpotifyMatch ||
+          if (!library.isNativePlayable(t) ||
+              !permitsRecommendation(t, state.djFeedback) ||
               keys.any(seen.contains) ||
               (!allowRecent && keys.any(recent.contains))) {
             continue;
           }
-          final at = insertAt?.call() ?? state.queue.length;
-          final previous = picked.isNotEmpty
-              ? picked.last
-              : (at > 0 && at <= state.queue.length
-                    ? state.queue[at - 1]
-                    : null);
           final artist = djPrimaryArtist(t);
-          if (!relaxed &&
-              ((previous != null && djPrimaryArtist(previous) == artist) ||
-                  (artist.isNotEmpty &&
-                      (perArtist[artist] ?? 0) >= artistCap))) {
-            continue;
+          if (pass < 3 && skipped.contains(artist)) continue;
+          if (artist.isNotEmpty) {
+            if (pass < 2 && (perArtist[artist] ?? 0) >= artistCap) continue;
+            if (pass < 2 && previous(1) == artist) continue;
+            if (pass == 0 && previous(2) == artist) continue;
           }
           perArtist.update(artist, (n) => n + 1, ifAbsent: () => 1);
           picked.add(t);
@@ -345,9 +384,9 @@ class QueueEngine {
       bool allowRecent = false,
       bool reuse = false,
     }) {
-      for (final relaxed in [false, true]) {
+      for (var pass = 0; pass < 4 && need() > 0; pass++) {
         for (final pool in pools) {
-          takeOnce(pool, relaxed, allowRecent: allowRecent, reuse: reuse);
+          takeOnce(pool, pass, allowRecent: allowRecent, reuse: reuse);
         }
       }
     }
@@ -355,7 +394,9 @@ class QueueEngine {
     final lead = priority == null
         ? const <Track>[]
         : await priority().catchError((Object _) => const <Track>[]);
+    if (!allowed() || need() <= 0) return;
     final engine = await engineSuggestions(limit: min(30, max(12, 2 * need())));
+    if (!allowed() || need() <= 0) return;
     // Interleave: priority and engine, so the same source is not chained.
     final mixed = <Track>[];
     final picks = [for (final s in engine) s.track];
@@ -363,8 +404,9 @@ class QueueEngine {
       if (i < picks.length) mixed.add(picks[i]);
       if (i < lead.length) mixed.add(lead[i]);
     }
-    if (!fallbacks) {
-      take([mixed]);
+    takeOnce(mixed, 0);
+    if (!fallbacks || need() <= 0) {
+      if (need() > 0) take([mixed]);
       await _commitFill(picked, before, allowed, insertAt);
       return;
     }
@@ -381,13 +423,14 @@ class QueueEngine {
       mixed,
       [for (final i in order) state.tracks[i]],
     ]);
-    final favorites = [
-      for (final t in state.tracks)
-        if (state.favoriteIds.contains(t.id)) t,
-    ];
-    take([favorites, state.tracks], allowRecent: true);
+    if (need() > 0) {
+      final favorites = state.tracks.where(
+        (t) => state.favoriteIds.contains(t.id),
+      );
+      take([favorites, state.tracks], allowRecent: true);
+    }
     // Last resort: repeat what already played before going silent.
-    if (need() > 0 && current != null) {
+    if (picked.isEmpty && upcomingCount == 0 && current != null) {
       take(
         [
           [...state.queue.take(state.queueIndex), current],
@@ -409,8 +452,9 @@ class QueueEngine {
     // Another refill may have run during the waits: no duplicates.
     final fresh = [
       for (final t in picked)
-        if (before.contains(t.id) ||
-            !state.queue.any((q) => recommendationTracksMatch(q, t)))
+        if (permitsRecommendation(t, state.djFeedback) &&
+            (before.contains(t.id) ||
+                !state.queue.any((q) => recommendationTracksMatch(q, t))))
           t,
     ];
     if (fresh.isEmpty) return;
@@ -442,6 +486,8 @@ class QueueEngine {
   }
 
   int? _djSignalGeneration;
+  int _signalRevision = 0;
+  int get signalRevision => _signalRevision;
 
   void recordDjSignal(DjSignal signal) {
     final track = currentTrack;
@@ -449,6 +495,7 @@ class QueueEngine {
     // One signal per playback: duplicate completion events must not skew taste.
     if (_djSignalGeneration == state.playGeneration) return;
     _djSignalGeneration = state.playGeneration;
+    _signalRevision++;
     final duration = state.jamPlaybackActive
         ? Duration.zero
         : ctx.audio.duration;

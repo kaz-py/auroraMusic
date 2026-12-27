@@ -52,10 +52,10 @@ void main() {
       expect(TermsAcceptance(prefs).isAccepted, isFalse);
     });
 
-    test('explica Last.fm: qué se envía, opcional, privacidad y borrado', () {
+    test('explica FMTracker: qué se envía, opcional, privacidad y borrado', () {
       for (final fragment in [
-        'Last.fm',
-        'Last.fm Ltd',
+        'FMTracker',
+        'token de reproductor',
         'desactivado por defecto',
         'tu propia cuenta',
         'artista, título',

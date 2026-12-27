@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:aurora_music/shared/theme/aurora_tokens.dart';
 import 'package:aurora_music/features/jam/presentation/jam_page_data.dart';
 import 'package:aurora_music/features/jam/presentation/jam_theme.dart';
 
@@ -19,5 +20,6 @@ void main() {
     jamThemes,
     (theme, context, buildDefault) =>
         theme.buildPage(context, _Data(buildDefault)),
+    redesigned: {AuroraThemeKind.modern},
   );
 }

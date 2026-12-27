@@ -3,6 +3,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:aurora_music/features/home/presentation/greeting_art.dart';
 
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/shared/theme/brasa_theme.dart';
@@ -65,34 +66,37 @@ class BrasaGreeting extends StatelessWidget {
     final greet = brasaGreeting(now);
     final hello = name.trim().isEmpty ? '$greet.' : '$greet, ${name.trim()}.';
     final size = mobile ? 30.0 : 32.0;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (!mobile) ...[
-          Text(
-            brasaDateLine(now),
-            style: Brasa.mono(11, weight: FontWeight.w500),
-          ),
-          const SizedBox(height: 12),
-        ],
-        Semantics(
-          header: true,
-          child: Text(hello, style: Brasa.serif(size, height: 1.08)),
-        ),
-        if (mobile)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              'Hay brasas en la estufa.',
-              style: Brasa.sans(14, color: Brasa.cloud),
+    return GreetingArt(
+      asset: 'assets/theme_art/brasa.png',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!mobile) ...[
+            Text(
+              brasaDateLine(now),
+              style: Brasa.mono(11, weight: FontWeight.w500),
             ),
-          )
-        else
-          Text(
-            'Hay brasas en la estufa.',
-            style: Brasa.serif(size, color: Brasa.amber, height: 1.08),
+            const SizedBox(height: 12),
+          ],
+          Semantics(
+            header: true,
+            child: Text(hello, style: Brasa.serif(size, height: 1.08)),
           ),
-      ],
+          if (mobile)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'Hay brasas en la estufa.',
+                style: Brasa.sans(14, color: Brasa.cloud),
+              ),
+            )
+          else
+            Text(
+              'Hay brasas en la estufa.',
+              style: Brasa.serif(size, color: Brasa.amber, height: 1.08),
+            ),
+        ],
+      ),
     );
   }
 }

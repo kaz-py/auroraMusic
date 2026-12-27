@@ -9,7 +9,7 @@ import 'package:aurora_music/features/dj/application/dj_types.dart';
 /// Dimensions of the v2 embedding (`VECTOR_DIMS_V2` in Rust).
 const djVectorDimsV2 = 1024;
 
-/// Optional tag provider (Last.fm / artist-graph genres) for one artist.
+/// Optional tag provider (FMTracker / artist-graph genres) for one artist.
 typedef DjTagsOf = List<String> Function(String artist);
 
 rust.DjTrack _rustTrack(Track track) => rust.DjTrack(

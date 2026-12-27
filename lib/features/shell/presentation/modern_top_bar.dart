@@ -3,14 +3,15 @@
 /// ventana). Dueño: tema Modern.
 library;
 
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 
 import 'package:aurora_music/core/window_controls.dart';
 import 'package:aurora_music/shared/theme/modern_cristal.dart';
+import 'package:aurora_music/shared/theme/modern_glyph.dart';
 import 'package:aurora_music/shared/widgets/studio_components.dart';
-import 'package:aurora_music/shared/widgets/studio_symbols.dart';
+
+/// Search shortcut chip shown when the shortcut service gives no label.
+const String kModernSearchShortcut = 'Ctrl K';
 
 class ModernTopBar extends StatelessWidget {
   const ModernTopBar({
@@ -23,10 +24,16 @@ class ModernTopBar extends StatelessWidget {
     this.searchFocus,
     this.onSearch,
     this.onSearchChanged,
-    this.searchHint = '',
-    this.avatar,
-    this.onProfile,
+    this.searchHint = kModernSearchShortcut,
+    this.onBack,
+    this.onForward,
+    this.canGoBack = false,
+    this.canGoForward = false,
   });
+
+  /// Shell history: the arrows are disabled when there is nowhere to go.
+  final VoidCallback? onBack, onForward;
+  final bool canGoBack, canGoForward;
 
   final ValueChanged<int> onNavigate;
   final String sessionText;
@@ -40,8 +47,6 @@ class ModernTopBar extends StatelessWidget {
 
   /// Atajo de enfocar la búsqueda, como pista en el campo.
   final String searchHint;
-  final Uint8List? avatar;
-  final void Function(BuildContext anchor)? onProfile;
 
   @override
   Widget build(BuildContext context) {
@@ -56,106 +61,151 @@ class ModernTopBar extends StatelessWidget {
           onDoubleTap: () => WindowControls.invoke('maximize'),
           child: const SizedBox.expand(),
         );
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(24, 8, 16, 0),
-          child: SizedBox(
-            height: largeText ? 56 : 44,
-            child: Row(
-              children: [
-                if (searchController != null && box.maxWidth > 560)
-                  Flexible(
-                    flex: 0,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 360),
-                      child: _SearchPill(
-                        controller: searchController!,
-                        focus: searchFocus,
-                        onSearch: onSearch,
-                        onChanged: onSearchChanged,
-                        hint: searchHint,
-                      ),
-                    ),
-                  ),
-                Expanded(child: drag),
-                if (showJam)
-                  _JamChip(
-                    text: sessionText,
-                    active: activeSession,
-                    onTap: onSession ?? () => onNavigate(9),
-                  ),
-                const SizedBox(width: 12),
-                Builder(
-                  builder: (ctx) => Tooltip(
-                    message: 'Perfil y ajustes',
-                    child: InkResponse(
-                      radius: 22,
-                      onTap: () =>
-                          onProfile == null ? onNavigate(7) : onProfile!(ctx),
-                      child: Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: c.accentSoft,
-                          border: Border.all(color: c.border),
-                        ),
-                        child: avatar == null
-                            ? Icon(
-                                StudioSymbols.person,
-                                size: 18,
-                                color: c.accent,
-                              )
-                            : ClipOval(
-                                child: Image.memory(
-                                  avatar!,
-                                  width: 36,
-                                  height: 36,
-                                  fit: BoxFit.cover,
-                                  cacheWidth: 108,
-                                  gaplessPlayback: true,
-                                  errorBuilder: (_, _, _) => Icon(
-                                    StudioSymbols.person,
-                                    size: 18,
-                                    color: c.accent,
-                                  ),
-                                ),
-                              ),
-                      ),
-                    ),
+        // The search field is centred; it yields to the side clusters.
+        final searchWidth = (box.maxWidth - 2 * _kSideCluster).clamp(
+          0.0,
+          _kSearchWidth,
+        );
+        final showSearch = searchController != null && searchWidth >= 240;
+        return SizedBox(
+          height: largeText ? 76 : _kBarHeight,
+          child: Stack(
+            children: [
+              Positioned.fill(child: drag),
+              if (showSearch)
+                Positioned(
+                  left: (box.maxWidth - searchWidth) / 2,
+                  top: 12,
+                  width: searchWidth,
+                  child: _SearchPill(
+                    controller: searchController!,
+                    focus: searchFocus,
+                    onSearch: onSearch,
+                    onChanged: onSearchChanged,
+                    hint: searchHint.isEmpty
+                        ? kModernSearchShortcut
+                        : searchHint,
                   ),
                 ),
-                if (WindowControls.supported) ...[
-                  const SizedBox(width: 8),
-                  for (final item in [
-                    ('minimize', StudioSymbols.minimize, 'Minimizar'),
-                    (
-                      'maximize',
-                      StudioSymbols.checkBoxOutlineBlank,
-                      'Maximizar o restaurar',
+              Positioned(
+                left: 24,
+                top: 12,
+                bottom: 0,
+                child: Row(
+                  children: [
+                    _BarButton(
+                      ModernGlyphs.back,
+                      'Atrás',
+                      canGoBack ? onBack : null,
                     ),
-                    ('close', StudioSymbols.close, 'Cerrar ventana'),
-                  ])
-                    IconButton(
-                      tooltip: item.$3,
-                      visualDensity: VisualDensity.compact,
-                      color: c.text2,
-                      onPressed: () async {
-                        if (!await WindowControls.invoke(item.$1) &&
-                            context.mounted) {
-                          showStudioPending(
-                            context,
-                            'Control de ventana Windows',
-                          );
-                        }
-                      },
-                      icon: Icon(item.$2, size: 15),
+                    const SizedBox(width: 4),
+                    _BarButton(
+                      ModernGlyphs.forward,
+                      'Adelante',
+                      canGoForward ? onForward : null,
                     ),
-                ],
-              ],
-            ),
+                  ],
+                ),
+              ),
+              Positioned(
+                right: 16,
+                top: 12,
+                bottom: 0,
+                child: Row(
+                  children: [
+                    if (showJam)
+                      _JamChip(
+                        text: sessionText,
+                        active: activeSession,
+                        onTap: onSession ?? () => onNavigate(9),
+                      ),
+                    if (WindowControls.supported) ...[
+                      if (showJam)
+                        Container(
+                          width: 1,
+                          height: 24,
+                          margin: const EdgeInsets.symmetric(horizontal: 14),
+                          color: c.border,
+                        ),
+                      for (final (i, item) in const [
+                        ('minimize', ModernGlyphs.minimize, 'Minimizar', 16.0),
+                        (
+                          'maximize',
+                          ModernGlyphs.maximize,
+                          'Maximizar o restaurar',
+                          14.0,
+                        ),
+                        ('close', ModernGlyphs.close, 'Cerrar ventana', 16.0),
+                      ].indexed) ...[
+                        if (i > 0) const SizedBox(width: 6),
+                        _BarButton(
+                          item.$2,
+                          item.$3,
+                          () async {
+                            if (!await WindowControls.invoke(item.$1) &&
+                                context.mounted) {
+                              showStudioPending(
+                                context,
+                                'Control de ventana Windows',
+                              );
+                            }
+                          },
+                          extent: 36,
+                          size: item.$4,
+                        ),
+                      ],
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ),
         );
       },
+    );
+  }
+}
+
+/// Width of the centred search field and room kept for the side clusters.
+const double _kSearchWidth = 560;
+const double _kSideCluster = 250;
+
+/// Board height of the bar: 12 px of top padding included.
+const double _kBarHeight = 64;
+
+/// Square icon button of the bar: arrows and window controls.
+class _BarButton extends StatelessWidget {
+  const _BarButton(
+    this.glyph,
+    this.label,
+    this.onTap, {
+    this.extent = 40,
+    this.size = 20,
+  });
+
+  final ModernGlyphData glyph;
+  final String label;
+  final VoidCallback? onTap;
+  final double extent, size;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Cristal.of(context);
+    return IconButton(
+      tooltip: label,
+      onPressed: onTap,
+      style: IconButton.styleFrom(
+        fixedSize: Size.square(extent),
+        minimumSize: Size.square(extent),
+        padding: EdgeInsets.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      icon: ModernGlyph(
+        glyph,
+        size: size,
+        color: onTap == null ? c.text3.withValues(alpha: .6) : c.text2,
+      ),
     );
   }
 }
@@ -178,14 +228,14 @@ class _SearchPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = Cristal.of(context);
     return ModernGlass(
-      radius: 999,
+      radius: 22,
       child: SizedBox(
-        height: 36,
+        height: 44,
         child: Row(
           children: [
-            const SizedBox(width: 14),
-            Icon(StudioSymbols.search, size: 16, color: c.text3),
-            const SizedBox(width: 8),
+            const SizedBox(width: 18),
+            ModernGlyph(ModernGlyphs.commandSearch, size: 18, color: c.text3),
+            const SizedBox(width: 12),
             Expanded(
               child: TextField(
                 controller: controller,
@@ -193,7 +243,7 @@ class _SearchPill extends StatelessWidget {
                 textInputAction: TextInputAction.search,
                 onSubmitted: onSearch,
                 onChanged: onChanged,
-                style: Cristal.ui(13.5, color: c.text),
+                style: Cristal.ui(15, weight: 500, color: c.text),
                 cursorColor: c.accent,
                 decoration: InputDecoration(
                   isDense: true,
@@ -201,15 +251,28 @@ class _SearchPill extends StatelessWidget {
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                  hintText: 'Buscar canciones, artistas…',
-                  hintStyle: Cristal.ui(13.5, color: c.text3),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  hintText: 'Buscá una canción, un artista o pegá un enlace',
+                  hintStyle: Cristal.ui(15, weight: 500, color: c.text3),
                 ),
               ),
             ),
             if (hint.isNotEmpty) ...[
-              Text(hint, style: Cristal.mono(10.5, color: c.text3)),
-              const SizedBox(width: 14),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: c.border),
+                ),
+                child: Text(
+                  hint,
+                  style: Cristal.mono(12, color: c.text2, tracking: 0),
+                ),
+              ),
+              const SizedBox(width: 8),
             ],
           ],
         ),
@@ -232,7 +295,7 @@ class _JamChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = Cristal.of(context);
-    final color = active ? c.signal : c.text2;
+    final color = active ? c.signal : c.text;
     return Material(
       color: Colors.transparent,
       shape: StadiumBorder(
@@ -241,30 +304,19 @@ class _JamChip extends StatelessWidget {
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        child: Container(
+          height: 40,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 6,
-                height: 6,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: active ? c.signal : c.text3,
-                ),
-              ),
+              ModernGlyph(ModernGlyphs.jam, size: 18, color: color),
               const SizedBox(width: 8),
               Text(
                 text,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Cristal.mono(
-                  10.5,
-                  weight: 600,
-                  color: color,
-                  tracking: .08,
-                ),
+                style: Cristal.ui(14, weight: 600, color: c.text),
               ),
             ],
           ),

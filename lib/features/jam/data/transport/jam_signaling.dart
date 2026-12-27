@@ -21,6 +21,12 @@ class JamSignal {
     'leave',
     'kick',
     'connected',
+    'moderate',
+    'access',
+    'transfer',
+    'claim',
+    'ack',
+    'roomState',
   };
 
   /// Decodes a server frame. Anything malformed is discarded (never thrown to
@@ -103,6 +109,7 @@ class IoJamSignaling implements JamSignaling {
   final Duration retryDelay;
   final _messages = StreamController<JamSignal>.broadcast();
   WebSocket? _socket;
+  void Function()? onDisconnect;
   Timer? _retry;
   bool _closed = false;
 
@@ -156,6 +163,7 @@ class IoJamSignaling implements JamSignaling {
   void _lost(WebSocket socket) {
     if (_closed || !identical(socket, _socket)) return;
     _socket = null;
+    onDisconnect?.call();
     if (!reconnect ||
         socket.closeCode == _kickedCode ||
         _finalReasons.contains(socket.closeReason)) {

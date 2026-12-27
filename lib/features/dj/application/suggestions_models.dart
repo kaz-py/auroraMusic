@@ -94,7 +94,7 @@ const defaultRecMix = <RecBucket, double>{
   RecBucket.similar: 0.50,
   RecBucket.adjacent: 0.30,
   RecBucket.discovery: 0.05, // deliberately off-profile: minimum quota
-  RecBucket.lastfm: 0.08, // small quota: the local profile leads
+  RecBucket.fmtracker: 0.08, // small quota: the local profile leads
   RecBucket.radio: 0.20, // caller's YouTube radio: penalized without a quota
 };
 

@@ -46,34 +46,6 @@ class _ArtistsPageState extends State<ArtistsPage> {
 
   void _back() => setState(() => _selectedArtist = null);
 
-  List<ArtistEntry> _artists() {
-    final groups = <String, List<Track>>{};
-    for (final track in widget.tracks) {
-      final name = track.artist.trim();
-      if (name.isEmpty) continue;
-      (groups[name.toLowerCase()] ??= []).add(track);
-    }
-    final follow = widget.follow;
-    // Con seguimiento disponible solo se listan los artistas seguidos, aunque
-    // no tengan canciones en la biblioteca.
-    final artists =
-        follow != null
-              ? follow.artists
-                    .map(
-                      (a) => ArtistEntry(
-                        groups[a.name.toLowerCase().trim()] ?? const [],
-                        name: a.name.trim(),
-                        imageUrl: a.imageUrl,
-                      ),
-                    )
-                    .toList()
-              : groups.values.map(ArtistEntry.new).toList()
-          ..sort(
-            (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-          );
-    return artists;
-  }
-
   @override
   Widget build(BuildContext context) =>
       artistsThemes[themeKindOf(context)]!.buildPage(
@@ -108,7 +80,7 @@ class _ArtistsPageState extends State<ArtistsPage> {
   }
 
   Widget _content(BuildContext context) {
-    final artists = _artists();
+    final artists = artistEntries(widget.tracks, widget.follow);
     final selected = _selectedArtist;
     if (selected != null) {
       final current = artists

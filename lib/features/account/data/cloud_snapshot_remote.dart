@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
+import 'package:aurora_music/features/account/data/library_snapshot_store.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -22,7 +22,7 @@ class CloudSnapshotRemote implements SnapshotRemote {
     String? deviceId,
     DateTime Function()? clock,
   }) : budget = budget ?? SnapshotBudget(preferences: preferences),
-       deviceId = deviceId ?? _deviceIdFor(preferences),
+       deviceId = deviceId ?? cloudDeviceId(preferences),
        _clock = clock ?? DateTime.now;
 
   static const String path = '/sync/snapshot';
@@ -73,10 +73,11 @@ class CloudSnapshotRemote implements SnapshotRemote {
     required int expectedVersion,
     required Map<String, SnapshotItem> items,
   }) async {
-    budget.consumeUpload();
     final payload = gzip.encode(
       utf8.encode(jsonEncode(encodeSnapshotDocument(items))),
     );
+    if (payload.length > 1024 * 1024) throw const SnapshotTooLarge();
+    budget.consumeUpload();
     final response = await api.sendRaw(
       'PUT',
       path,
@@ -128,18 +129,6 @@ class CloudSnapshotRemote implements SnapshotRemote {
       _ => 'No se pudo sincronizar. Inténtalo de nuevo.',
     };
     return CloudApiException(text, response.statusCode, message: message);
-  }
-
-  static String _deviceIdFor(SharedPreferences preferences) {
-    final saved = preferences.getString('cloud.deviceId');
-    if (saved != null && saved.isNotEmpty) return saved;
-    final random = Random.secure();
-    final id = List.generate(
-      16,
-      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
-    ).join();
-    preferences.setString('cloud.deviceId', id);
-    return id;
   }
 
   /// Kept for tests and support tooling: the timestamp of the last sync.

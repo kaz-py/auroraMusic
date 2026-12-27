@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:aurora_music/shared/theme/aurora_tokens.dart';
 import 'package:aurora_music/features/downloads/presentation/downloads_default_layout.dart';
 import 'package:aurora_music/features/downloads/presentation/downloads_page_data.dart';
 import 'package:aurora_music/features/downloads/presentation/downloads_theme.dart';
@@ -13,5 +14,6 @@ void main() {
     'downloads',
     downloadsThemes,
     (theme, context) => theme.buildPage(context, _Data()),
+    redesigned: {AuroraThemeKind.modern},
   );
 }

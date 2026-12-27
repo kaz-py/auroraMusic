@@ -11,6 +11,8 @@ import 'package:flutter/material.dart';
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/shared/widgets/cover_backdrop_source.dart';
 
+export 'package:aurora_music/shared/theme/modern_wave.dart';
+
 /// Paleta de Modern (oscura según el prototipo; la clara es su espejo).
 @immutable
 class Cristal {
@@ -105,6 +107,18 @@ class Cristal {
   /// Menta de la señal sobre fondo oscuro o su versión legible sobre claro.
   Color get signalFill => signal.withValues(alpha: .12);
   Color get signalBorder => signal.withValues(alpha: .45);
+
+  /// Accent text on a thin surface (`--acc-hi`).
+  Color get accentStrong =>
+      dark ? const Color(0xff8fbcff) : const Color(0xff1c48a6);
+
+  /// Fill, border and drop shadow of the floating player capsule and its
+  /// up-next capsules.
+  Color get pill => dark ? const Color(0xf2161a26) : const Color(0xe0ffffff);
+  Color get pillBorder =>
+      dark ? const Color(0x24ffffff) : const Color(0x1f0b0d12);
+  Color get pillShadow =>
+      dark ? const Color(0x80000000) : const Color(0x290f1422);
 
   /// Píldora activa (acento al 14 %).
   Color get accentSoft => accent.withValues(alpha: .14);
@@ -544,221 +558,6 @@ class ModernLabel extends StatelessWidget {
     overflow: TextOverflow.ellipsis,
     style: Cristal.mono(size, color: color ?? Cristal.of(context).text3),
   );
-}
-
-// ---------------------------------------------------------------------------
-// Onda de búsqueda
-// ---------------------------------------------------------------------------
-
-final _peakCache = <String, List<double>>{};
-
-/// Picos 0..1 deterministas por pista (hash FNV del id): la app no analiza el
-/// audio, así que la onda es una pseudo-onda estable, la misma cada vez.
-List<double> modernPeaks(String seed, int count) {
-  final base = _peakCache.remove(seed) ?? _generate(seed);
-  _peakCache[seed] = base;
-  while (_peakCache.length > 24) {
-    _peakCache.remove(_peakCache.keys.first);
-  }
-  if (count == base.length) return base;
-  return [
-    for (var i = 0; i < count; i++)
-      base[(i * base.length / math.max(1, count)).floor().clamp(
-        0,
-        base.length - 1,
-      )],
-  ];
-}
-
-const _peakBase = 256;
-
-List<double> _generate(String seed) {
-  var h = 0x811c9dc5;
-  for (final u in seed.codeUnits) {
-    h = ((h ^ u) * 0x01000193) & 0xffffffff;
-  }
-  final rnd = math.Random(h);
-  final p1 = rnd.nextDouble() * math.pi * 2;
-  final p2 = rnd.nextDouble() * math.pi * 2;
-  final f1 = 2 + rnd.nextInt(3), f2 = 7 + rnd.nextInt(5);
-  return [
-    for (var i = 0; i < _peakBase; i++)
-      () {
-        final t = i / _peakBase;
-        final env =
-            .55 +
-            .25 * math.sin(t * math.pi * f1 + p1) +
-            .12 * math.sin(t * math.pi * f2 + p2);
-        final edge = math.min(1.0, math.min(t, 1 - t) * 14 + .35);
-        return ((env + (rnd.nextDouble() - .5) * .5) * edge).clamp(.08, 1.0);
-      }(),
-  ];
-}
-
-/// Barra de búsqueda en forma de onda: azul = reproducido, resto blanco 24 %.
-/// Sustituye al slider. Arrastrar o tocar mueve la posición; `onSeek` solo se
-/// llama al soltar (no por fotograma). Sin `onSeek` es solo visual.
-class ModernWaveSeekBar extends StatefulWidget {
-  const ModernWaveSeekBar({
-    super.key,
-    required this.progress,
-    required this.seed,
-    this.onSeek,
-    this.height = 32,
-    this.barWidth = 3,
-    this.gap = 2,
-    this.peaks,
-    this.semanticsLabel = 'Posición de la pista',
-    this.activeColor,
-    this.restColor,
-  });
-
-  /// 0..1.
-  final double progress;
-
-  /// Identificador de la pista (semilla de la pseudo-onda).
-  final String seed;
-  final ValueChanged<double>? onSeek;
-  final double height, barWidth, gap;
-
-  /// Picos reales si existen; si no, los deterministas de [seed].
-  final List<double>? peaks;
-  final String semanticsLabel;
-  final Color? activeColor, restColor;
-
-  @override
-  State<ModernWaveSeekBar> createState() => _ModernWaveSeekBarState();
-}
-
-class _ModernWaveSeekBarState extends State<ModernWaveSeekBar> {
-  double? _drag;
-
-  double _fraction(double dx, double width) =>
-      width <= 0 ? 0 : (dx / width).clamp(0.0, 1.0);
-
-  @override
-  Widget build(BuildContext context) {
-    final c = Cristal.of(context);
-    final seek = widget.onSeek;
-    final value = (_drag ?? widget.progress).clamp(0.0, 1.0);
-    return Semantics(
-      slider: true,
-      label: widget.semanticsLabel,
-      value: '${(value * 100).round()} %',
-      increasedValue: '${((value + .05).clamp(0.0, 1.0) * 100).round()} %',
-      decreasedValue: '${((value - .05).clamp(0.0, 1.0) * 100).round()} %',
-      onIncrease: seek == null
-          ? null
-          : () => seek((widget.progress + .05).clamp(0.0, 1.0)),
-      onDecrease: seek == null
-          ? null
-          : () => seek((widget.progress - .05).clamp(0.0, 1.0)),
-      child: ExcludeSemantics(
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final width = box.maxWidth.isFinite ? box.maxWidth : 240.0;
-            final n = math.max(
-              8,
-              ((width + widget.gap) / (widget.barWidth + widget.gap)).floor(),
-            );
-            final peaks = widget.peaks != null && widget.peaks!.length == n
-                ? widget.peaks!
-                : modernPeaks(widget.seed, n);
-            return MouseRegion(
-              cursor: seek == null
-                  ? MouseCursor.defer
-                  : SystemMouseCursors.click,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapUp: seek == null
-                    ? null
-                    : (d) => seek(_fraction(d.localPosition.dx, width)),
-                onHorizontalDragStart: seek == null
-                    ? null
-                    : (d) => setState(
-                        () => _drag = _fraction(d.localPosition.dx, width),
-                      ),
-                onHorizontalDragUpdate: seek == null
-                    ? null
-                    : (d) => setState(
-                        () => _drag = _fraction(d.localPosition.dx, width),
-                      ),
-                onHorizontalDragEnd: seek == null
-                    ? null
-                    : (_) {
-                        final v = _drag;
-                        setState(() => _drag = null);
-                        if (v != null) seek(v);
-                      },
-                onHorizontalDragCancel: seek == null
-                    ? null
-                    : () => setState(() => _drag = null),
-                child: SizedBox(
-                  height: widget.height,
-                  width: double.infinity,
-                  child: CustomPaint(
-                    painter: _WavePainter(
-                      peaks: peaks,
-                      value: value,
-                      barWidth: widget.barWidth,
-                      gap: widget.gap,
-                      active: widget.activeColor ?? c.accent,
-                      rest:
-                          widget.restColor ??
-                          c.text.withValues(alpha: c.dark ? .24 : .2),
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-
-class _WavePainter extends CustomPainter {
-  _WavePainter({
-    required this.peaks,
-    required this.value,
-    required this.barWidth,
-    required this.gap,
-    required this.active,
-    required this.rest,
-  });
-
-  final List<double> peaks;
-  final double value, barWidth, gap;
-  final Color active, rest;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final n = peaks.length;
-    final step = n <= 1 ? 0.0 : (size.width - barWidth) / (n - 1);
-    final paint = Paint();
-    final cut = value * n;
-    for (var i = 0; i < n; i++) {
-      final h = math.max(barWidth, peaks[i] * size.height);
-      final x = i * step;
-      paint.color = i < cut ? active : rest;
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(x, (size.height - h) / 2, barWidth, h),
-          Radius.circular(barWidth / 2),
-        ),
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_WavePainter old) =>
-      old.value != value ||
-      old.peaks != peaks ||
-      old.active != active ||
-      old.rest != rest ||
-      old.barWidth != barWidth;
 }
 
 // ---------------------------------------------------------------------------

@@ -6,6 +6,56 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/controller_harness.dart';
 
 void main() {
+  test('a short completed track counts, a failed open does not', () async {
+    final audio = FakeAudio()..duration = const Duration(seconds: 3);
+    final source = FakeSource();
+    final c = await createTestController(
+      audio: audio,
+      source: source,
+      tracks: [first, second],
+    );
+    addTearDown(() => closeTestController(c));
+    await c.playTrack(first, context: [first, second]);
+    audio.position = audio.duration;
+    audio.completions.add(null);
+    await waitFor(() => c.currentTrack?.id == second.id);
+    final failed = Completer<ResolvedAudio>()
+      ..future.ignore()
+      ..completeError(StateError('offline'));
+    source.pendingResolves[third.id] = failed;
+    await c.playTrack(third, context: [third]);
+    expect(
+      (await c.database.readListens('', top: false)).map((r) => r.track.id),
+      [first.id],
+    );
+  });
+  test(
+    'only confirmed plays count across skips, pause and completion',
+    () async {
+      final audio = FakeAudio();
+      final c = await createTestController(audio: audio);
+      addTearDown(() => closeTestController(c));
+      await c.playTrack(third, context: [third]);
+      audio.advanceTo(const Duration(seconds: 4));
+      for (final song in [first, second, first]) {
+        await c.playTrack(song, context: [song]);
+        audio.advanceTo(const Duration(seconds: 5));
+        await audio.pause();
+        await audio.play();
+        audio.advanceTo(const Duration(seconds: 6));
+      }
+      final recent = await c.database.readListens('', top: false);
+      expect(recent, hasLength(3));
+      expect(
+        (await c.database.readListens(
+          '',
+          top: true,
+        )).map((r) => (r.track.id, r.plays)),
+        [('one', 2), ('two', 1)],
+      );
+      expect(await c.database.readHistory(), hasLength(2));
+    },
+  );
   test(
     'queue advances, previous restarts, and reorder preserves playing item',
     () async {

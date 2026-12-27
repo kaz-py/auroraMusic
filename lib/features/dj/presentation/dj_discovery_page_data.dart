@@ -10,10 +10,14 @@ class DjDiscoveryPageData {
     required this.onSearch,
     required this.discovery,
     required this.buildDefault,
+    this.onOpenPlayer,
   });
 
   final AppController controller;
   final VoidCallback onSearch;
+
+  /// Opens the full player; null when the host has none.
+  final VoidCallback? onOpenPlayer;
   final DjDiscoveryController discovery;
 
   /// Builds the shared default layout (the page state stays with the page).

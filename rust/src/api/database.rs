@@ -20,6 +20,8 @@ pub struct PlaylistRow {
     pub id: String,
     pub name: String,
     pub tracks_json: String,
+    pub description: Option<String>,
+    pub origin: Option<String>,
 }
 
 pub struct DownloadRow {
@@ -77,6 +79,20 @@ impl From<db::PlaylistRow> for PlaylistRow {
             id: r.id,
             name: r.name,
             tracks_json: r.tracks_json,
+            description: r.description,
+            origin: r.origin,
+        }
+    }
+}
+
+impl From<PlaylistRow> for db::PlaylistRow {
+    fn from(r: PlaylistRow) -> Self {
+        Self {
+            id: r.id,
+            name: r.name,
+            tracks_json: r.tracks_json,
+            description: r.description,
+            origin: r.origin,
         }
     }
 }
@@ -216,14 +232,8 @@ impl LibraryDb {
         Ok(self.0.playlist_row(&id)?.map(Into::into))
     }
     #[frb(sync)]
-    pub fn save_playlist(
-        &self,
-        id: String,
-        name: String,
-        tracks_json: String,
-        mark: bool,
-    ) -> Result<()> {
-        Ok(self.0.save_playlist(&id, &name, &tracks_json, mark)?)
+    pub fn save_playlist(&self, playlist: PlaylistRow, mark: bool) -> Result<()> {
+        Ok(self.0.save_playlist(&playlist.into(), mark)?)
     }
     #[frb(sync)]
     pub fn delete_playlist(&self, id: String, mark: bool) -> Result<()> {
@@ -237,18 +247,45 @@ impl LibraryDb {
         playlists: Vec<PlaylistRow>,
     ) -> Result<()> {
         let tracks: Vec<(String, String)> = tracks.into_iter().map(|t| (t.id, t.data)).collect();
-        let playlists: Vec<db::PlaylistRow> = playlists
-            .into_iter()
-            .map(|p| db::PlaylistRow {
-                id: p.id,
-                name: p.name,
-                tracks_json: p.tracks_json,
-            })
-            .collect();
+        let playlists: Vec<db::PlaylistRow> = playlists.into_iter().map(Into::into).collect();
         Ok(self.0.save_tracks_and_playlists(&tracks, &playlists)?)
     }
 
     // ---- historial
+    #[frb(sync)]
+    pub fn record_listen(&self, scope: String, device: String, track_json: String) -> Result<()> {
+        Ok(self.0.record_listen(&scope, &device, &track_json)?)
+    }
+    #[frb(sync)]
+    pub fn read_listens(
+        &self,
+        scope: String,
+        top: bool,
+        offset: u32,
+        limit: u32,
+    ) -> Result<String> {
+        Ok(self.0.read_listens(&scope, top, offset, limit)?)
+    }
+    #[frb(sync)]
+    pub fn export_listens(&self, scope: String) -> Result<String> {
+        Ok(self.0.export_listens(&scope)?)
+    }
+    #[frb(sync)]
+    pub fn import_listens(&self, scope: String, data: String) -> Result<()> {
+        Ok(self.0.import_listens(&scope, &data)?)
+    }
+    #[frb(sync)]
+    pub fn claim_anonymous_listens(&self, scope: String) -> Result<()> {
+        Ok(self.0.claim_anonymous_listens(&scope)?)
+    }
+    #[frb(sync)]
+    pub fn anonymous_plays(&self) -> Result<u64> {
+        Ok(self.0.anonymous_plays()?)
+    }
+    #[frb(sync)]
+    pub fn previous_history(&self) -> Result<String> {
+        Ok(self.0.previous_history()?)
+    }
     #[frb(sync)]
     pub fn record_play(&self, id: String, played_at_ms: Option<i64>, mark: bool) -> Result<()> {
         Ok(self.0.record_play(&id, played_at_ms, mark)?)

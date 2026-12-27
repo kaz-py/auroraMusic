@@ -14,6 +14,7 @@ import 'package:aurora_music/features/dj/application/recommendations.dart';
 import 'package:aurora_music/features/jam/application/jam_models.dart'
     show jamCleanName;
 import 'package:aurora_music/features/account/presentation/avatar_image.dart';
+import 'package:aurora_music/features/account/data/library_snapshot_store.dart';
 import 'package:aurora_music/features/playback/application/stream_orchestrator.dart'
     show AudioQuality;
 import 'package:aurora_music/features/sources/domain/youtube_request_policy.dart';
@@ -36,6 +37,7 @@ class PlaybackLifecycle {
     required this.playback,
     required this.canonicalDownloadRoot,
     required this.loadPlaylistPhotos,
+    required this.listenScope,
   });
 
   final AppContext ctx;
@@ -46,6 +48,7 @@ class PlaybackLifecycle {
   final PlaybackController Function() playback;
   final Future<String> Function(String path) canonicalDownloadRoot;
   final void Function() loadPlaylistPhotos;
+  final String Function() listenScope;
 
   AppState get state => ctx.state;
 
@@ -259,7 +262,7 @@ class PlaybackLifecycle {
     presence.updateDiscord();
     // Scrobble: never in a shared Jam (track null restarts the session).
     final loaded = currentTrack;
-    ctx.lastfm?.observe(
+    ctx.fmtracker?.observe(
       !state.jamPlaybackActive &&
               loaded != null &&
               state.loadedTrackId == loaded.id
@@ -358,7 +361,9 @@ class PlaybackLifecycle {
     if (track == null) return;
     state.pendingPlay = null;
     try {
-      await ctx.database.recordPlay(track.id);
+      final scope = listenScope();
+      final device = cloudDeviceId(ctx.preferences);
+      await ctx.database.recordListen(track, scope, device);
       if (generation != state.playGeneration || state.disposed) return;
       state.recentTracks = [
         track,

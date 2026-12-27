@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-import 'package:aurora_music/features/friends/presentation/friends_default_layout.dart';
+import 'package:aurora_music/features/friends/presentation/themes/modern/modern_friends_page.dart';
 import 'package:aurora_music/features/friends/presentation/friends_page_data.dart';
 import 'package:aurora_music/features/friends/presentation/friends_theme.dart';
 
@@ -11,5 +11,5 @@ class ModernFriendsTheme extends FriendsTheme {
 
   @override
   Widget buildPage(BuildContext context, FriendsPageData data) =>
-      FriendsDefaultLayout(data: data);
+      ModernFriendsPage(data: data);
 }

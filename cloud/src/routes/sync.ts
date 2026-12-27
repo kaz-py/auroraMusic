@@ -67,24 +67,22 @@ function isGzip(request: Request): boolean {
 
 async function readSnapshot(context: RequestContext): Promise<Response> {
   await context.db.profiles.require();
-  const meta = await context.db.sync.meta();
-  if (meta === null) return noContent();
   const ifNoneMatch = etagVersion(
     context.request.headers.get("If-None-Match"),
   );
-  const headers = metadataHeaders(meta);
-  if (
-    ifNoneMatch !== null &&
-    (ifNoneMatch === -1 || ifNoneMatch === meta.version)
-  ) {
-    return new Response(null, { status: 304, headers });
+  if (ifNoneMatch !== null) {
+    const meta = await context.db.sync.meta();
+    if (meta === null) return noContent();
+    if (ifNoneMatch === -1 || ifNoneMatch === meta.version) {
+      return new Response(null, { status: 304, headers: metadataHeaders(meta) });
+    }
   }
   const row = await context.db.sync.get();
   if (row === null) return noContent();
   return new Response(snapshotBody(row.data), {
     status: 200,
     headers: {
-      ...headers,
+      ...metadataHeaders(row),
       "Content-Type": "application/gzip",
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",

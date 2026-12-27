@@ -266,20 +266,29 @@ describe("Jam rooms and signaling", () => {
     host.ws.close(1000, "done");
   });
 
-  it("drops a socket that reports connected", async () => {
+  it("keeps signaling connected and authorizes only the elected host", async () => {
     const code = await createRoom(alice);
-    const host = await connect(alice, code);
-    const guest = await connect(bob, code);
-    const closed = waitForClose(guest.ws);
-    guest.ws.send(JSON.stringify({ type: "connected", from: "user_bob" }));
-    expect((await closed).code).toBe(1000);
-    const rows = await env.DB.prepare(
-      "SELECT user_id FROM jam_members WHERE code = ?",
-    )
-      .bind(code)
-      .all<{ user_id: string }>();
-    expect(rows.results).toEqual([{ user_id: "user_alice" }]);
-    host.ws.close();
+    const host = await connect(alice,code);
+    const guest = await connect(bob,code);
+    const other = await connect(carol,code);
+    guest.ws.send(JSON.stringify({type:'connected'}));
+    async function request(ws:WebSocket,type:string,to?:string,fields:Record<string,unknown>={}) {
+      const result=waitForType(ws,'ack');
+      ws.send(JSON.stringify({type,to,data:{requestId:'req1',...fields}}));
+      return (await result).data;
+    }
+    expect(await request(guest.ws,'moderate','user_carol',{muted:true})).toMatchObject({ok:false,error:'forbidden'});
+    expect(await request(host.ws,'access',undefined,{open:false,maxGuests:1})).toMatchObject({error:'full'});
+    expect(await request(host.ws,'access',undefined,{open:true,maxGuests:15})).toMatchObject({error:'invalid'});
+    expect(await request(host.ws,'moderate','user_bob',{muted:true,coHost:true})).toMatchObject({ok:true});
+    expect(await request(host.ws,'transfer','user_bob')).toMatchObject({ok:true});
+    expect(await request(guest.ws,'claim')).toMatchObject({ok:true});
+    expect(await request(host.ws,'moderate','user_carol',{muted:true})).toMatchObject({error:'forbidden'});
+    expect(await request(guest.ws,'moderate','user_carol',{muted:true})).toMatchObject({ok:true});
+    const row=await env.DB.prepare('SELECT host_id FROM jam_rooms WHERE code=?').bind(code).first();
+    expect(row).toEqual({host_id:'user_bob'});
+    expect(guest.ws.readyState).toBe(WebSocket.OPEN);
+    guest.ws.close();host.ws.close();other.ws.close();
   });
 
   it("rejects oversized and malformed signaling messages", async () => {

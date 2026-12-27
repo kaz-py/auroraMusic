@@ -201,6 +201,30 @@ void main() {
       expect(app.queueIndex, 0);
     });
 
+    test(
+      'playlist completion does not wait for the network if the library has a track',
+      () async {
+        final seed = song('lib', 0);
+        final continuation = song('lib', 1);
+        final network = Completer<List<Suggestion>>();
+        final app = await make(
+          library: [seed, continuation],
+          engine: () => network.future,
+        );
+        addTearDown(() {
+          if (!network.isCompleted) network.complete([]);
+        });
+        await app.playTrack(seed, context: [seed]);
+        audio.position = audio.duration;
+        audio.completions.add(null);
+        await eventually(
+          () => audio.isPlaying && app.currentTrack?.id == continuation.id,
+        );
+        expect(network.isCompleted, isFalse);
+        network.complete([]);
+      },
+    );
+
     test('un relleno en curso al terminar la pista se espera', () async {
       final picks = [for (var i = 0; i < 12; i++) song('slow', i)];
       final app = await make(

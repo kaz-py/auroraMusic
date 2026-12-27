@@ -44,8 +44,17 @@ class SnapshotConflict implements Exception {
   final int version;
 }
 
+class SnapshotTooLarge implements Exception {
+  const SnapshotTooLarge();
+}
+
 class LocalSnapshot {
-  const LocalSnapshot({required this.items, required this.dirty});
+  const LocalSnapshot({
+    required this.items,
+    required this.dirty,
+    this.revision,
+  });
+  final int Function()? revision;
   final Map<String, SnapshotItem> items;
 
   /// Any sync_meta row (or DJ veto) changed since the last successful upload.
@@ -99,6 +108,7 @@ class SnapshotSyncService extends ChangeNotifier with WidgetsBindingObserver {
   String? _lastUid;
   bool _again = false;
   bool _observing = false;
+  int _generation = 0;
 
   bool get paused => remote.paused;
 
@@ -117,6 +127,7 @@ class SnapshotSyncService extends ChangeNotifier with WidgetsBindingObserver {
     final uid = accounts.profile?.id;
     if (uid == _lastUid) return;
     _lastUid = uid;
+    _generation++;
     if (uid == null) {
       lastSync = null;
       lastError = null;
@@ -159,18 +170,25 @@ class SnapshotSyncService extends ChangeNotifier with WidgetsBindingObserver {
     lastError = null;
     notifyListeners();
     try {
+      final generation = _generation;
       final run = runSync(uid);
       if (timeout == null) {
         await run;
       } else {
         await run.timeout(timeout);
       }
-      lastSync = _clock();
-      await preferences.setInt(
-        '$lastSyncKeyPrefix$uid',
-        lastSync!.millisecondsSinceEpoch,
-      );
+      if (generation == _generation && accounts.profile?.id == uid) {
+        lastSync = _clock();
+        await preferences.setInt(
+          '$lastSyncKeyPrefix$uid',
+          lastSync!.millisecondsSinceEpoch,
+        );
+      }
+    } on SnapshotTooLarge {
+      lastError =
+          'El historial supera el límite de sincronización. Tus escuchas siguen en este dispositivo';
     } on TimeoutException {
+      _generation++;
       lastError = 'La sincronización tardó demasiado.';
     } on CloudBudgetExceeded {
       lastError = CloudBudgetExceeded.message;
@@ -194,12 +212,17 @@ class SnapshotSyncService extends ChangeNotifier with WidgetsBindingObserver {
   /// [maxAttempts] times because another device wrote first.
   @visibleForTesting
   Future<void> runSync(String uid) async {
+    final generation = _generation;
+    bool current() => generation == _generation && accounts.profile?.id == uid;
     var knownVersion = preferences.getInt(_versionKey(uid)) ?? 0;
     for (var attempt = 0; attempt < maxAttempts; attempt++) {
+      if (!current()) return;
       final download = await remote.download(
         knownVersion: knownVersion > 0 ? knownVersion : null,
       );
+      if (!current()) return;
       final local = await store.read(uid);
+      if (!current()) return;
       final Map<String, SnapshotItem> merged;
       final int baseVersion;
       final bool upload;
@@ -229,20 +252,19 @@ class SnapshotSyncService extends ChangeNotifier with WidgetsBindingObserver {
           );
           upload = merged.isNotEmpty;
       }
-      if (!upload) {
-        final changed = await store.apply(uid, local, merged);
-        await preferences.setInt(_versionKey(uid), baseVersion);
-        if (changed) await onPulled();
-        return;
-      }
       try {
-        final version = await remote.upload(
-          expectedVersion: baseVersion,
-          items: merged,
-        );
+        final version = upload
+            ? await remote.upload(expectedVersion: baseVersion, items: merged)
+            : baseVersion;
+        if (!current()) return;
         final changed = await store.apply(uid, local, merged);
+        if (!current()) return;
         await preferences.setInt(_versionKey(uid), version);
-        if (changed) await onPulled();
+        if (changed && current()) await onPulled();
+        if ((local.revision?.call() ?? 0) != 0) {
+          knownVersion = version;
+          continue;
+        }
         return;
       } on SnapshotConflict {
         // Another device wrote that version and we never read its content, so
@@ -261,6 +283,7 @@ class SnapshotSyncService extends ChangeNotifier with WidgetsBindingObserver {
         WidgetsBinding.instance.removeObserver(this);
       } catch (_) {}
     }
+    _generation++;
     accounts.removeListener(_onAccount);
     super.dispose();
   }

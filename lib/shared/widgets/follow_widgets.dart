@@ -7,6 +7,52 @@ import 'package:aurora_music/features/library/application/follow_service.dart';
 import 'package:aurora_music/shared/widgets/artwork.dart';
 import 'package:aurora_music/shared/widgets/undo_snackbar.dart';
 
+/// The followed artist that matches [browseId] or, without it, [name].
+FollowedArtist? followedArtist(
+  FollowService service,
+  String name, [
+  String? browseId,
+]) {
+  final key = coherenceNorm(name);
+  for (final a in service.artists) {
+    if (browseId != null
+        ? a.browseId == browseId
+        : coherenceNorm(a.name) == key) {
+      return a;
+    }
+  }
+  return null;
+}
+
+/// Follows or unfollows an artist, showing the error in a snackbar.
+Future<void> toggleFollow(
+  BuildContext context,
+  FollowService service,
+  String name, {
+  String? browseId,
+  String? imageUrl,
+}) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final current = followedArtist(service, name, browseId);
+  try {
+    if (current != null) {
+      await service.unfollow(current.browseId);
+    } else {
+      await service.follow(name, browseId: browseId, imageUrl: imageUrl);
+    }
+  } catch (error) {
+    showUndoSnackBar(
+      messenger,
+      Text(
+        error.toString().replaceFirst(
+          RegExp(r'^[A-Za-z]*(Error|Exception):\s*'),
+          '',
+        ),
+      ),
+    );
+  }
+}
+
 /// «Seguir / Siguiendo». Con [browseId] (ficha de artista de YouTube Music)
 /// sigue directo; solo con [name] (reproductor) busca antes al artista.
 class FollowButton extends StatelessWidget {
@@ -23,39 +69,15 @@ class FollowButton extends StatelessWidget {
   final String? browseId;
   final String? imageUrl;
 
-  FollowedArtist? _current() {
-    final key = coherenceNorm(name);
-    for (final a in service.artists) {
-      if (browseId != null
-          ? a.browseId == browseId
-          : coherenceNorm(a.name) == key) {
-        return a;
-      }
-    }
-    return null;
-  }
+  FollowedArtist? _current() => followedArtist(service, name, browseId);
 
-  Future<void> _toggle(BuildContext context) async {
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    final current = _current();
-    try {
-      if (current != null) {
-        await service.unfollow(current.browseId);
-      } else {
-        await service.follow(name, browseId: browseId, imageUrl: imageUrl);
-      }
-    } catch (error) {
-      showUndoSnackBar(
-        messenger,
-        Text(
-          error.toString().replaceFirst(
-            RegExp(r'^[A-Za-z]*(Error|Exception):\s*'),
-            '',
-          ),
-        ),
-      );
-    }
-  }
+  Future<void> _toggle(BuildContext context) => toggleFollow(
+    context,
+    service,
+    name,
+    browseId: browseId,
+    imageUrl: imageUrl,
+  );
 
   @override
   Widget build(BuildContext context) {

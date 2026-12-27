@@ -112,21 +112,21 @@ main() {
     command -v "$tool" >/dev/null || die "falta $tool; instálalo y vuelve a intentarlo."
   done
 
-  # GTK 3 (ventana), libsecret (llavero de la sesión), ALSA (audio) y EGL/GLES
+  # GTK 3 (ventana), libsecret (llavero de la sesión), ALSA, PulseAudio y EGL/GLES
   # con su controlador Mesa: Flutter los abre al arrancar y ldd no los ve.
   # En dnf y zypper se piden por biblioteca, sin depender de nombres.
   local libs=() bridges=() extras=() ytdlp_pkg=""
   # install.sh usa awk, que falta en imágenes mínimas de Fedora y openSUSE.
   local sonames=('libgtk-3.so.0()(64bit)' 'libsecret-1.so.0()(64bit)' 'libasound.so.2()(64bit)'
-    'libEGL.so.1()(64bit)' 'libGLESv2.so.2()(64bit)' 'libEGL_mesa.so.0()(64bit)' /usr/bin/awk)
+    'libpulse-simple.so.0()(64bit)' 'libEGL.so.1()(64bit)' 'libGLESv2.so.2()(64bit)' 'libEGL_mesa.so.0()(64bit)' /usr/bin/awk)
   pm="" apt_updated=""
   if command -v pacman >/dev/null; then
     pm=pacman ytdlp_pkg=yt-dlp
-    libs=(gtk3 libsecret alsa-lib libglvnd mesa)
+    libs=(gtk3 libsecret alsa-lib libpulse libglvnd mesa)
     bridges=(pipewire-alsa pulseaudio-alsa)
   elif command -v apt-get >/dev/null; then
     pm=apt
-    libs=("libgtk-3-0t64|libgtk-3-0" libsecret-1-0 "libasound2t64|libasound2" libegl1 libgles2 libegl-mesa0)
+    libs=("libgtk-3-0t64|libgtk-3-0" libsecret-1-0 "libasound2t64|libasound2" libpulse0 libegl1 libgles2 libegl-mesa0)
     bridges=(pipewire-alsa libasound2-plugins)
   elif command -v dnf >/dev/null; then
     pm=dnf ytdlp_pkg=yt-dlp libs=("${sonames[@]}")
@@ -137,7 +137,7 @@ main() {
   fi
 
   if [ -z "$pm" ]; then
-    warn "no reconozco el gestor de paquetes; instala GTK 3, libsecret, ALSA, EGL y GLES por tu cuenta."
+    warn "no reconozco el gestor de paquetes; instala GTK 3, libsecret, ALSA, libpulse, EGL y GLES por tu cuenta."
   else
     if ! install_missing "${libs[@]}"; then
       if [ "$pm" = pacman ]; then

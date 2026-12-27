@@ -4,126 +4,41 @@ import 'package:aurora_music/features/import/presentation/spotify_import_theme.d
 import 'package:flutter/material.dart';
 
 import 'package:aurora_music/app/app_controller.dart';
-import 'package:aurora_music/features/import/application/spotify_import.dart';
-import 'package:aurora_music/features/import/presentation/spotify_doubtful_dialog.dart';
+import 'package:aurora_music/features/import/presentation/spotify_import_flow.dart';
 import 'package:aurora_music/shared/theme/modern_theme.dart';
 
 /// «Importar de Spotify»: data export and public playlist link, with progress
 /// and result counters. It only talks to the controller; the matching itself
 /// lives in the coordinator.
 class SpotifyImportPanel extends StatefulWidget {
-  const SpotifyImportPanel({super.key, required this.controller});
+  const SpotifyImportPanel({
+    super.key,
+    required this.controller,
+    this.onOpenLibrary,
+  });
 
   final AppController controller;
+  final VoidCallback? onOpenLibrary;
 
   @override
   State<SpotifyImportPanel> createState() => _SpotifyImportPanelState();
 }
 
 class _SpotifyImportPanelState extends State<SpotifyImportPanel> {
-  final _link = TextEditingController();
-  SpotifyImportLinkInfo? _linkInfo;
-  String? _notice;
-  bool _busy = false;
+  late final _flow = SpotifyImportFlow(widget.controller);
 
   AppController get _controller => widget.controller;
 
   @override
   void initState() {
     super.initState();
-    _loadLink();
+    _flow.load();
   }
 
   @override
   void dispose() {
-    _link.dispose();
+    _flow.dispose();
     super.dispose();
-  }
-
-  Future<void> _loadLink() async {
-    final info = await _controller.lastSpotifyLink();
-    if (mounted) setState(() => _linkInfo = info);
-  }
-
-  Future<void> _pickArchive() async {
-    if (_busy) return;
-    setState(() {
-      _busy = true;
-      _notice = null;
-    });
-    try {
-      final result = await _controller.pickSpotifyImport();
-      if (result == null) return;
-      final summary = await _controller.importSpotifyData(result);
-      if (summary != null && mounted) {
-        setState(
-          () => _notice =
-              'Importadas ${summary.likedTracks} canciones que te gustan, '
-              '${summary.playlists} listas, ${summary.artists} artistas y '
-              '${summary.albums} álbumes. Emparejando con YouTube…',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _importLink() async {
-    final text = _link.text.trim();
-    if (text.isEmpty || _busy) return;
-    setState(() {
-      _busy = true;
-      _notice = null;
-    });
-    try {
-      final summary = await _controller.importSpotifyLinkToLibrary(text);
-      if (summary != null && mounted) {
-        _link.clear();
-        setState(
-          () => _notice =
-              'Lista importada. Emparejando sus canciones con YouTube…',
-        );
-        await _loadLink();
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _reimport() async {
-    if (_busy) return;
-    setState(() {
-      _busy = true;
-      _notice = null;
-    });
-    try {
-      final result = await _controller.reimportLastSpotifyLink();
-      if (result != null && mounted) {
-        setState(
-          () => _notice = result.added == 0
-              ? 'No hay canciones nuevas en «${result.playlistName}».'
-              : 'Se añadieron ${result.added} canciones nuevas a '
-                    '«${result.playlistName}».',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _reviewDoubtful() async {
-    final pending = [
-      for (final track in _controller.tracks)
-        if (track.isPendingSpotifyMatch) track,
-    ];
-    if (pending.isEmpty) return;
-    await SpotifyDoubtfulDialog.show(
-      context,
-      tracks: pending,
-      onSearch: _controller.findSpotifyMatches,
-      onSave: (track, match, {required play}) =>
-          _controller.matchSpotifyTrack(track.id, match, play: play),
-    );
   }
 
   @override
@@ -132,13 +47,15 @@ class _SpotifyImportPanelState extends State<SpotifyImportPanel> {
         context,
         SpotifyImportPageData(
           controller: widget.controller,
+          flow: _flow,
           buildDefault: _buildDefault,
+          onOpenLibrary: widget.onOpenLibrary,
         ),
       );
 
   /// The shared layout every theme starts from.
   Widget _buildDefault(BuildContext context) => ListenableBuilder(
-    listenable: _controller,
+    listenable: Listenable.merge([_controller, _flow]),
     builder: (context, _) {
       final running = _controller.spotifyMatching;
       final total = _controller.spotifyMatchTotal;
@@ -195,9 +112,9 @@ class _SpotifyImportPanelState extends State<SpotifyImportPanel> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: FilledButton.icon(
-                    onPressed: _busy || running ? null : _pickArchive,
+                    onPressed: _flow.busy || running ? null : _flow.pickArchive,
                     icon: const Icon(Icons.upload_file_outlined),
-                    label: Text(_busy ? 'Importando…' : 'Elegir archivo'),
+                    label: Text(_flow.busy ? 'Importando…' : 'Elegir archivo'),
                   ),
                 ),
               ],
@@ -224,13 +141,13 @@ class _SpotifyImportPanelState extends State<SpotifyImportPanel> {
                 const SizedBox(height: 12),
                 TextField(
                   key: const ValueKey('spotify-import-link-field'),
-                  controller: _link,
+                  controller: _flow.link,
                   keyboardType: TextInputType.url,
                   decoration: const InputDecoration(
                     labelText: 'Enlace de la lista',
                     hintText: 'https://open.spotify.com/playlist/…',
                   ),
-                  onSubmitted: (_) => _importLink(),
+                  onSubmitted: (_) => _flow.importLink(),
                 ),
                 const SizedBox(height: 12),
                 Wrap(
@@ -238,23 +155,25 @@ class _SpotifyImportPanelState extends State<SpotifyImportPanel> {
                   runSpacing: 8,
                   children: [
                     FilledButton.icon(
-                      onPressed: _busy || running ? null : _importLink,
+                      onPressed: _flow.busy || running
+                          ? null
+                          : _flow.importLink,
                       icon: const Icon(Icons.download_outlined),
                       label: const Text('Importar enlace'),
                     ),
-                    if (_linkInfo != null)
+                    if (_flow.linkInfo != null)
                       OutlinedButton.icon(
                         key: const ValueKey('spotify-reimport'),
-                        onPressed: _busy ? null : _reimport,
+                        onPressed: _flow.busy ? null : _flow.reimport,
                         icon: const Icon(Icons.refresh),
                         label: const Text('Reimportar'),
                       ),
                   ],
                 ),
-                if (_linkInfo != null) ...[
+                if (_flow.linkInfo != null) ...[
                   const SizedBox(height: 8),
                   Text(
-                    'Última lista: ${_linkInfo!.name.isEmpty ? 'sin nombre' : _linkInfo!.name}. '
+                    'Última lista: ${_flow.linkInfo!.name.isEmpty ? 'sin nombre' : _flow.linkInfo!.name}. '
                     'Reimportar solo añade las canciones nuevas.',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
@@ -312,7 +231,7 @@ class _SpotifyImportPanelState extends State<SpotifyImportPanel> {
                                 (track) => track.isPendingSpotifyMatch,
                               )))
                         TextButton.icon(
-                          onPressed: _reviewDoubtful,
+                          onPressed: () => _flow.reviewDoubtful(context),
                           icon: const Icon(Icons.fact_check_outlined),
                           label: const Text('Revisar dudosas'),
                         ),
@@ -321,9 +240,12 @@ class _SpotifyImportPanelState extends State<SpotifyImportPanel> {
                 ],
               ),
             ],
-            if (_notice != null) ...[
+            if (_flow.notice != null) ...[
               const SizedBox(height: 12),
-              Text(_notice!, style: Theme.of(context).textTheme.bodyMedium),
+              Text(
+                _flow.notice!,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
             ],
             if (error != null) ...[
               const SizedBox(height: 12),

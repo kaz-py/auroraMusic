@@ -7,25 +7,41 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: version
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          version="$(sed -nE 's/^version:[[:space:]]*([^+[:space:]]+).*/\1/p' pubspec.yaml)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]
+          if [[ "$REF" == refs/tags/* ]]; then
+            [[ "$REF" == "refs/tags/v$version" ]]
+            git merge-base --is-ancestor HEAD refs/remotes/origin/main
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
   windows:
+    needs: prepare
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-
-      - name: Comprobar que la etiqueta coincide con pubspec.yaml
-        shell: pwsh
-        run: |
-          $tag = '${{ github.ref_name }}'.TrimStart('v')
-          $pub = (Select-String -Path pubspec.yaml -Pattern '^version:\s*(\S+)').Matches[0].Groups[1].Value
-          if ($pub.Split('+')[0] -ne $tag) { throw "La etiqueta $tag no coincide con pubspec.yaml ($pub)." }
 
       - uses: subosito/flutter-action@v2
         with:
@@ -48,7 +64,15 @@ jobs:
           ./scripts/prepare_windows_plugins.ps1
           ./scripts/setup_tools.ps1
 
-      - run: flutter build windows --release --no-pub --dart-define=AURORA_SUPABASE_URL=${{ secrets.AURORA_SUPABASE_URL }} --dart-define=AURORA_SUPABASE_ANON_KEY=${{ secrets.AURORA_SUPABASE_ANON_KEY }} --dart-define=AURORA_LASTFM_API_KEY=${{ secrets.AURORA_LASTFM_API_KEY }} --dart-define=AURORA_LASTFM_SECRET=${{ secrets.AURORA_LASTFM_SECRET }} --dart-define=AURORA_DISCORD_CLIENT_ID=${{ secrets.AURORA_DISCORD_CLIENT_ID }}
+      - name: Compilar Windows
+        shell: pwsh
+        env:
+          AURORA_CLOUD_URL: ${{ secrets.AURORA_CLOUD_URL }}
+          AURORA_DISCORD_CLIENT_ID: ${{ secrets.AURORA_DISCORD_CLIENT_ID }}
+        run: >-
+          flutter build windows --release --no-pub
+          "--dart-define=AURORA_CLOUD_URL=$env:AURORA_CLOUD_URL"
+          "--dart-define=AURORA_DISCORD_CLIENT_ID=$env:AURORA_DISCORD_CLIENT_ID"
 
       - name: Empaquetar
         shell: pwsh
@@ -58,7 +82,7 @@ jobs:
         shell: pwsh
         run: |
           choco install innosetup -y --no-progress
-          $version = '${{ github.ref_name }}'.TrimStart('v')
+          $version = '${{ needs.prepare.outputs.version }}'
           $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
           & $iscc "/DAppVersion=$version" "/DSourceDir=$PWD/dist/release/Aurora-Windows" "/DOutputDir=$PWD/dist/out" installer/aurora.iss
           if ($LASTEXITCODE -ne 0) { throw 'Falló Inno Setup.' }
@@ -71,6 +95,8 @@ jobs:
           compression-level: 0
 
   android:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    needs: prepare
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -120,9 +146,13 @@ jobs:
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          AURORA_CLOUD_URL: ${{ secrets.AURORA_CLOUD_URL }}
+          AURORA_DISCORD_CLIENT_ID: ${{ secrets.AURORA_DISCORD_CLIENT_ID }}
         run: |
           $env:ANDROID_KEYSTORE_PATH = Join-Path $env:RUNNER_TEMP 'aurora-signing/release.jks'
-          flutter build apk --release --target-platform android-arm64 --dart-define=AURORA_SUPABASE_URL=${{ secrets.AURORA_SUPABASE_URL }} --dart-define=AURORA_SUPABASE_ANON_KEY=${{ secrets.AURORA_SUPABASE_ANON_KEY }} --dart-define=AURORA_LASTFM_API_KEY=${{ secrets.AURORA_LASTFM_API_KEY }} --dart-define=AURORA_LASTFM_SECRET=${{ secrets.AURORA_LASTFM_SECRET }}
+          flutter build apk --release --target-platform android-arm64 `
+            "--dart-define=AURORA_CLOUD_URL=$env:AURORA_CLOUD_URL" `
+            "--dart-define=AURORA_DISCORD_CLIENT_ID=$env:AURORA_DISCORD_CLIENT_ID"
           if ($LASTEXITCODE -ne 0) { throw 'Falló la compilación firmada.' }
 
       - name: Eliminar el almacén de claves temporal
@@ -140,7 +170,7 @@ jobs:
       - name: Nombrar el APK
         shell: pwsh
         run: |
-          $version = '${{ github.ref_name }}'.TrimStart('v')
+          $version = '${{ needs.prepare.outputs.version }}'
           New-Item -ItemType Directory -Path dist/out -Force | Out-Null
           Copy-Item build/app/outputs/flutter-apk/app-release.apk "dist/out/Aurora-$version.apk"
 
@@ -152,6 +182,7 @@ jobs:
           compression-level: 0
 
   linux:
+    needs: prepare
     runs-on: ubuntu-22.04
     timeout-minutes: 60
     steps:
@@ -162,7 +193,7 @@ jobs:
       - name: Instalar dependencias de Linux
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang cmake ninja-build pkg-config lld libgtk-3-dev liblzma-dev libstdc++-12-dev libsecret-1-dev libasound2-dev libclang-dev libegl1 libgles2
+          sudo apt-get install -y clang llvm cmake ninja-build pkg-config lld libgtk-3-dev liblzma-dev libstdc++-12-dev libsecret-1-dev libasound2-dev libclang-dev libegl1 libgles2 libpulse-dev
 
       - uses: subosito/flutter-action@v2
         with:
@@ -172,21 +203,28 @@ jobs:
 
       - run: flutter pub get
 
-      - run: flutter build linux --release --no-pub --dart-define=AURORA_SUPABASE_URL=${{ secrets.AURORA_SUPABASE_URL }} --dart-define=AURORA_SUPABASE_ANON_KEY=${{ secrets.AURORA_SUPABASE_ANON_KEY }} --dart-define=AURORA_LASTFM_API_KEY=${{ secrets.AURORA_LASTFM_API_KEY }} --dart-define=AURORA_LASTFM_SECRET=${{ secrets.AURORA_LASTFM_SECRET }} --dart-define=AURORA_DISCORD_CLIENT_ID=${{ secrets.AURORA_DISCORD_CLIENT_ID }}
+      - name: Compilar Linux
+        env:
+          AURORA_CLOUD_URL: ${{ secrets.AURORA_CLOUD_URL }}
+          AURORA_DISCORD_CLIENT_ID: ${{ secrets.AURORA_DISCORD_CLIENT_ID }}
+        run: >-
+          flutter build linux --release --no-pub
+          "--dart-define=AURORA_CLOUD_URL=$AURORA_CLOUD_URL"
+          "--dart-define=AURORA_DISCORD_CLIENT_ID=$AURORA_DISCORD_CLIENT_ID"
 
       - name: Comprobar bibliotecas del bundle
-        run: bash scripts/linux/check_bundle.sh build/linux/x64/release/bundle
+        run: bash scripts/linux/check_bundle.sh build/linux/x64/release/bundle --jammy
 
       - name: Empaquetar
         run: |
-          version='${{ github.ref_name }}'
-          version="${version#v}"
+          version='${{ needs.prepare.outputs.version }}'
           mkdir -p dist/out
           dir="dist/Aurora-$version-linux-x64"
           cp -r build/linux/x64/release/bundle "$dir"
           cp scripts/linux/install.sh scripts/linux/uninstall.sh scripts/linux/check_bundle.sh linux/packaging/com.aurora.aurora_music.desktop linux/packaging/com.aurora.aurora_music.png "$dir/"
           tar -C dist -czf "dist/out/Aurora-$version-linux-x64.tar.gz" "Aurora-$version-linux-x64"
           bash scripts/linux/build_deb.sh "$dir" "$version" dist/out
+          bash scripts/linux/build_appimage.sh "$dir" "dist/out/Aurora-$version-linux-x64.AppImage"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -196,6 +234,7 @@ jobs:
           compression-level: 0
 
   publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
     needs: [windows, android, linux]
     runs-on: ubuntu-latest
     permissions:

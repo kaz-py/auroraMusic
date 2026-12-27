@@ -94,9 +94,13 @@ jobs:
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          AURORA_CLOUD_URL: ${{ secrets.AURORA_CLOUD_URL }}
+          AURORA_DISCORD_CLIENT_ID: ${{ secrets.AURORA_DISCORD_CLIENT_ID }}
         run: |
           $env:ANDROID_KEYSTORE_PATH = Join-Path $env:RUNNER_TEMP 'aurora-signing/release.jks'
-          flutter build apk --release --target-platform android-arm64 --dart-define=AURORA_SUPABASE_URL=${{ secrets.AURORA_SUPABASE_URL }} --dart-define=AURORA_SUPABASE_ANON_KEY=${{ secrets.AURORA_SUPABASE_ANON_KEY }} --dart-define=AURORA_LASTFM_API_KEY=${{ secrets.AURORA_LASTFM_API_KEY }} --dart-define=AURORA_LASTFM_SECRET=${{ secrets.AURORA_LASTFM_SECRET }}
+          flutter build apk --release --target-platform android-arm64 `
+            "--dart-define=AURORA_CLOUD_URL=$env:AURORA_CLOUD_URL" `
+            "--dart-define=AURORA_DISCORD_CLIENT_ID=$env:AURORA_DISCORD_CLIENT_ID"
           if ($LASTEXITCODE -ne 0) { throw 'Signed Android release build failed.' }
 
       - name: Remove temporary release keystore

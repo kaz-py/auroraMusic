@@ -162,7 +162,7 @@ class VoiceCommandService extends ChangeNotifier {
     modelError = null;
     if (value && !_modelReady(_modelFile.path)) {
       if (!_cpuSupported()) {
-        modelError = _noAvx2;
+        modelError = _voiceUnsupported;
       } else {
         modelBusy = true;
         progress = 0;
@@ -181,8 +181,8 @@ class VoiceCommandService extends ChangeNotifier {
     _notify();
   });
 
-  static const _noAvx2 =
-      'Este procesador no admite AVX2, necesario para el reconocimiento de voz.';
+  static const _voiceUnsupported =
+      'Esta versión no incluye reconocimiento de voz.';
 
   static const _labels = {
     rust.VoiceIntent.pause: 'Pausa',
@@ -222,7 +222,7 @@ class VoiceCommandService extends ChangeNotifier {
     if (_listener != null) return;
     error = null;
     try {
-      if (!_cpuSupported()) throw const VoiceModelException(_noAvx2);
+      if (!_cpuSupported()) throw const VoiceModelException(_voiceUnsupported);
       if (!_modelReady(_modelFile.path)) await _fetchModel();
       state = VoiceState.starting;
       _notify();

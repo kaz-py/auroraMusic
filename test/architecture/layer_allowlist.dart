@@ -22,11 +22,6 @@ const layerAllowlist = <LayerAllowlistEntry>[
     reason: 'downloads page reads local file metadata',
   ),
   (
-    source: 'lib/features/downloads/presentation/video_downloads_page.dart',
-    target: 'lib/features/sources/data/yt_dlp_source.dart',
-    reason: 'downloads page uses the yt-dlp source backend',
-  ),
-  (
     source: 'lib/features/home/presentation/home_theme.dart',
     target: 'lib/features/import/presentation/spotify_match_dialog.dart',
     reason: 'home page composes the Spotify import dialog',
@@ -130,12 +125,6 @@ const layerAllowlist = <LayerAllowlistEntry>[
   (
     source:
         'lib/features/playback/presentation/themes/modern/player_modern.dart',
-    target: 'lib/features/studio/presentation/equalizer_panel.dart',
-    reason: 'player embeds the studio equalizer and transport panels',
-  ),
-  (
-    source:
-        'lib/features/playback/presentation/themes/modern/player_modern.dart',
     target: 'lib/features/studio/presentation/studio_transport.dart',
     reason: 'player embeds the studio equalizer and transport panels',
   ),
@@ -209,8 +198,8 @@ const layerAllowlist = <LayerAllowlistEntry>[
   ),
   (
     source: 'lib/features/settings/presentation/settings_account_sections.dart',
-    target: 'lib/features/lastfm/presentation/lastfm_settings_panel.dart',
-    reason: 'settings page composes the Last.fm settings',
+    target: 'lib/features/fmtracker/presentation/fmtracker_settings_panel.dart',
+    reason: 'settings page composes the FMTracker settings',
   ),
   (
     source: 'lib/features/settings/presentation/settings_account_sections.dart',

@@ -3,10 +3,10 @@
 // para que todos los usuarios vuelvan a aceptarlo.
 
 /// Versión del texto. Cambiarla obliga a volver a aceptar.
-const kTermsVersion = '2026-10-24';
+const kTermsVersion = '2026-12-26';
 
 /// Fecha legible de esta versión.
-const kTermsDate = '19 de octubre de 2026';
+const kTermsDate = '26 de diciembre de 2026';
 
 class TermsSection {
   const TermsSection(this.title, this.body);
@@ -57,29 +57,23 @@ const kTermsSections = <TermsSection>[
         'recomendaciones, y comprueba si hay actualizaciones. Esos servicios '
         'ven tu dirección IP y los datos propios de cada petición, y se rigen '
         'por sus propias políticas de privacidad. Compartir tu historial con '
-        'Last.fm es opcional y está desactivado por defecto (ver la '
+        'FMTracker es opcional y está desactivado por defecto (ver la '
         'sección 6).',
   ),
   TermsSection(
-    '6. Last.fm (opcional)',
-    'Last.fm es un servicio de Last.fm Ltd. Está desactivado por defecto y '
-        'solo funciona si conectas tu propia cuenta en Ajustes e '
-        'enciendes el interruptor. Tu contraseña solo se envía a Last.fm, por '
-        'HTTPS, para iniciar sesión; Aurora no la guarda. Lo único que '
-        'conserva es una clave de sesión, en el almacenamiento seguro del '
-        'sistema, nunca en texto plano. Con el interruptor encendido Aurora '
-        'envía a Last.fm lo que escuchas: artista, título, álbum si se conoce, '
-        'duración y la hora de inicio de la reproducción. No se envían '
-        'escuchas de menos de 30 segundos ni durante una Jam. Aurora también '
-        'pide a Last.fm canciones similares a la que suena y las usa para '
-        'sugerirte música; después Aurora busca esas canciones en YouTube. '
-        'Tú lo controlas: puedes desconectar tu cuenta en Ajustes, lo que '
-        'borra la sesión y las escuchas pendientes de enviar, o revocar el '
-        'acceso de Aurora en tu cuenta de Last.fm. Last.fm trata esos datos '
-        'bajo sus propios términos y su propia política de privacidad '
-        '(last.fm); léelos antes de activarlo. Tus escuchas son públicas en '
-        'tu perfil de Last.fm según los ajustes de privacidad que tengas allí. '
-        'Aurora no vende tus datos.',
+    '6. FMTracker (opcional)',
+    'FMTracker está desactivado por defecto. Para vincular tu propia cuenta, '
+        'usa OAuth o un token de reproductor en Ajustes. Aurora lo comprueba por '
+        'HTTPS y lo guarda en el almacenamiento seguro del sistema. Al abrir '
+        'Perfil consulta tus estadísticas. Si activas el envío, Aurora comparte '
+        'artista, título, álbum, duración y hora de inicio con FMTracker. '
+        'También indica qué suena ahora. No registra escuchas de menos de '
+        '30 segundos ni durante una Jam. El DJ consulta géneros y recomendaciones '
+        'y busca esas canciones en YouTube. Las escuchas pueden ser públicas en '
+        'tu perfil según tu configuración. Consulta la política de privacidad de '
+        'FMTracker. Puedes desconectar tu cuenta en Ajustes para borrar el token '
+        'local y la cola pendiente. Para revocarlo, usa FMTracker. Aurora no vende '
+        'tus datos.',
   ),
   TermsSection(
     '7. Artistas que sigues',

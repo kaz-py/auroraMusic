@@ -174,7 +174,62 @@ void main() {
     expect(kicks.last.data, isNull);
   });
 
-  test('guest connects over signaling and then closes it', () async {
+  test(
+    'server revisions and matching acknowledgements govern moderation',
+    () async {
+      final signaling = _FakeSignaling();
+      final channel = WebRtcJamChannel(
+        signaling: signaling,
+        selfId: 'h',
+        asHost: true,
+        factory: _FakeFactory(),
+      );
+      addTearDown(channel.close);
+      await channel.track();
+      final pending = channel.request(
+        'moderate',
+        to: 'g',
+        fields: {'muted': true},
+      );
+      final request = signaling.sent.single.data as Map;
+      for (final rev in [2, 1]) {
+        signaling.emit(
+          JamSignal(
+            type: 'roomState',
+            from: 'server',
+            data: {
+              'revision': rev,
+              'hostId': 'h',
+              'open': true,
+              'maxGuests': 14,
+              'members': [
+                {'uid': 'h', 'muted': false, 'coHost': false},
+                {'uid': 'g', 'muted': rev == 2, 'coHost': false},
+              ],
+            },
+          ),
+        );
+      }
+      signaling.emit(
+        JamSignal(
+          type: 'ack',
+          from: 'server',
+          data: {'requestId': request['requestId'], 'ok': true},
+        ),
+      );
+      await pending;
+      expect(channel.members.last.muted, isTrue);
+      final error = expectLater(
+        channel.request('claim'),
+        throwsA(isA<JamRemoteException>()),
+      );
+      await pumpEventQueue();
+      await channel.close();
+      await error;
+    },
+  );
+
+  test('guest keeps signaling after connecting', () async {
     final signaling = _FakeSignaling();
     final factory = _FakeFactory();
     final channel = WebRtcJamChannel(
@@ -196,7 +251,7 @@ void main() {
     expect(channel.isOnline, isTrue);
     expect(factory.created, hasLength(1));
     expect(signaling.sent.any((signal) => signal.type == 'connected'), isTrue);
-    expect(signaling.closed, isTrue);
+    expect(signaling.closed, isFalse);
   });
 
   test('guest receives host frames and chats only from the host', () async {

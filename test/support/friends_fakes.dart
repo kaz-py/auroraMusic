@@ -22,9 +22,6 @@ class FakeData implements FriendsData {
   };
   final requests = <Map<String, dynamic>>[];
   final shares = <Map<String, dynamic>>[];
-  void Function(String, Map<String, dynamic>)? onRequest;
-  void Function(Map<String, dynamic>)? onShare;
-  bool unsubscribed = false;
   Map<String, Object?>? lastTrack;
   String? lastKind;
 
@@ -44,7 +41,12 @@ class FakeData implements FriendsData {
       if (profiles[i] != null) profiles[i]!,
   ];
   @override
-  Future<List<Map<String, dynamic>>> listRequests() async => [...requests];
+  Future<List<Map<String, dynamic>>> listRequests({
+    bool friendsOnly = false,
+  }) async => [
+    for (final r in requests)
+      if (!friendsOnly || r['status'] == 'accepted') r,
+  ];
   @override
   Future<void> insertRequest(String toId, {String? username}) async =>
       requests.add({
@@ -87,18 +89,27 @@ class FakeData implements FriendsData {
     });
   }
 
+  int inboxReads = 0;
+
   @override
   Future<List<Map<String, dynamic>>> listShares({
     required int limit,
     DateTime? before,
+    String? beforeId,
     String? peer,
   }) async {
+    if (peer == null) inboxReads++;
     final rows = [
       for (final s in shares)
         if ((s['from_id'] == me || s['to_id'] == me) &&
             (peer == null || s['from_id'] == peer || s['to_id'] == peer) &&
             (before == null ||
-                DateTime.parse(s['created_at'] as String).isBefore(before)))
+                DateTime.parse(s['created_at'] as String).isBefore(before) ||
+                beforeId != null &&
+                    DateTime.parse(
+                      s['created_at'] as String,
+                    ).isAtSameMomentAs(before) &&
+                    (s['id'] as String).compareTo(beforeId) < 0))
           s,
     ]..sort((a, b) => (b['created_at'] as String).compareTo(a['created_at']));
     return rows.take(limit).toList();
@@ -115,15 +126,6 @@ class FakeData implements FriendsData {
   @override
   Future<int> countUnseen() async =>
       shares.where((s) => s['to_id'] == me && s['seen'] != true).length;
-  @override
-  Future<Future<void> Function()> subscribe({
-    required void Function(String, Map<String, dynamic>) onRequest,
-    required void Function(Map<String, dynamic>) onShare,
-  }) async {
-    this.onRequest = onRequest;
-    this.onShare = onShare;
-    return () async => unsubscribed = true;
-  }
 }
 
 Map<String, dynamic> share(int i, {String from = 'u1', bool seen = false}) => {

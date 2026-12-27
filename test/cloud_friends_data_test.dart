@@ -6,6 +6,9 @@ import 'package:aurora_music/features/account/data/cloud_http.dart';
 import 'package:aurora_music/features/account/domain/auth_service.dart';
 import 'package:aurora_music/features/friends/data/friends_data.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:aurora_music/features/friends/application/friends_service.dart';
 
 import 'support/cloud_fakes.dart';
 
@@ -57,11 +60,70 @@ CloudFriendsData _data(FakeCloudHttp http) {
       ),
       http: http,
     ),
-    foreground: () => false,
   );
 }
 
 void main() {
+  testWidgets(
+    '25 friends: no polling, one shared refresh, seen survives reopening',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final http = FakeCloudHttp();
+      final data = _data(http);
+      final now = DateTime.now().millisecondsSinceEpoch;
+      http.handler = (call) async => switch (call.url.path) {
+        '/friends' => _ok({
+          'friends': [
+            for (var i = 0; i < 25; i++) {'id': 'p$i', 'username': 'name$i'},
+          ],
+        }),
+        '/friends/requests' => _ok({'requests': []}),
+        '/messages' || '/messages/p1' => _ok({
+          'messages': [
+            {
+              'id': 'msg',
+              'from_id': 'p1',
+              'to_id': 'discord:1',
+              'kind': 'track',
+              'body': jsonEncode({
+                'id': 'a',
+                'title': 'Song',
+                'artist': 'Singer',
+              }),
+              'created_at': now,
+              'expires_at': now + 86400000,
+            },
+          ],
+        }),
+        _ => throw StateError('unexpected request'),
+      };
+      final auth = ValueNotifier<String?>(null);
+      final f = FriendsService(
+        auth: auth,
+        currentUid: () => auth.value,
+        dataFor: (_) => data,
+        avatarUrl: (v) => v,
+      );
+      addTearDown(f.dispose);
+      auth.value = 'discord:1';
+      await tester.pump(const Duration(hours: 1));
+      expect(http.calls, isEmpty);
+      await Future.wait([f.refresh(), f.refresh()]);
+      expect(http.calls.map((c) => c.url.path), [
+        '/friends',
+        '/friends/requests',
+        '/messages',
+      ]);
+      expect(f.friends, hasLength(25));
+      await f.loadOlderWith('p1', first: true);
+      expect(http.calls, hasLength(4));
+      await f.markSeen(['msg']);
+      await tester.pump(const Duration(hours: 1));
+      expect(http.calls, hasLength(4));
+      final fresh = CloudFriendsData(data.api);
+      expect((await fresh.listShares(limit: 50)).single['seen'], true);
+    },
+  );
   test('search reads the Worker ids and skips the caller', () async {
     final http = FakeCloudHttp();
     final found = await _data(

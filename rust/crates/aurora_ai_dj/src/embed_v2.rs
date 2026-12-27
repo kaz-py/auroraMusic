@@ -107,7 +107,7 @@ pub const STOPWORDS: [&str; 71] = [
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TrackInputV2 {
     pub track: DjTrack,
-    /// Extra tags (Last.fm, artist graph, ...) treated like genres.
+    /// Extra tags (FMTracker, artist graph, ...) treated like genres.
     pub tags: Vec<String>,
     /// Release decade (e.g. 1995), used by the decade cap.
     pub decade: Option<i32>,

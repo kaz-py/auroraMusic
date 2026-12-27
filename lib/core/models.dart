@@ -81,12 +81,17 @@ class Track {
   );
 }
 
+/// Where a playlist came from when the user did not create it by hand.
+enum PlaylistOrigin { spotify, link, friend }
+
 class MusicPlaylist {
   const MusicPlaylist({
     required this.id,
     required this.name,
     this.trackIds = const [],
     this.photoPath,
+    this.description,
+    this.origin,
   });
   final String id;
   final String name;
@@ -96,16 +101,32 @@ class MusicPlaylist {
   /// en un mapa de preferencias y la inyecta al cargar/reemplazar.
   final String? photoPath;
 
-  MusicPlaylist copyWith({String? name, List<String>? trackIds}) =>
-      MusicPlaylist(
-        id: id,
-        name: name ?? this.name,
-        trackIds: trackIds ?? this.trackIds,
-        photoPath: photoPath,
-      );
+  /// Null: never written. Empty: removed by the user (so the sync can tell it
+  /// apart from a copy made by a version without descriptions).
+  final String? description;
+  final PlaylistOrigin? origin;
 
-  MusicPlaylist withPhoto(String? path) =>
-      MusicPlaylist(id: id, name: name, trackIds: trackIds, photoPath: path);
+  MusicPlaylist copyWith({
+    String? name,
+    List<String>? trackIds,
+    String? description,
+  }) => MusicPlaylist(
+    id: id,
+    name: name ?? this.name,
+    trackIds: trackIds ?? this.trackIds,
+    photoPath: photoPath,
+    description: description ?? this.description,
+    origin: origin,
+  );
+
+  MusicPlaylist withPhoto(String? path) => MusicPlaylist(
+    id: id,
+    name: name,
+    trackIds: trackIds,
+    photoPath: path,
+    description: description,
+    origin: origin,
+  );
 }
 
 class DownloadJob {

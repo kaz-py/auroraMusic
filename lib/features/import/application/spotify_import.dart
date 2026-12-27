@@ -52,6 +52,7 @@ class SpotifyImportResult {
     this.likedTracks = const [],
     this.albums = const [],
     this.artists = const [],
+    this.sourceName,
   });
 
   final List<SpotifyImportPlaylist> playlists;
@@ -65,6 +66,23 @@ class SpotifyImportResult {
 
   /// Followed artists from `YourLibrary.json`.
   final List<SpotifyImportArtist> artists;
+
+  /// Name of the file the data came from, when it came from one.
+  final String? sourceName;
+
+  /// Songs the export lists: liked songs plus every playlist entry.
+  int get trackCount =>
+      likedTracks.length +
+      playlists.fold(0, (sum, list) => sum + list.tracks.length);
+
+  SpotifyImportResult from(String sourceName) => SpotifyImportResult(
+    playlists: playlists,
+    skipped: skipped,
+    likedTracks: likedTracks,
+    albums: albums,
+    artists: artists,
+    sourceName: sourceName,
+  );
 
   bool get isEmpty =>
       playlists.isEmpty &&
@@ -82,6 +100,7 @@ class SpotifyImportSummary {
     this.artists = 0,
     this.skipped = 0,
     this.playlistIds = const [],
+    this.trackCount = 0,
   });
 
   final int likedTracks;
@@ -90,6 +109,9 @@ class SpotifyImportSummary {
   final int artists;
   final int skipped;
   final List<String> playlistIds;
+
+  /// Songs the imported data listed, including ones already in the library.
+  final int trackCount;
 
   int get total => likedTracks + playlists + albums + artists;
 }

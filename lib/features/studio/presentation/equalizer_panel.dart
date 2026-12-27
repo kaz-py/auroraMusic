@@ -61,12 +61,16 @@ class EqualizerPanel extends StatefulWidget {
     required this.controller,
     this.onClose,
     this.slushBoard = false,
+    this.fullPage = false,
   });
 
   /// Layout Slush completo (pantalla EQ + Cola); false = versión compacta.
   final bool slushBoard;
   final AppController controller;
   final VoidCallback? onClose;
+
+  /// The panel fills the equalizer section; themes may draw a full page.
+  final bool fullPage;
   @override
   State<EqualizerPanel> createState() => _EqualizerPanelState();
 }
@@ -141,6 +145,14 @@ class _EqualizerPanelState extends State<EqualizerPanel> {
           onClose: widget.onClose,
           slushBoard: widget.slushBoard,
           buildDefault: _buildDefault,
+          fullPage: widget.fullPage,
+          selected: _selected,
+          message: _message,
+          onSelect: (i) => setState(() => _selected = i),
+          onEngage: _engage,
+          onSave: _save,
+          onImport: _import,
+          onExport: _export,
         ),
       );
 

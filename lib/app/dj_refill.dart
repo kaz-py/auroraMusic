@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:aurora_music/features/dj/application/ai_dj.dart';
 import 'package:aurora_music/features/dj/application/coherence.dart';
+import 'package:aurora_music/features/dj/application/dj_feedback.dart';
 import 'package:aurora_music/features/dj/application/dj_modes.dart';
 import 'package:aurora_music/features/dj/application/dj_ranker_v2.dart';
 import 'package:aurora_music/features/dj/application/dj_signals.dart';
@@ -39,6 +40,7 @@ class DjRefillPlanner {
         generation != state.personalDjGeneration ||
         !state.personalDjActive ||
         state.disposed;
+    if (stale() || engine.upcomingCount >= djUpcomingTarget) return;
     final discovery = state.personalDjIncludeDiscovery;
     final current = engine.currentTrack;
     final profile = engine.tasteProfile();
@@ -181,6 +183,7 @@ class DjRefillPlanner {
       }
     }
 
+    if (stale() || engine.upcomingCount >= djUpcomingTarget) return;
     await addEngineSuggestions();
     if (stale()) return;
 
@@ -202,33 +205,35 @@ class DjRefillPlanner {
       for (final track in state.recentTracks.take(10)) djPrimaryArtist(track),
     }..remove('');
 
+    final tail = state.queue.reversed.take(2).map(djPrimaryArtist).toSet()
+      ..remove('');
+    final scored = _scoredCandidates(candidates, coherence);
+    final preferred = <DjV2Pick>[];
+    final blocked = {...state.personalDjSeenKeys};
+    final disliked = state.djFeedback.dislikedKeys;
     DjV2Result rank({
       required double threshold,
       required int perArtistCap,
       required int perGenreCap,
       required int perDecadeCap,
       required int capWindow,
-      bool libraryOnly = false,
+      bool avoidTail = false,
     }) {
-      final scored = _scoredCandidates(candidates, coherence);
-      final pool = libraryOnly
+      final pool = avoidTail
           ? [
               for (final item in scored)
-                if (item.candidate.library ||
-                    threshold == 0 ||
-                    item.coherence.score >= threshold)
-                  item,
+                if (!tail.contains(djPrimaryArtist(item.candidate.track))) item,
             ]
           : scored;
       return ranker.rank(
         candidates: pool,
         profile: v2Profile,
         tokenStats: stats,
-        limit: limit,
+        limit: limit - preferred.length,
         current: current,
         recentKeys: recentKeys,
-        blockedKeys: state.personalDjSeenKeys,
-        dislikedKeys: state.djFeedback.dislikedKeys,
+        blockedKeys: blocked,
+        dislikedKeys: disliked,
         recentArtists: recentArtists,
         coherenceThreshold: threshold,
         lambda: 1 - state.djDiversity,
@@ -258,12 +263,13 @@ class DjRefillPlanner {
       perGenreCap: djV2PerGenreCap,
       perDecadeCap: djV2PerDecadeCap,
       capWindow: djV2CapWindow,
+      avoidTail: tail.isNotEmpty,
     );
-    if (result.picks.length < limit) {
-      // v2 said needs_more: fetch fresh radio/Last.fm/profile results and
-      // re-rank before falling back to the library.
-      await addEngineSuggestions();
-      if (stale()) return;
+    if (tail.isNotEmpty && result.picks.length < limit) {
+      preferred.addAll(result.picks);
+      for (final pick in preferred) {
+        blocked.addAll(recommendationTrackKeys(pick.track));
+      }
       result = rank(
         threshold: threshold,
         perArtistCap: djV2PerArtistCap,
@@ -272,7 +278,7 @@ class DjRefillPlanner {
         capWindow: djV2CapWindow,
       );
     }
-    if (result.picks.length < limit) {
+    if (preferred.length + result.picks.length < limit) {
       // Keep the per-artist cap but open genre/decade: small or single-genre
       // libraries can still fill the queue without unrelated external tracks.
       result = rank(
@@ -283,23 +289,26 @@ class DjRefillPlanner {
         capWindow: limit,
       );
     }
-    if (result.picks.length < limit) {
-      addLocal();
-      candidates.addAll([
-        for (final track in state.tracks)
-          if (library.isNativePlayable(track))
-            DjCandidate(track, 'De tu biblioteca', prior: 0.1, library: true),
-      ]);
+    if (preferred.length + result.picks.length < limit) {
+      final known = scored
+          .expand((e) => recommendationTrackKeys(e.candidate.track))
+          .toSet();
+      scored.addAll(
+        _scoredCandidates([
+          for (final track in state.tracks)
+            if (!recommendationTrackKeys(track).any(known.contains))
+              DjCandidate(track, 'De tu biblioteca', prior: 0.1, library: true),
+        ], coherence),
+      );
       result = rank(
         threshold: 0,
         perArtistCap: limit,
         perGenreCap: 0,
         perDecadeCap: 0,
         capWindow: limit,
-        libraryOnly: true,
       );
     }
-    for (final pick in result.picks) {
+    for (final pick in preferred.followedBy(result.picks)) {
       final reason = djV2Reason(
         pick.score.reason,
         candidate: pick.item.candidate,
@@ -310,7 +319,7 @@ class DjRefillPlanner {
       state.personalDjSeenKeys.addAll(recommendationTrackKeys(pick.track));
       state.personalDjReasons[pick.track.id] = reason;
     }
-    if (result.picks.isNotEmpty) {
+    if (preferred.isNotEmpty || result.picks.isNotEmpty) {
       await store.saveQueue();
       ctx.notify();
     }
@@ -321,18 +330,13 @@ class DjRefillPlanner {
     CoherenceContext coherence,
   ) {
     final seen = <String>{};
-    final disliked = state.djFeedback.dislikedKeys;
-    final vetoed = state.djFeedback.vetoedArtistKeys;
     final out = <DjV2Candidate>[];
     for (final candidate in candidates) {
       final track = candidate.track;
       final keys = recommendationTrackKeys(track);
       if (!library.isNativePlayable(track) ||
           !state.djFilters.permits(track) ||
-          keys.any(disliked.contains) ||
-          djArtists(
-            track.artist,
-          ).any((artist) => vetoed.contains(coherenceNorm(artist)))) {
+          !permitsRecommendation(track, state.djFeedback)) {
         continue;
       }
       if (keys.any(seen.contains)) continue;

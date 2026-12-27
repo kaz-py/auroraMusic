@@ -157,7 +157,7 @@ usa `queueTail`.
 
 **Relleno relajado (1.5.0)**: al completar con no relacionados, `coherenceGate`
 recibe `lastResort` (cubo `discovery`): esos van al final y solo entran si no
-queda otro candidato no relacionado (radio/similar/adjacent/lastfm primero);
+queda otro candidato no relacionado (radio/similar/adjacent/fmtracker primero);
 dentro de cada grupo, mayor puntuación y luego posición original. Así el
 descubrimiento de Spotify (fuera de perfil a propósito) ya no desplaza a la
 radio del mismo género.
@@ -168,7 +168,7 @@ red extra); tiene efecto cuando esos vecinos ya están calentados. Género
 compartido de Spotify ya puntuaba como relacionado (`Track.genres`).
 
 **`ArtistGraph`** (`lib/dj/artist_graph.dart`): vecinos por artista desde
-artistas relacionados de YT Music y similares + etiquetas de Last.fm. Caché en
+artistas relacionados de YT Music y géneros de FMTracker. Caché en
 prefs (`artistGraph`): TTL 14 d, fallos 1 h, máx. 400 entradas (se purgan las
 más antiguas). Calentamiento con presupuesto de 3 s. `learnCoListened(seed,
 artists)` añade vecinos por coescucha y nunca quita. Los «vecinos» que son etiquetas o
@@ -195,11 +195,10 @@ cubo) y en debug se loguea (`aurora.recs`). `defaultRecMix` incluye ahora
 `JamSuggestionAdapter`: semillas = actual + 4 recientes + 3 favoritas
 (opcional `favorites`), sin repetir y en paralelo; si ninguna radio responde ya
 no se inyecta lo local como candidatos extra, de modo que `api.sources`
-(Spotify, Last.fm) mandan antes de caer a la biblioteca.
+(Spotify, FMTracker) mandan antes de caer a la biblioteca.
 
-## Last.fm (2026-10-24)
+## FMTracker
 
-El DJ usa `track.getSimilar` (y, si no hay, `artist.getSimilar` + `artist.getTopTracks`)
-de la cuenta conectada por el usuario; cada pista se empareja con YouTube y entra en
-el cubo `RecBucket.lastfm` (prior 0,4 × confianza, cuota 0,08; 0,40 con Last.fm
-activo). Error 29 = límite: la fuente se calla un rato y el DJ sigue con lo local.
+Con el envío activado, el DJ consulta `/v1/me/recommendations?kind=tracks`.
+Los resultados se emparejan con YouTube. Sin permisos o datos suficientes,
+el DJ sigue usando las demás fuentes. Ante HTTP 429 respeta `Retry-After`.

@@ -1,7 +1,6 @@
-import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:aurora_music/features/account/data/cloud_api.dart';
 
@@ -14,7 +13,7 @@ abstract class FriendsData {
     int limit = 20,
   });
   Future<List<Map<String, dynamic>>> profilesByIds(List<String> ids);
-  Future<List<Map<String, dynamic>>> listRequests();
+  Future<List<Map<String, dynamic>>> listRequests({bool friendsOnly = false});
   Future<void> insertRequest(String toId, {String? username});
   Future<void> setRequestStatus(String id, String status);
   Future<void> deleteRequest(String id);
@@ -30,17 +29,11 @@ abstract class FriendsData {
   Future<List<Map<String, dynamic>>> listShares({
     required int limit,
     DateTime? before,
+    String? beforeId,
     String? peer,
   });
   Future<void> markSeen(List<String> ids);
   Future<int> countUnseen();
-
-  /// Watches new friend requests with a slow foreground poll. Messages are not
-  /// polled (a conversation is fetched when opened). Returns the cancel handle.
-  Future<Future<void> Function()> subscribe({
-    required void Function(String event, Map<String, dynamic> row) onRequest,
-    required void Function(Map<String, dynamic> row) onShare,
-  });
 }
 
 /// The Worker rejects shorter user searches.
@@ -48,46 +41,30 @@ const minSearchLength = 3;
 
 /// Worker-backed [FriendsData].
 ///
-/// Pending requests use `GET /friends/requests`. Messages are fetched per
-/// friend on demand (never polled), and "seen" is kept in memory as the Worker
-/// does not store it.
 class CloudFriendsData implements FriendsData {
-  CloudFriendsData(
-    this.api, {
-    bool Function()? foreground,
-    this.pollEvery = const Duration(seconds: 60),
-  }) : _foreground = foreground ?? appIsForeground;
-
+  CloudFriendsData(this.api) : _uid = api.auth.identity?.id ?? '';
   final CloudApi api;
-  final Duration pollEvery;
-  final bool Function() _foreground;
+  final String _uid;
   final _profiles = <String, Map<String, dynamic>>{};
-  final _seen = <String>{};
+  final _seen = <String, int>{};
+  final _expires = <String, int>{};
   final _unseen = <String>{};
-  final _cached = <Map<String, dynamic>>[];
-  Timer? _timer;
-  bool _polling = false;
-  Set<String> _pendingIds = const {};
-  void Function(String event, Map<String, dynamic> row)? _onRequest;
+  String get _seenKey => 'friends.seen.$_uid';
 
-  String get _uid => api.auth.identity?.id ?? '';
-
-  void setForeground(bool value) {
-    if (!value) {
-      _timer?.cancel();
-      _timer = null;
-    } else {
-      _ensureTimer();
+  Future<void> _restoreSeen() async {
+    final prefs = await SharedPreferences.getInstance();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final saved = prefs.getString(_seenKey);
+    if (saved != null) {
+      final values = jsonDecode(saved) as Map;
+      for (final entry in values.entries) {
+        if (entry.value is int && entry.value > now)
+          _seen[entry.key as String] = entry.value as int;
+      }
     }
-  }
-
-  void _ensureTimer() {
-    if (_timer != null) return;
-    // The timer may keep ticking in the background; _poll() skips network
-    // calls there, and resumes on its own when the app returns to the front.
-    _timer = Timer.periodic(pollEvery, (_) {
-      if (_foreground()) unawaited(_poll());
-    });
+    _seen.removeWhere((_, expiry) => expiry <= now);
+    if (saved != null && jsonEncode(_seen) != saved)
+      await prefs.setString(_seenKey, jsonEncode(_seen));
   }
 
   @override
@@ -115,9 +92,13 @@ class CloudFriendsData implements FriendsData {
   ];
 
   @override
-  Future<List<Map<String, dynamic>>> listRequests() async {
-    final friends = await _friends(force: true);
-    final pending = await _pending();
+  Future<List<Map<String, dynamic>>> listRequests({
+    bool friendsOnly = false,
+  }) async {
+    final friends = await _friends();
+    final pending = friendsOnly
+        ? const <Map<String, dynamic>>[]
+        : await _pending();
     return [
       for (final friend in friends)
         {
@@ -131,22 +112,13 @@ class CloudFriendsData implements FriendsData {
     ];
   }
 
-  Future<List<Map<String, dynamic>>> _friends({bool force = false}) async {
-    if (!force && _cached.isNotEmpty) return _cached;
+  Future<List<Map<String, dynamic>>> _friends() async {
     final json = await api.getJson('/friends');
     final friends = (json['friends'] as List?)?.whereType<Map>() ?? const [];
-    _cached
-      ..clear()
-      ..addAll([
-        for (final friend in friends)
-          if (friend['id'] is String)
-            _cacheProfile({
-              'user_id': friend['id'],
-              'username': friend['username'],
-              'avatar_url': friend['avatar_url'],
-            }),
-      ]);
-    return _cached;
+    return [
+      for (final friend in friends)
+        if (friend['id'] is String) _cacheProfile(friend),
+    ];
   }
 
   Future<List<Map<String, dynamic>>> _pending() async {
@@ -175,7 +147,6 @@ class CloudFriendsData implements FriendsData {
         ),
       });
     }
-    _pendingIds = {for (final row in rows) row['id'] as String};
     return rows;
   }
 
@@ -243,36 +214,24 @@ class CloudFriendsData implements FriendsData {
   Future<List<Map<String, dynamic>>> listShares({
     required int limit,
     DateTime? before,
+    String? beforeId,
     String? peer,
   }) async {
-    final capped = limit.clamp(1, 50);
-    if (peer != null) {
-      return _messagesFor(peer, capped, before);
-    }
-    final friends = await _friends();
-    final all = <Map<String, dynamic>>[];
-    for (final friend in friends.take(20)) {
-      final id = friend['id'];
-      if (id is! String) continue;
-      try {
-        all.addAll(await _messagesFor(id, capped.clamp(1, 20), before));
-      } catch (_) {
-        // One broken thread must not hide the others.
-      }
-    }
-    all.sort((a, b) => '${b['created_at']}'.compareTo('${a['created_at']}'));
-    return all.take(capped).toList();
+    await _restoreSeen();
+    return _messagesFor(peer, limit.clamp(1, 50), before, beforeId);
   }
 
   Future<List<Map<String, dynamic>>> _messagesFor(
-    String peer,
+    String? peer,
     int limit,
     DateTime? before,
+    String? beforeId,
   ) async {
     final json = await api.getJson(
-      '/messages/$peer',
+      peer == null ? '/messages' : '/messages/$peer',
       query: {
         'limit': '$limit',
+        if (beforeId != null) 'beforeId': beforeId,
         if (before != null)
           'before': '${before.toUtc().millisecondsSinceEpoch}',
       },
@@ -307,7 +266,9 @@ class CloudFriendsData implements FriendsData {
         payload = null;
       }
     }
-    if (message['from_id'] != _uid && !_seen.contains(id)) _unseen.add(id);
+    final expiry = message['expires_at'];
+    if (expiry is int) _expires[id] = expiry;
+    if (message['from_id'] != _uid && !_seen.containsKey(id)) _unseen.add(id);
     return {
       'id': id,
       'from_id': message['from_id'],
@@ -320,69 +281,25 @@ class CloudFriendsData implements FriendsData {
             ? (message['created_at'] as num).toInt()
             : 0,
       ),
-      'seen': _seen.contains(id) || message['from_id'] == _uid,
+      'seen': _seen.containsKey(id) || message['from_id'] == _uid,
     };
   }
 
   @override
   Future<void> markSeen(List<String> ids) async {
-    _seen.addAll(ids);
+    for (final id in ids) {
+      if (_expires[id] case final int expiry) _seen[id] = expiry;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_seenKey, jsonEncode(_seen));
     _unseen.removeAll(ids);
   }
 
   @override
   Future<int> countUnseen() async => _unseen.length;
 
-  @override
-  Future<Future<void> Function()> subscribe({
-    required void Function(String event, Map<String, dynamic> row) onRequest,
-    required void Function(Map<String, dynamic> row) onShare,
-  }) async {
-    _onRequest = onRequest;
-    _ensureTimer();
-    void cancel() {
-      _timer?.cancel();
-      _timer = null;
-      _polling = false;
-      _onRequest = null;
-    }
-
-    return () async => cancel();
-  }
-
-  Future<void> _poll() async {
-    if (_polling || !_foreground()) return;
-    _polling = true;
-    try {
-      await _friends(force: true);
-      final before = _pendingIds;
-      final pending = await _pending();
-      final callback = _onRequest;
-      if (callback != null) {
-        for (final row in pending) {
-          final id = row['id'];
-          if (id is String && !before.contains(id)) callback('insert', row);
-        }
-      }
-    } catch (_) {
-      // Best effort: the next poll retries.
-    } finally {
-      _polling = false;
-    }
-  }
-
   static String _iso(int millis) => DateTime.fromMillisecondsSinceEpoch(
     millis,
     isUtc: true,
   ).toIso8601String();
-}
-
-/// Real app lifecycle state; logic-only callers can inject a fake.
-bool appIsForeground() {
-  try {
-    final state = WidgetsBinding.instance.lifecycleState;
-    return state == null || state == AppLifecycleState.resumed;
-  } catch (_) {
-    return true;
-  }
 }

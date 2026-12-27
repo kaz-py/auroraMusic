@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/features/library/application/follow_service.dart';
 import 'package:aurora_music/shared/theme/brasa_theme.dart';
 import 'package:aurora_music/shared/theme/modern_theme.dart';
 import 'package:aurora_music/shared/theme/modern_widgets.dart';
@@ -42,6 +43,29 @@ class ArtistEntry {
       ? 'Siguiendo'
       : '${tracks.length} ${tracks.length == 1 ? 'canción' : 'canciones'}';
   String get key => name.toLowerCase();
+}
+
+/// The artists the page lists, by name: the followed ones (with or without
+/// library tracks) or, without a follow service, those of [tracks].
+List<ArtistEntry> artistEntries(List<Track> tracks, FollowService? follow) {
+  final groups = <String, List<Track>>{};
+  for (final track in tracks) {
+    final name = track.artist.trim();
+    if (name.isEmpty) continue;
+    (groups[name.toLowerCase()] ??= []).add(track);
+  }
+  final artists = follow != null
+      ? [
+          for (final a in follow.artists)
+            ArtistEntry(
+              groups[a.name.toLowerCase().trim()] ?? const [],
+              name: a.name.trim(),
+              imageUrl: a.imageUrl,
+            ),
+        ]
+      : groups.values.map(ArtistEntry.new).toList();
+  return artists
+    ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 }
 
 class BrasaArtistTrackRow extends StatelessWidget {

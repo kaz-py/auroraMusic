@@ -58,6 +58,49 @@ Future<(LibraryDatabase, SnapshotSyncService, SharedPreferences)> _device(
 Track track(String id) => Track(id: id, title: id, artist: 'Artist $id');
 
 void main() {
+  test('listens converge across conflict, concurrent play and 304', () async {
+    final remote = FakeSnapshotRemote();
+    final (a, first, _) = await _device(remote, deviceId: 'a');
+    final (b, second, _) = await _device(remote, deviceId: 'b');
+    final uid = _identity.id;
+    await a.recordListen(track('private'), '', 'a');
+    for (var i = 0; i < 2; i++) {
+      await a.recordListen(track('song'), uid, 'a');
+      await b.recordListen(track('song'), uid, 'b');
+    }
+    expect(remote.uploads, 0);
+    await first.runSync(uid);
+    remote.conflictsLeft = 1;
+    remote.beforeUpload = () => b.recordListen(track('song'), uid, 'b');
+    await second.runSync(uid);
+    await first.runSync(uid);
+    expect((await a.readListens(uid, top: true)).single.plays, 5);
+    expect((await b.readListens(uid, top: false)), hasLength(5));
+    expect(remote.items.toString(), isNot(contains('private')));
+    final uploads = remote.uploads;
+    await first.runSync(uid);
+    await second.runSync(uid);
+    expect(remote.uploads, uploads);
+  });
+
+  test(
+    'sign out before a download resolves prevents upload and apply',
+    () async {
+      final remote = FakeSnapshotRemote();
+      final (db, sync, prefs) = await _device(remote, deviceId: 'one');
+      await db.recordListen(track('a'), _identity.id, 'one');
+      final run = sync.runSync(_identity.id);
+      await sync.accounts.signOut();
+      await run;
+      expect(
+        prefs.getInt('${SnapshotSyncService.versionKeyPrefix}${_identity.id}'),
+        isNull,
+      );
+      expect(remote.uploads, 0);
+      expect(await db.readListens(_identity.id, top: true), hasLength(1));
+    },
+  );
+
   test('two devices merge concurrent edits and deletions', () async {
     final remote = FakeSnapshotRemote();
     final (db1, sync1, _) = await _device(remote, deviceId: 'd1');
@@ -65,8 +108,8 @@ void main() {
 
     await db1.saveTrack(track('a'));
     await db1.setFavorite('a', true);
-    await sync1.runSync('u1');
-    await sync2.runSync('u1');
+    await sync1.runSync(_identity.id);
+    await sync2.runSync(_identity.id);
     expect(await db2.readFavorites(), {'a'});
 
     // Device 1 adds b while offline; device 2 adds c and syncs first.
@@ -74,8 +117,8 @@ void main() {
     await db1.setFavorite('b', true);
     await db2.saveTrack(track('c'));
     await db2.setFavorite('c', true);
-    await sync2.runSync('u1');
-    await sync1.runSync('u1');
+    await sync2.runSync(_identity.id);
+    await sync1.runSync(_identity.id);
     expect(await db1.readFavorites(), {'a', 'b', 'c'});
     expect(
       remote.items.keys,
@@ -84,8 +127,8 @@ void main() {
 
     // The deletion from device 1 reaches device 2.
     await db1.setFavorite('b', false);
-    await sync1.runSync('u1');
-    await sync2.runSync('u1');
+    await sync1.runSync(_identity.id);
+    await sync2.runSync(_identity.id);
     expect(await db2.readFavorites(), {'a', 'c'});
     expect(remote.items['favorites:b']!.deleted, isTrue);
   });
@@ -97,7 +140,7 @@ void main() {
     await db.setFavorite('a', true);
 
     remote.conflictsLeft = 1;
-    await sync.runSync('u1');
+    await sync.runSync(_identity.id);
 
     expect(remote.uploads, 2);
     expect(remote.version, 2);
@@ -110,15 +153,15 @@ void main() {
     final (db2, sync2, _) = await _device(remote, deviceId: 'd2');
     await db1.saveTrack(track('a'));
     await db1.setFavorite('a', true);
-    await sync1.runSync('u1');
+    await sync1.runSync(_identity.id);
 
     await db1.saveTrack(track('b'));
     await db1.setFavorite('b', true);
     await db2.saveTrack(track('c'));
     await db2.setFavorite('c', true);
     // Device 2 uploads between device 1's download and its upload.
-    remote.beforeUpload = () => sync2.runSync('u1');
-    await sync1.runSync('u1');
+    remote.beforeUpload = () => sync2.runSync(_identity.id);
+    await sync1.runSync(_identity.id);
 
     expect(
       remote.items.keys,

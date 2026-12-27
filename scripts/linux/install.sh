@@ -95,6 +95,7 @@ if [ -n "$libs" ]; then
       libgtk-3.so.0) pkgs="libgtk-3-0|gtk3|gtk3" ;;
       libsecret-1.so.0) pkgs="libsecret-1-0|libsecret|libsecret" ;;
       libasound.so.2) pkgs="libasound2t64 (o libasound2)|alsa-lib|alsa-lib" ;;
+      libpulse.so.0|libpulse-simple.so.0) pkgs="libpulse0|pulseaudio-libs|libpulse" ;;
       libEGL.so.1) pkgs="libegl1 libegl-mesa0|libglvnd-egl mesa-libEGL|libglvnd mesa" ;;
       libGLESv2.so.2) pkgs="libgles2|libglvnd-gles|libglvnd" ;;
       *) pkgs="" ;;

@@ -84,6 +84,11 @@ export class JamDb {
     throw tooManyRequests("rooms_hourly", HOUR_MS / 1000);
   }
 
+  static async transfer(db: D1Database, code: string, host: string, next: string, now: number): Promise<boolean> {
+    const result = await db.prepare(SQL.jamRoomTransfer.sql).bind(next, code, host, now).run();
+    return changesOf(result) === 1;
+  }
+
   async join(code: string, now: number): Promise<JamRoomRow> {
     await this.profiles.require();
     const room = await this.get(code);

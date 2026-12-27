@@ -28,17 +28,18 @@ void main() {
     data = FakeData('me');
   });
 
-  test('sin sesión no carga nada; al iniciar sesión sí', () async {
+  test('login waits for explicit refresh', () async {
     final f = make();
     expect(f.signedIn, isFalse);
     data.requests.add(req('a', 'u1', 'me', 'accepted'));
     auth.set('me');
     await settle();
     expect(f.signedIn, isTrue);
+    expect(f.friends, isEmpty);
+    await f.refresh();
     expect(f.friends.map((u) => u.username), ['ana']);
     auth.set(null);
     expect(f.friends, isEmpty);
-    expect(data.unsubscribed, isTrue);
     f.dispose();
   });
 
@@ -50,7 +51,7 @@ void main() {
         ..add(req('in2', 'u2', 'me', 'pending'));
       auth.set('me');
       final f = make();
-      await settle();
+      await f.refresh();
       expect(f.incoming.length, 2);
       expect(await f.accept('in1'), isNull);
       expect(await f.decline('in2'), isNull);
@@ -70,7 +71,7 @@ void main() {
     data.profiles['me'] = {'id': 'me', 'username': 'yo_mismo'};
     auth.set('me');
     final f = make();
-    await settle();
+    await f.refresh();
     expect(await f.searchUsers('yo'), isEmpty);
     expect(await f.searchUsers('yo_'), isEmpty);
     data.profiles['u4'] = {'id': 'u4', 'username': 'yoli'};
@@ -78,50 +79,51 @@ void main() {
     f.dispose();
   });
 
-  test(
-    'mensajes: dos sentidos, ventana de 100 y anteriores por amigo',
-    () async {
-      for (var i = 0; i < 130; i++) {
-        data.shares.add(share(i));
-      }
-      // Dos enviados a ana, los más nuevos de todos.
-      for (var i = 0; i < 2; i++) {
-        data.shares.add({
-          'id': 'out$i',
-          'from_id': 'me',
-          'to_id': 'u1',
-          'kind': 'track',
-          'track': {'id': 'o$i', 'title': 'Enviada $i', 'artist': 'Yo'},
-          'note': null,
-          'created_at': DateTime.utc(2026, 1, 1, 5, i).toIso8601String(),
-          'seen': false,
-        });
-      }
-      auth.set('me');
-      final f = make();
-      await settle();
-      expect(f.messages.length, 100);
-      expect(f.threadWith('u1').first.track.title, 'Enviada 1');
-      expect(f.threadWith('u1').first.mine, isTrue);
-      expect(f.threadWith('u1').where((i) => i.mine).length, 2);
-      expect(f.hasOlderWith('u1'), isTrue);
-      // Los enviados no cuentan como sin ver.
-      expect(f.unseenCount, 130);
+  test('messages in both directions, 50 recent and earlier pages', () async {
+    data.requests.add(req('a', 'u1', 'me', 'accepted'));
+    for (var i = 0; i < 130; i++) {
+      data.shares.add(share(i));
+    }
+    // Dos enviados a ana, los más nuevos de todos.
+    for (var i = 0; i < 2; i++) {
+      data.shares.add({
+        'id': 'out$i',
+        'from_id': 'me',
+        'to_id': 'u1',
+        'kind': 'track',
+        'track': {'id': 'o$i', 'title': 'Enviada $i', 'artist': 'Yo'},
+        'note': null,
+        'created_at': DateTime.utc(2026, 1, 1, 5, i).toIso8601String(),
+        'seen': false,
+      });
+    }
+    auth.set('me');
+    final f = make();
+    await f.refresh();
+    expect(f.messages.length, 50);
+    expect(f.threadWith('u1').first.track.title, 'Enviada 1');
+    expect(f.threadWith('u1').first.mine, isTrue);
+    expect(f.threadWith('u1').where((i) => i.mine).length, 2);
+    expect(f.hasOlderWith('u1'), isTrue);
+    // Los enviados no cuentan como sin ver.
+    expect(f.unseenCount, 48);
+    await f.loadOlderWith('u1');
+    expect(f.threadWith('u1').length, 70);
+    for (var i = 0; i < 3; i++) {
       await f.loadOlderWith('u1');
-      expect(f.threadWith('u1').length, 120);
-      expect(f.hasOlderWith('u1'), isTrue);
-      await f.loadOlderWith('u1');
-      expect(f.threadWith('u1').length, 132);
-      expect(f.hasOlderWith('u1'), isFalse);
-      await f.markSeen(['s129', 's128', 'out0']);
-      expect(f.unseenCount, 128);
-      expect(data.shares.where((s) => s['seen'] == true).length, 2);
-      // Un refresh no pierde las páginas anteriores ya cargadas.
-      await f.refresh();
-      expect(f.threadWith('u1').length, 132);
-      f.dispose();
-    },
-  );
+    }
+    expect(f.hasOlderWith('u1'), isTrue);
+    await f.loadOlderWith('u1');
+    expect(f.threadWith('u1').length, 132);
+    expect(f.hasOlderWith('u1'), isFalse);
+    await f.markSeen(['s129', 's128', 'out0']);
+    expect(f.unseenCount, 128);
+    expect(data.shares.where((s) => s['seen'] == true).length, 2);
+    // Un refresh no pierde las páginas anteriores ya cargadas.
+    await f.refresh();
+    expect(f.threadWith('u1').length, 132);
+    f.dispose();
+  });
 
   test('chats: orden por último envío y amigos sin envíos al final', () async {
     data.requests
@@ -138,7 +140,7 @@ void main() {
       ..add({...share(4, from: 'u2'), 'created_at': ago(5)});
     auth.set('me');
     final f = make();
-    await settle();
+    await f.refresh();
     final chats = f.chats;
     expect(chats.map((c) => c.peer.username), ['beto', 'ana', 'carla']);
     expect(chats.map((c) => c.unseen), [2, 1, 0]);
@@ -147,28 +149,38 @@ void main() {
     f.dispose();
   });
 
-  test('tiempo real: nueva canción y solicitud avisan y suman', () async {
-    auth.set('me');
-    final f = make();
-    await settle();
-    final notices = <FriendsNotice>[];
-    f.notices.listen(notices.add);
-    data.onShare!(share(1));
-    await settle();
-    expect(f.unseenCount, 1);
-    expect(f.messages.single.peer.username, 'ana');
-    expect(f.messages.single.mine, isFalse);
-    data.requests.add(req('x', 'u2', 'me', 'pending'));
-    data.onRequest!('insert', req('x', 'u2', 'me', 'pending'));
-    await settle();
-    expect(f.incoming.single.user.username, 'beto');
-    expect(notices.map((n) => n.kind), [
-      FriendsNoticeKind.share,
-      FriendsNoticeKind.request,
-    ]);
-    expect(notices.map((n) => n.peerId), ['u1', null]);
-    f.dispose();
-  });
+  test(
+    'opening Chats during directory load reads the inbox only once',
+    () async {
+      auth.set('me');
+      data.requests.add(req('a', 'u1', 'me', 'accepted'));
+      data.shares.add(share(1));
+      final f = make();
+      addTearDown(f.dispose);
+      await Future.wait([f.loadDirectory(), f.loadInbox(), f.loadInbox()]);
+      expect(f.messages.single.peer.id, 'u1');
+      await f.loadInbox();
+      expect(data.inboxReads, 1);
+      await f.refresh();
+      expect(data.inboxReads, 2);
+    },
+  );
+
+  test(
+    'recipient selection loads friends without fetching the inbox',
+    () async {
+      auth.set('me');
+      data.requests.add(req('a', 'u1', 'me', 'accepted'));
+      data.shares.add(share(1));
+      final f = make();
+      await Future.wait([f.ensureFriendsLoaded(), f.ensureFriendsLoaded()]);
+      expect(f.friends.single.id, 'u1');
+      expect(f.messages, isEmpty);
+      await f.refresh();
+      expect(f.messages.single.peer.id, 'u1');
+      f.dispose();
+    },
+  );
 
   test(
     'enviar: solo amigos, sin locales y sin ruta local en el JSON',
@@ -176,7 +188,7 @@ void main() {
       data.requests.add(req('a', 'u1', 'me', 'accepted'));
       auth.set('me');
       final f = make();
-      await settle();
+      await f.refresh();
       const t = Track(id: 'abc', title: 'T', artist: 'A', pageUrl: 'file:///x');
       expect(await f.shareTrack('u2', t), isNotNull);
       expect(
@@ -213,7 +225,7 @@ void main() {
       data.requests.add(req('a', 'u1', 'me', 'accepted'));
       auth.set('me');
       final f = make();
-      await settle();
+      await f.refresh();
       final many = [
         for (var i = 0; i < 600; i++)
           Track(id: 'v$i', title: 'T$i', artist: 'A'),
@@ -240,7 +252,7 @@ void main() {
       data.requests.add(req('a', 'u1', 'me', 'accepted'));
       auth.set('me');
       final f = make();
-      await settle();
+      await f.refresh();
       expect(await f.shareJamInvite('u1', 'no es un código'), isNotNull);
       expect(await f.shareJamInvite('u2', 'ABCD2345'), isNotNull);
       expect(await f.shareJamInvite('u1', 'abcd-2345'), isNull);
@@ -303,7 +315,9 @@ void main() {
       });
     auth.set('me');
     final f = make();
-    await settle();
+    await f.refresh();
+    data.requests.add(req('a', 'u1', 'me', 'accepted'));
+    await f.refresh();
     expect(f.messages.map((i) => i.kind).toSet(), {
       SharedKind.track,
       SharedKind.playlist,
@@ -314,16 +328,6 @@ void main() {
     expect(f.messages.length, 4);
     expect(f.threadWith('u1').length, 3);
     expect(f.threadWith('u1').any((i) => i.jamExpired()), isFalse);
-    final notices = <FriendsNoticeKind>[];
-    f.notices.map((n) => n.kind).listen(notices.add);
-    data.onShare!({
-      ...share(9),
-      'kind': 'jam',
-      'created_at': now,
-      'track': {'code': 'ZZZZ2345'},
-    });
-    await settle();
-    expect(notices, [FriendsNoticeKind.jam]);
     f.dispose();
   });
 
@@ -424,8 +428,10 @@ void main() {
       );
       await tester.runAsync(settle);
       await tester.pump();
+      expect(data.inboxReads, 0);
       await tester.tap(find.byKey(const ValueKey('friends-tab-2')));
-      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(data.inboxReads, 1);
       expect(find.byKey(const ValueKey('friends-chat-u1')), findsOneWidget);
       expect(find.text('Te invita a su Jam'), findsOneWidget);
 

@@ -272,19 +272,22 @@ void main() {
     failing.dispose();
   });
 
-  test('a CPU without AVX2 refuses to listen, download or analyse', () async {
-    final service = await create(cpu: false);
-    await service.setEnabled(true);
-    expect(service.state, VoiceState.error);
-    expect(service.error, contains('AVX2'));
-    expect(log, isEmpty);
-    expect(service.analysisReady, isFalse);
+  test(
+    'a build without voice refuses to listen, download or analyse',
+    () async {
+      final service = await create(cpu: false);
+      await service.setEnabled(true);
+      expect(service.state, VoiceState.error);
+      expect(service.error, contains('no incluye reconocimiento de voz'));
+      expect(log, isEmpty);
+      expect(service.analysisReady, isFalse);
 
-    await service.setLyricsSync(true);
-    expect(service.modelError, contains('AVX2'));
-    expect(log, isEmpty);
-    service.dispose();
-  });
+      await service.setLyricsSync(true);
+      expect(service.modelError, contains('no incluye reconocimiento de voz'));
+      expect(log, isEmpty);
+      service.dispose();
+    },
+  );
 
   test('lyrics sync downloads the model without listening', () async {
     final service = await create();

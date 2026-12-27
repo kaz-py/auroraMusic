@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:aurora_music/core/cloud_config.dart';
@@ -62,6 +63,29 @@ SnapshotItem _item(String kind, String id, int updatedAt) => SnapshotItem(
 );
 
 void main() {
+  test('oversize gzip is refused before any PUT', () async {
+    final (remote, http, _) = await _remote(
+      handler: (_) async => throw StateError('unexpected network'),
+    );
+    final rng = Random(1);
+    final item = SnapshotItem(
+      kind: 'listenTracks',
+      id: 'tracks',
+      payload: {
+        'blob': base64Encode(
+          Uint8List.fromList(List.generate(1100000, (_) => rng.nextInt(256))),
+        ),
+      },
+      updatedAt: 1,
+      deviceId: 'device',
+      deleted: false,
+    );
+    await expectLater(
+      remote.upload(expectedVersion: 1, items: {item.key: item}),
+      throwsA(isA<SnapshotTooLarge>()),
+    );
+    expect(http.calls, isEmpty);
+  });
   test('downloads gzip with ETag and revalidates with If-None-Match', () async {
     final items = {'favorites:a': _item('favorites', 'a', 10)};
     final (remote, http, _) = await _remote(

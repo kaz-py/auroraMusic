@@ -11,7 +11,7 @@ import 'package:aurora_music/features/library/data/follow_repository.dart';
 typedef FetchArtistPage = Future<ArtistPage> Function(String browseId);
 typedef FindArtist = Future<List<SearchEntry>> Function(String name);
 
-/// Artistas seguidos (locales: Last.fm no permite seguir) y
+/// Artistas seguidos (solo en este dispositivo) y
 /// novedades de sus páginas de YouTube Music. Sin hilos propios: la consulta
 /// corre solo cuando [refreshIfDue] se llama (al abrir la app).
 class FollowService extends ChangeNotifier {
@@ -41,11 +41,21 @@ class FollowService extends ChangeNotifier {
   List<NewRelease> _news = const [];
   final _busy = <String>{};
   bool _checking = false;
+  bool _loaded = false;
+  bool _loadFailed = false;
+  bool _checkFailed = false;
   bool _disposed = false;
 
   List<FollowedArtist> get artists => _artists;
   List<NewRelease> get news => _news;
   bool get checking => _checking;
+
+  /// The followed artists and their news have been read from disk.
+  bool get loaded => _loaded;
+  bool get loadFailed => _loadFailed;
+
+  /// Some artist could not be checked in the last refresh.
+  bool get checkFailed => _checkFailed;
 
   /// Nombres normalizados (`coherenceNorm`) y en minúsculas: lo que el DJ
   /// compara con `djPrimaryArtist(track)`. Ver docs/follow_artists.md.
@@ -71,10 +81,24 @@ class FollowService extends ChangeNotifier {
   }
 
   Future<void> load() async {
-    await repository.pruneNews(_now().subtract(newsRetention));
-    _artists = await repository.list();
-    _news = await repository.news();
-    _changed();
+    _loadFailed = false;
+    try {
+      await repository.pruneNews(_now().subtract(newsRetention));
+      _artists = await repository.list();
+      _news = await repository.news();
+      _loaded = true;
+    } catch (_) {
+      _loadFailed = true;
+      rethrow;
+    } finally {
+      _changed();
+    }
+  }
+
+  /// Retries after a failed load or check.
+  Future<void> retry() async {
+    if (!_loaded) await load();
+    await refreshIfDue();
   }
 
   /// Sigue a un artista. Sin [browseId] lo busca por nombre en YouTube Music
@@ -135,6 +159,7 @@ class FollowService extends ChangeNotifier {
     ];
     if (due.isEmpty) return;
     _checking = true;
+    _checkFailed = false;
     _changed();
     try {
       var next = 0;
@@ -203,6 +228,8 @@ class FollowService extends ChangeNotifier {
       _changed();
     } catch (_) {
       // Red, timeout o formato cambiado: se reintenta en la próxima apertura.
+      _checkFailed = true;
+      _changed();
     }
   }
 

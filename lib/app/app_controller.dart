@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:aurora_music/features/downloads/application/video_downloads_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -37,7 +38,7 @@ import 'package:aurora_music/features/dj/application/recommendations.dart';
 import 'package:aurora_music/features/dj/application/suggestions_api.dart';
 import 'package:aurora_music/features/import/application/spotify_import.dart';
 import 'package:aurora_music/features/import/application/spotify_link_import.dart';
-import 'package:aurora_music/features/lastfm/application/lastfm_service.dart';
+import 'package:aurora_music/features/fmtracker/application/fmtracker_service.dart';
 import 'package:aurora_music/features/library/data/library_database.dart';
 import 'package:aurora_music/features/lyrics/application/lyrics_auto_sync.dart';
 import 'package:aurora_music/features/playback/application/stream_orchestrator.dart'
@@ -55,7 +56,7 @@ class AppController extends ChangeNotifier {
     required this.database,
     required this.preferences,
     required this.supportDirectory,
-    this.lastfm,
+    this.fmtracker,
   }) {
     _state = AppState();
     _context = AppContext(
@@ -65,7 +66,7 @@ class AppController extends ChangeNotifier {
       database: database,
       preferences: preferences,
       supportDirectory: supportDirectory,
-      lastfm: lastfm,
+      fmtracker: fmtracker,
       discord: discord,
       eq: eq,
       notify: _notify,
@@ -95,6 +96,7 @@ class AppController extends ChangeNotifier {
       playback: () => _playback,
       canonicalDownloadRoot: (path) => _downloads.canonicalDownloadRoot(path),
       loadPlaylistPhotos: _playlists.loadPhotos,
+      listenScope: () => accounts?.profile?.id ?? '',
     );
     _playback = PlaybackController(
       _context,
@@ -121,10 +123,14 @@ class AppController extends ChangeNotifier {
 
   /// Account and sync services (lib/account); null until main attaches them.
   AccountService? accounts;
+  final listenClaim =
+      ValueNotifier<({String uid, String name, int count, int generation})?>(
+        null,
+      );
   SyncService? sync;
 
-  /// Last.fm scrobbling and optional recommendations (null = none).
-  final LastfmService? lastfm;
+  /// FMTracker scrobbling and optional recommendations (null = none).
+  final FmTrackerService? fmtracker;
   final AudioBackend audio;
   final SourceBackend source;
   final LibraryDatabase database;
@@ -135,6 +141,10 @@ class AppController extends ChangeNotifier {
   LyricsAutoSync? lyricsAutoSync;
 
   /// Local equalizer for this device (Jam does not sync it).
+  late final VideoDownloadsController videoDownloads = VideoDownloadsController(
+    source: source,
+    supportDirectory: supportDirectory,
+  );
   late final EqualizerController eq = EqualizerController(
     audio: audio,
     preferences: preferences,
@@ -343,6 +353,8 @@ class AppController extends ChangeNotifier {
   Track? get currentTrack => _playback.currentTrack;
 
   List<TrackRecommendation> get recommendations => _dj.recommendations;
+  List<TrackRecommendation> get djPanelRecommendations =>
+      _dj.panelRecommendations;
   bool get canDiscoverRecommendations => _dj.canDiscoverRecommendations;
   bool get personalDjActive => _dj.personalDjActive;
   bool get personalDjIncludeDiscovery => _dj.personalDjIncludeDiscovery;
@@ -464,6 +476,8 @@ class AppController extends ChangeNotifier {
       _playlists.savePlaylistCopy(name, shared);
   Future<void> renamePlaylist(MusicPlaylist playlist, String name) =>
       _playlists.renamePlaylist(playlist, name);
+  Future<void> setPlaylistDescription(MusicPlaylist playlist, String text) =>
+      _playlists.setPlaylistDescription(playlist, text);
   Future<void> deletePlaylist(MusicPlaylist playlist) =>
       _playlists.deletePlaylist(playlist);
   Future<void> setPlaylistPhoto(MusicPlaylist playlist, Uint8List? bytes) =>
@@ -597,12 +611,14 @@ class AppController extends ChangeNotifier {
     _state.sleepTimer?.cancel();
     _lifecycle.cancelListeners();
     eq.dispose();
-    lastfm?.dispose();
+    videoDownloads.dispose();
+    fmtracker?.dispose();
     discord.dispose();
     unawaited(_sessions.saveQueue());
     _lifecycle.disposeControls();
     audio.dispose();
     source.dispose();
+    listenClaim.dispose();
     unawaited(_closeDatabase());
     super.dispose();
   }

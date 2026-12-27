@@ -4,6 +4,7 @@ import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/core/source_backend.dart';
 import 'package:aurora_music/features/library/application/follow_service.dart';
+import 'package:aurora_music/features/dj/application/home_recommendations.dart';
 import 'package:aurora_music/features/jam/application/jam_controller.dart';
 import 'package:aurora_music/features/library/presentation/artists_page.dart';
 import 'package:aurora_music/features/dj/presentation/dj_discovery_page.dart';
@@ -90,6 +91,7 @@ class ShellPageHost extends StatelessWidget {
     required this.onJamCreated,
     required this.friendsChat,
     required this.follow,
+    required this.suggestions,
     required this.search,
     required this.searchFocus,
     required this.spotifySearch,
@@ -111,6 +113,7 @@ class ShellPageHost extends StatelessWidget {
   final ValueChanged<JamController> onJamCreated;
   final ValueNotifier<String?> friendsChat;
   final FollowService follow;
+  final HomeRecommendations suggestions;
   final TextEditingController search;
   final FocusNode searchFocus;
   final bool spotifySearch;
@@ -137,6 +140,9 @@ class ShellPageHost extends StatelessWidget {
               key: const ValueKey('video-downloads-page'),
               source: controller.source,
               supportDirectory: controller.supportDirectory,
+              videos: controller.videoDownloads,
+              app: controller,
+              onSection: actions.navigate,
             ),
           ),
         ),
@@ -168,7 +174,10 @@ class ShellPageHost extends StatelessWidget {
       case 2:
         return _framed(context, _library(c));
       case 3:
-        return _framed(context, DownloadsStudioPage(controller: c));
+        return _framed(
+          context,
+          DownloadsStudioPage(controller: c, onSection: actions.navigate),
+        );
       case 4:
         return VinylPlayer(
           controller: c,
@@ -186,6 +195,7 @@ class ShellPageHost extends StatelessWidget {
         return DjDiscoveryPage(
           controller: c,
           onSearch: () => actions.navigate(1),
+          onOpenPlayer: () => actions.navigate(4),
         );
       case 13:
         return chrome.sectionOverride(context, scope, 13) ??
@@ -227,6 +237,7 @@ class ShellPageHost extends StatelessWidget {
           key: const ValueKey('studio-page'),
           createController: () => createStudioController(c),
           library: () => c.tracks,
+          playlists: () => c.playlists,
           search: (query) async {
             await c.search(query);
             return c.searchResults;
@@ -234,7 +245,13 @@ class ShellPageHost extends StatelessWidget {
           onClose: () => actions.navigate(0),
         );
       case spotifyImportSection:
-        return _framed(context, SpotifyImportPanel(controller: c));
+        return _framed(
+          context,
+          SpotifyImportPanel(
+            controller: c,
+            onOpenLibrary: () => actions.navigate(2),
+          ),
+        );
       case 9:
       case 11:
         return const SizedBox.shrink();
@@ -245,6 +262,8 @@ class ShellPageHost extends StatelessWidget {
 
   Widget _home(AppController c) => HomeMusicPage(
     follow: follow,
+    suggestions: suggestions,
+    onOpenEntry: actions.openEntry,
     onSearchQuery: (query) {
       search.text = query;
       actions.setSpotifySearch(false);

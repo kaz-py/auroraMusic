@@ -53,6 +53,18 @@ const V3_EXTRA: &[&str] = &[
     "INSERT INTO followed_artists (browse_id,name,followed_at) VALUES ('UC1','Kept',5)",
 ];
 
+const V4_EXTRA: &str = "CREATE TABLE sync_meta (kind TEXT NOT NULL, key TEXT NOT NULL, updated_at INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0, dirty INTEGER NOT NULL DEFAULT 1, PRIMARY KEY (kind, key))";
+
+fn playlist_row(id: &str, name: &str) -> PlaylistRow {
+    PlaylistRow {
+        id: id.into(),
+        name: name.into(),
+        tracks_json: "[]".into(),
+        description: None,
+        origin: None,
+    }
+}
+
 fn legacy(version: i64) -> (TempDir, PathBuf) {
     let dir = tempdir().unwrap();
     let path = dir.path().join("aurora.sqlite");
@@ -64,6 +76,9 @@ fn legacy(version: i64) -> (TempDir, PathBuf) {
     if version >= 3 {
         statements.extend_from_slice(V3_EXTRA);
     }
+    if version >= 4 {
+        statements.push(V4_EXTRA);
+    }
     for statement in statements {
         conn.execute_batch(statement).unwrap();
     }
@@ -72,18 +87,51 @@ fn legacy(version: i64) -> (TempDir, PathBuf) {
     (dir, path)
 }
 
-const ALL_TABLES: [&str; 10] = [
+const ALL_TABLES: [&str; 13] = [
     "downloads",
     "favorites",
     "followed_artists",
     "history",
+    "listen_counts",
+    "listen_events",
     "new_releases",
     "playlists",
+    "previous_history",
     "sync_meta",
     "taste_profile",
     "track_vectors",
     "tracks",
 ];
+
+#[test]
+fn listens_are_scoped_bounded_and_claimed_once() {
+    let db = memory();
+    let a = r#"{"id":"a"}"#;
+    for track in [a, r#"{"id":"b"}"#, a] {
+        db.record_listen("", "phone", track).unwrap();
+    }
+    assert_eq!(db.anonymous_plays().unwrap(), 3);
+    assert_eq!(db.read_listens("user", false, 0, 50).unwrap(), "[]");
+    db.record_listen("user", "phone", a).unwrap();
+    db.claim_anonymous_listens("user").unwrap();
+    db.claim_anonymous_listens("other").unwrap();
+    assert_eq!(db.anonymous_plays().unwrap(), 0);
+    assert_eq!(db.read_listens("other", true, 0, 50).unwrap(), "[]");
+    let top = db.read_listens("user", true, 0, 1).unwrap();
+    assert!(top.starts_with(r#"[[{"id":"a"},3,"#));
+    let snapshot = db.export_listens("user").unwrap();
+    db.import_listens("user", &snapshot).unwrap();
+    assert_eq!(db.read_listens("user", true, 0, 1).unwrap(), top);
+    for _ in 0..497 {
+        db.record_listen("user", "desktop", a).unwrap();
+    }
+    assert_ne!(db.read_listens("user", false, 499, 1).unwrap(), "[]");
+    assert_eq!(db.read_listens("user", false, 500, 1).unwrap(), "[]");
+    assert!(db
+        .read_listens("user", true, 0, 1)
+        .unwrap()
+        .starts_with(r#"[[{"id":"a"},500,"#));
+}
 
 #[test]
 fn drift_written_database_opens_and_reads_back_every_value() {
@@ -225,14 +273,14 @@ fn fresh_database_gets_every_table_and_schema_version() {
     drop(Library::open(&path).unwrap());
     let conn = Connection::open(&path).unwrap();
     assert_eq!(tables(&conn), ALL_TABLES);
-    assert_eq!(user_version(&conn), 4);
+    assert_eq!(user_version(&conn), SCHEMA_VERSION);
     // reabrir no repite la creación
     drop(Library::open(&path).unwrap());
 }
 
 #[test]
 fn legacy_schemas_migrate_keeping_rows() {
-    for version in 1..=3 {
+    for version in 1..=4 {
         let (_dir, path) = legacy(version);
         let lib = Library::open(&path).unwrap();
         assert_eq!(
@@ -259,19 +307,19 @@ fn legacy_schemas_migrate_keeping_rows() {
         drop(lib);
         let conn = Connection::open(&path).unwrap();
         assert_eq!(tables(&conn), ALL_TABLES, "v{version}");
-        assert_eq!(user_version(&conn), 4, "v{version}");
+        assert_eq!(user_version(&conn), SCHEMA_VERSION, "v{version}");
     }
 }
 
 #[test]
 fn newer_schema_is_rejected() {
-    let error = Library::open_memory(vec!["PRAGMA user_version = 5".into()])
+    let error = Library::open_memory(vec!["PRAGMA user_version = 6".into()])
         .err()
         .expect("must fail");
-    assert!(matches!(error, DatabaseError::TooNew(5)));
+    assert!(matches!(error, DatabaseError::TooNew(6)));
     assert_eq!(
         error.to_string(),
-        "La base de datos es de una versión más nueva (5) que esta aplicación."
+        "La base de datos es de una versión más nueva (6) que esta aplicación."
     );
 }
 
@@ -407,7 +455,8 @@ fn marking_writes_a_dirty_sync_row_only_when_asked() {
         .all(|r| r.key != "quiet"));
     assert_eq!(lib.read_favorites().unwrap(), ["quiet"]);
 
-    lib.save_playlist("p", "Nombre", "[]", true).unwrap();
+    lib.save_playlist(&playlist_row("p", "Nombre"), true)
+        .unwrap();
     lib.record_play("t", Some(42), true).unwrap();
     assert_eq!(lib.read_sync_meta("playlists").unwrap().len(), 1);
     assert_eq!(lib.read_sync_meta("history").unwrap().len(), 1);
@@ -421,7 +470,7 @@ fn marking_writes_a_dirty_sync_row_only_when_asked() {
 fn sync_metadata_primitives() {
     let lib = memory();
     lib.set_favorite("a", true, false).unwrap();
-    lib.save_playlist("p", "P", "[]", false).unwrap();
+    lib.save_playlist(&playlist_row("p", "P"), false).unwrap();
     lib.record_play("h", Some(7), false).unwrap();
     lib.seed_sync_meta().unwrap();
     for kind in ["favorites", "playlists", "history"] {
@@ -619,11 +668,7 @@ fn bench_nearest_tracks() {
 #[test]
 fn saving_tracks_and_playlists_is_atomic_and_marks_playlists() {
     let lib = memory();
-    let playlist = |id: &str| PlaylistRow {
-        id: id.into(),
-        name: format!("Lista {id}"),
-        tracks_json: "[\"a\"]".into(),
-    };
+    let playlist = |id: &str| playlist_row(id, id);
     lib.save_tracks_and_playlists(
         &[("a".into(), "A".into()), ("b".into(), "B".into())],
         &[playlist("p1"), playlist("p2")],
@@ -651,4 +696,92 @@ fn saving_tracks_and_playlists_is_atomic_and_marks_playlists() {
     assert!(lib.read_tracks().unwrap().is_empty());
     assert!(lib.read_playlists().unwrap().is_empty());
     assert!(lib.read_sync_meta("playlists").unwrap().is_empty());
+}
+
+#[test]
+fn playlist_details_are_added_to_old_rows_and_round_trip() {
+    let (_dir, path) = legacy(4);
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch("INSERT INTO playlists VALUES ('old', 'Old', '[]')")
+        .unwrap();
+    let lib = Library::open(&path).unwrap();
+    let mut row = lib.playlist_row("old").unwrap().unwrap();
+    assert_eq!((row.description.clone(), row.origin.clone()), (None, None));
+    row.description = Some("Long drives".into());
+    row.origin = Some("link".into());
+    lib.save_playlist(&row, true).unwrap();
+    assert_eq!(lib.read_playlists().unwrap(), [row]);
+}
+
+#[test]
+fn favorites_are_read_in_the_order_they_were_added() {
+    let lib = Library::open_memory(vec![]).unwrap();
+    for id in ["c", "a", "b"] {
+        lib.set_favorite(id, true, false).unwrap();
+    }
+    assert_eq!(lib.read_favorites().unwrap(), ["c", "a", "b"]);
+}
+
+fn playlist_columns(conn: &Connection) -> Vec<String> {
+    let mut stmt = conn
+        .prepare("SELECT name FROM pragma_table_info('playlists')")
+        .unwrap();
+    stmt.query_map([], |row| row.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+}
+
+const PLAYLIST_COLUMNS: [&str; 5] = ["id", "name", "tracks", "description", "origin"];
+
+#[test]
+fn version_4_database_gains_the_columns_and_keeps_its_version() {
+    let (_dir, path) = legacy(4);
+    // The second open finds the columns and changes nothing.
+    for _ in 0..2 {
+        drop(Library::open(&path).unwrap());
+        let conn = Connection::open(&path).unwrap();
+        assert_eq!(playlist_columns(&conn), PLAYLIST_COLUMNS);
+        assert_eq!(user_version(&conn), 4);
+    }
+}
+
+#[test]
+fn database_stamped_5_opens_and_returns_to_version_4() {
+    let (_dir, path) = legacy(4);
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch(
+            "ALTER TABLE playlists ADD COLUMN description TEXT;
+             ALTER TABLE playlists ADD COLUMN origin TEXT;
+             INSERT INTO playlists VALUES ('p', 'P', '[]', 'Kept', 'link');
+             PRAGMA user_version = 5;",
+        )
+        .unwrap();
+    let lib = Library::open(&path).unwrap();
+    let row = lib.playlist_row("p").unwrap().unwrap();
+    assert_eq!(row.description.as_deref(), Some("Kept"));
+    drop(lib);
+    assert_eq!(user_version(&Connection::open(&path).unwrap()), 4);
+}
+
+#[test]
+fn upsert_of_an_older_build_keeps_the_playlist_details() {
+    let (_dir, path) = legacy(4);
+    let lib = Library::open(&path).unwrap();
+    let mut row = playlist_row("p", "Before");
+    row.description = Some("Kept".into());
+    row.origin = Some("friend".into());
+    lib.save_playlist(&row, false).unwrap();
+    Connection::open(&path)
+        .unwrap()
+        .execute(
+            "INSERT INTO playlists (id,name,tracks) VALUES (?,?,?) ON CONFLICT(id) \
+             DO UPDATE SET name=excluded.name,tracks=excluded.tracks",
+            ["p", "After", "[]"],
+        )
+        .unwrap();
+    row.name = "After".into();
+    assert_eq!(lib.playlist_row("p").unwrap(), Some(row));
 }

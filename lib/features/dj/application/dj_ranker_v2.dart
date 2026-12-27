@@ -37,7 +37,7 @@ String djV2Reason(
     case 'taste':
       return switch (candidate.bucket) {
         RecBucket.radio => 'Radio de YouTube',
-        RecBucket.lastfm => 'Recomendado por Last.fm',
+        RecBucket.fmtracker => 'Recomendado por FMTracker',
         RecBucket.discovery => 'Descubrimiento',
         RecBucket.adjacent =>
           topArtist == null
@@ -82,7 +82,7 @@ class DjV2Result {
 class DjRankerV2 {
   DjRankerV2({this.tagsOf});
 
-  /// Optional tags (Last.fm / artist graph) merged into the v2 embedding.
+  /// Optional tags (FMTracker / artist graph) merged into the v2 embedding.
   final DjTagsOf? tagsOf;
 
   final tokenCache = DjTokenStatsCache();

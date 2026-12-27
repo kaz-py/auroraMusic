@@ -42,7 +42,7 @@ const _settingsKeywords = <String, String>{
   'Sueño': 'temporizador dormir',
   'Reproducción': 'autoplay cola',
   'Música sin conexión': 'offline descargas',
-  'Last.fm': 'scrobble historial',
+  'FMTracker': 'scrobble historial',
   'Movimiento': 'animaciones reducir',
   'Acerca de': 'versión información licencia',
   'Servicios en línea': 'servicios en línea nube jam modo local',
@@ -66,7 +66,7 @@ int _settingsTabOf(String title) => switch (title) {
   'Transferir por QR' ||
   'Perfil' ||
   'Actualizaciones' ||
-  'Last.fm' => 3,
+  'FMTracker' => 3,
   'Acerca de' => 5,
   _ => 4,
 };
@@ -103,7 +103,7 @@ class SettingsDefaultLayout extends StatelessWidget {
       playlistViewSection(ctx),
       storageSection(ctx),
       updatesSection(ctx),
-      ?lastfmSection(ctx),
+      ?fmtrackerSection(ctx),
       offlineSection(ctx),
       ?experimentalPlaybackSection(ctx),
       playbackSection(ctx),
@@ -138,7 +138,7 @@ class SettingsDefaultLayout extends StatelessWidget {
         'Tema, modo, color de acento y movimiento.',
         'Ecualizador, sueño y autoplay.',
         'Carpetas, descargas y vista de playlists.',
-        'Perfil, actualizaciones y Last.fm.',
+        'Perfil, actualizaciones y FMTracker.',
         'Ventana, atajos, herramientas y diagnóstico.',
         'Versión de Aurora.',
       ],

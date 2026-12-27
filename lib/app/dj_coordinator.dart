@@ -78,6 +78,8 @@ class DjCoordinator {
   }
 
   String _recommendationsKey() => [
+    engine.signalRevision,
+    ctx.artistGraph.revision,
     identityHashCode(state.tracks),
     state.tracks.length,
     state.favoriteIds.length,
@@ -175,11 +177,50 @@ class DjCoordinator {
 
   bool get canStartPersonalDj {
     final queuedKeys = state.queue.expand(recommendationTrackKeys).toSet();
-    final hasUnqueuedRecommendation = [
-      ...recommendations.map((item) => item.track),
-      if (state.personalDjIncludeDiscovery) ...state.discoveredRecommendations,
-    ].any((track) => !recommendationTrackKeys(track).any(queuedKeys.contains));
+    final hasUnqueuedRecommendation =
+        [
+          ...recommendations.map((item) => item.track),
+          if (state.personalDjIncludeDiscovery)
+            ...state.discoveredRecommendations,
+        ].any(
+          (track) =>
+              _canRecommend(track) &&
+              !recommendationTrackKeys(track).any(queuedKeys.contains),
+        );
     return hasUnqueuedRecommendation || hasPlayableUpcomingQueue;
+  }
+
+  bool _canRecommend(Track track) =>
+      library.isNativePlayable(track) &&
+      state.djFilters.permits(track) &&
+      permitsRecommendation(track, state.djFeedback);
+
+  List<TrackRecommendation> get panelRecommendations {
+    if (!state.personalDjActive) return recommendations;
+    final seen = <String>{
+      if (engine.currentTrack case final current?)
+        ...recommendationTrackKeys(current),
+    };
+    final result = <TrackRecommendation>[];
+    for (var i = 0; i < state.queue.length && result.length < 6; i++) {
+      if (state.shuffle
+          ? i == state.queueIndex || state.shufflePlayed.contains(i)
+          : i <= state.queueIndex) {
+        continue;
+      }
+      final track = state.queue[i];
+      if (!library.isNativePlayable(track)) continue;
+      final keys = recommendationTrackKeys(track);
+      if (keys.any(seen.contains)) continue;
+      seen.addAll(keys);
+      result.add(
+        TrackRecommendation(
+          track: track,
+          reason: state.personalDjReasons[track.id] ?? 'En tu cola',
+        ),
+      );
+    }
+    return result;
   }
 
   bool get hasPlayableUpcomingQueue {
@@ -484,9 +525,7 @@ class DjCoordinator {
         break;
       }
       final keys = recommendationTrackKeys(track);
-      if (!library.isNativePlayable(track) ||
-          !state.djFilters.permits(track) ||
-          keys.any(seenKeys.contains)) {
+      if (!_canRecommend(track) || keys.any(seenKeys.contains)) {
         continue;
       }
       seenKeys.addAll(keys);
@@ -532,10 +571,26 @@ class DjCoordinator {
       ..add(state.queueIndex);
     state.resumePosition = Duration.zero;
     state.playIntent = true;
-    await playCurrent();
-    if (state.personalDjActive && ctx.audio.isPlaying) {
-      unawaited(refillPersonalDjQueue(force: true));
+    final djGeneration = state.personalDjGeneration;
+    for (var index = 0; index < seedTracks.length; index++) {
+      final playGeneration = state.playGeneration + 1;
+      state.queueIndex = index;
+      state.shufflePlayed.add(index);
+      await playCurrent();
+      if (state.disposed ||
+          !state.personalDjActive ||
+          state.personalDjGeneration != djGeneration ||
+          state.playGeneration > playGeneration ||
+          !state.playIntent) {
+        return;
+      }
+      if (state.error == null && state.loadedTrackId == seedTracks[index].id) {
+        return; // playCurrent already starts the background refill.
+      }
     }
+    state.playIntent = false;
+    state.loadedTrackId = null;
+    stopPersonalDj();
   }
 
   void stopPersonalDj() {

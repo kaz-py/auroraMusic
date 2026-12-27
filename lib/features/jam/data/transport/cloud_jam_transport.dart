@@ -146,17 +146,23 @@ class CloudJamTransport implements JamTransport {
   }
 
   @override
-  Future<void> setMuted(String code, String uid, bool muted) async {}
+  Future<void> setMuted(String code, String uid, bool muted) =>
+      _active.request('moderate', to: uid, fields: {'muted': muted});
 
   @override
-  Future<void> setCoHost(String code, String uid, bool coHost) async {}
+  Future<void> setCoHost(String code, String uid, bool coHost) =>
+      _active.request('moderate', to: uid, fields: {'coHost': coHost});
 
   @override
   Future<void> setAccess(
     String code, {
     required bool open,
     required int maxGuests,
-  }) async {}
+  }) =>
+      _active.request('access', fields: {'open': open, 'maxGuests': maxGuests});
+
+  WebRtcJamChannel get _active =>
+      _channel ?? (throw JamRemoteException('network'));
 
   /// The Worker's room code is immutable; returning it keeps the interface.
   @override
@@ -165,10 +171,15 @@ class CloudJamTransport implements JamTransport {
   /// Handoff is client-driven: the service sends `handoff` over the channel and
   /// the new host claims the same room.
   @override
-  Future<void> transferHost(String code, String uid) async {}
+  Future<void> transferHost(String code, String uid) =>
+      _active.request('transfer', to: uid);
 
   @override
   Future<JamRoomInfo> claimHost(String code) async {
+    final channel = _active;
+    await channel.request('claim');
+    if (channel.authority != _uid || channel != _channel)
+      throw JamRemoteException('forbidden');
     _asHost = true;
     return JamRoomInfo(
       code: code,

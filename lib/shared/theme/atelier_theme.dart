@@ -367,7 +367,10 @@ ThemeData auroraTheme(Brightness brightness, Color accent) {
         backgroundColor: t.accent,
         foregroundColor: t.onAccent,
         shape: shape,
-        textStyle: const TextStyle(fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(
+          fontFamily: 'Inter',
+          fontWeight: FontWeight.w600,
+        ),
       ).copyWith(overlayColor: _overlay(states)),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
@@ -385,7 +388,10 @@ ThemeData auroraTheme(Brightness brightness, Color accent) {
             minimumSize: const Size(0, 44),
             foregroundColor: t.ink,
             shape: shape,
-            textStyle: const TextStyle(fontWeight: FontWeight.w600),
+            textStyle: const TextStyle(
+              fontFamily: 'Inter',
+              fontWeight: FontWeight.w600,
+            ),
           ).copyWith(
             overlayColor: _overlay(states),
             side: WidgetStateProperty.resolveWith(

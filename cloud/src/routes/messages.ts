@@ -19,18 +19,23 @@ import {
 } from "../validation";
 
 async function listMessages(context: RequestContext): Promise<Response> {
-  const friendId = idParam(context.params.friendId);
   const limit = parsePageLimit(
     context.url.searchParams.get("limit"),
     MAX_MESSAGES_PAGE,
     MAX_MESSAGES_PAGE,
   );
+  if (context.params.friendId === undefined) {
+    return json({ messages: await context.db.messages.recent(limit, Date.now()) });
+  }
+  const friendId = idParam(context.params.friendId);
+  const cursor = context.url.searchParams.get("beforeId");
   const before = parseBefore(context.url.searchParams.get("before"));
   const messages = await context.db.messages.list(
     friendId,
     before,
     limit,
     Date.now(),
+    cursor === null ? null : idParam(cursor),
   );
   return json({ messages });
 }
@@ -57,6 +62,7 @@ async function sendMessage(context: RequestContext): Promise<Response> {
 }
 
 export const messageRoutes: RouteDef[] = [
+  { method: "GET", path: "/messages", handler: listMessages },
   { method: "GET", path: "/messages/:friendId", handler: listMessages },
   { method: "POST", path: "/messages/:friendId", handler: sendMessage },
 ];

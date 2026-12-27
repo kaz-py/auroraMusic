@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:aurora_music/features/home/presentation/greeting_art.dart';
 
 import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
@@ -37,43 +38,46 @@ class AtelierGreeting extends StatelessWidget {
     final size = desktop ? 56.0 : 38.0;
     final summary =
         '${controller.tracks.length} canciones · ${controller.playlists.length} listas en tu biblioteca';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (desktop) Text(atelierDateLabel(now), style: t.mono(size: 11)),
-        if (desktop) const SizedBox(height: 6),
-        Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(text: _salute(now)),
-              if (name.isNotEmpty) ...[
-                const TextSpan(text: ', '),
-                TextSpan(
-                  text: name,
-                  style: t.serif(
-                    size,
-                    italic: true,
-                    color: t.accentText,
-                    height: 1.05,
-                    letterSpacing: desktop ? -1.1 : -.4,
+    return GreetingArt(
+      asset: 'assets/theme_art/atelier.png',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (desktop) Text(atelierDateLabel(now), style: t.mono(size: 11)),
+          if (desktop) const SizedBox(height: 6),
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: _salute(now)),
+                if (name.isNotEmpty) ...[
+                  const TextSpan(text: ', '),
+                  TextSpan(
+                    text: name,
+                    style: t.serif(
+                      size,
+                      italic: true,
+                      color: t.accentText,
+                      height: 1.05,
+                      letterSpacing: desktop ? -1.1 : -.4,
+                    ),
                   ),
-                ),
+                ],
+                const TextSpan(text: '.'),
               ],
-              const TextSpan(text: '.'),
-            ],
+            ),
+            style: t.serif(
+              size,
+              height: 1.05,
+              letterSpacing: desktop ? -1.1 : -.4,
+            ),
           ),
-          style: t.serif(
-            size,
-            height: 1.05,
-            letterSpacing: desktop ? -1.1 : -.4,
+          const SizedBox(height: 8),
+          Text(
+            summary,
+            style: t.serif(desktop ? 20 : 17, italic: true, color: t.ink2),
           ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          summary,
-          style: t.serif(desktop ? 20 : 17, italic: true, color: t.ink2),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

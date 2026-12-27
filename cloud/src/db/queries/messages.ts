@@ -13,11 +13,19 @@ export class MessagesDb {
     private readonly usage: UsageQueries,
   ) {}
 
+  async recent(limit: number, now: number): Promise<MessageRow[]> {
+    const result = await this.db.prepare(SQL.messageRecent.sql)
+      .bind(this.userId, now, limit)
+      .all<MessageRow>();
+    return result.results;
+  }
+
   async list(
     friendId: string,
     before: number,
     limit: number,
     now: number,
+    beforeId: string | null = null,
   ): Promise<MessageRow[]> {
     if (!(await areFriends(this.db, this.userId, friendId))) {
       throw forbidden("not_friends");
@@ -36,6 +44,8 @@ export class MessagesDb {
         now,
         before,
         before,
+        before,
+        beforeId,
         limit,
       )
       .all<MessageRow>();

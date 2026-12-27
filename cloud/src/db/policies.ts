@@ -41,7 +41,7 @@ export const TABLE_POLICIES = {
   jam_rooms: {
     read: "Anyone who knows the code (the code is the capability).",
     insert: "Host is the authenticated user.",
-    update: "No route: rooms are immutable after creation.",
+    update: "The room renews expiry or transfers a live room to a member by expected host.",
     delete: "Host close route or the expiry cron.",
   },
   jam_members: {

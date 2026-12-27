@@ -3,6 +3,9 @@ import 'package:aurora_music/features/dj/application/coherence.dart';
 import 'package:aurora_music/features/dj/application/dj_types.dart';
 import 'package:aurora_music/features/dj/application/reco_keys.dart';
 
+bool permitsRecommendation(Track track, DjFeedback feedback) =>
+    feedback.isEmpty || !feedback.excludes(track);
+
 /// Negative feedback the user gave to the DJ, persisted with the rest of the
 /// DJ preferences. Disliked tracks and vetoed artists are excluded forever;
 /// [vetoRows] is the shape a future `vetoes` sync kind will upload.

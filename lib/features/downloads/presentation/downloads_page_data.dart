@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:aurora_music/app/app_controller.dart';
+import 'package:aurora_music/features/downloads/application/video_downloads_controller.dart';
 
 /// State and callbacks the downloads page hands to the current theme.
 class DownloadsPageData {
@@ -12,7 +13,14 @@ class DownloadsPageData {
     required this.onTab,
     required this.onFilter,
     required this.onPending,
+    required this.videos,
+    this.onSection,
   });
+
+  /// Opens another shell section; null outside the shell.
+  final ValueChanged<int>? onSection;
+
+  final VideoDownloadsController videos;
 
   final AppController controller;
   final Map<String, int> sizes;

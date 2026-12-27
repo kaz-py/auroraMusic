@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:aurora_music/features/jam/application/jam_models.dart';
 import 'package:aurora_music/features/jam/application/jam_peer.dart';
 import 'package:aurora_music/features/jam/data/transport/jam_transport.dart';
 
@@ -250,7 +249,6 @@ class JamGuestPeer implements JamPeer {
         _graceTimer = null;
         _rearm();
         if (control) return;
-        _followHandoff(e.text);
         if (!_inbox.isClosed) _inbox.add(e.text);
       }),
     );
@@ -280,18 +278,6 @@ class JamGuestPeer implements JamPeer {
     await channel.track();
     _rearm();
     await transport.command(code, 'hello', {'name': name});
-  }
-
-  /// Tras un `handoff` legítimo los mensajes pasan a venir del nuevo anfitrión.
-  void _followHandoff(String text) {
-    if (text.length > 256 || !text.contains('"handoff"')) return;
-    try {
-      final m = jsonDecode(text);
-      if (m is Map && m['kind'] == 'handoff' && m['to'] is String) {
-        final next = m['to'] as String;
-        if (jamIdPattern.hasMatch(next)) hostUid = next;
-      }
-    } catch (_) {}
   }
 
   /// El anfitrión avisó (`bg`) de que pasa a segundo plano: mientras dure el

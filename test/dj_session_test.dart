@@ -6,6 +6,8 @@ import 'package:aurora_music/features/dj/application/reco_memory.dart';
 import 'package:aurora_music/features/dj/application/recommendations.dart';
 import 'package:aurora_music/features/dj/application/suggestions_api.dart';
 import 'package:aurora_music/features/dj/presentation/dj_discovery_page.dart';
+import 'package:aurora_music/features/dj/presentation/themes/modern/modern_dj_candidates.dart';
+import 'package:aurora_music/shared/theme/modern_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -19,6 +21,17 @@ Track song(int n, {String prefix = 'sess'}) => Track(
       'https://music.youtube.com/watch?v=$prefix${n.toString().padLeft(6, '0')}',
   duration: const Duration(minutes: 3),
 );
+
+class _UnavailableSource extends FakeSource {
+  _UnavailableSource(this.unavailable);
+  final String unavailable;
+
+  @override
+  Future<ResolvedAudio> resolve(Track track) async {
+    if (track.id == unavailable) throw StateError('Unavailable track');
+    return super.resolve(track);
+  }
+}
 
 class _Engine extends SuggestionsApi {
   _Engine(this.picks);
@@ -293,6 +306,36 @@ void main() {
       expect(app.personalDjActive, isFalse);
     });
 
+    test(
+      'skips an unavailable seed and shows the deduplicated upcoming queue',
+      () async {
+        final unavailable = song(50);
+        final next = song(51);
+        final later = song(52);
+        final audio = FakeAudio();
+        final app = await createTestController(
+          audio: audio,
+          source: _UnavailableSource(unavailable.id),
+        );
+        addTearDown(() => closeTestController(app));
+        app.suggestionsApi = _Engine([
+          unavailable,
+          next,
+          Track(
+            id: 'alias',
+            title: next.title,
+            artist: next.artist,
+            pageUrl: next.pageUrl,
+          ),
+          later,
+        ]);
+        expect(await app.startDjSession(), isTrue);
+        expect(audio.isPlaying, isTrue);
+        expect(app.currentTrack?.id, next.id);
+        expect(app.djPanelRecommendations.map((r) => r.track.id), [later.id]);
+      },
+    );
+
     test('sin biblioteca toma la semilla del motor', () async {
       await make(0);
       app.suggestionsApi = _Engine([song(50), song(51), song(52)]);
@@ -331,6 +374,40 @@ void main() {
       expect(app.personalDjActive, isFalse);
     });
   });
+
+  testWidgets(
+    'Modern DJ plays the displayed queue row without inserting it again',
+    (tester) async {
+      await tester.runAsync(() async {
+        await make(8);
+        await app.startDjSession();
+      });
+      final upcoming = app.djPanelRecommendations.first.track;
+      final before = app.queue.map((track) => track.id).toList();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: modernTheme(Brightness.dark, Colors.blue),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ModernDjCandidates(controller: app, onSearch: () {}),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('En tu cola'), findsOneWidget);
+      expect(find.text(app.currentTrack!.title), findsNothing);
+      await tester.tap(find.byTooltip('Reproducir ${upcoming.title}'));
+      await tester.runAsync(() async {
+        for (var i = 0; i < 100 && !audio.isPlaying; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+      });
+      expect(app.currentTrack?.id, upcoming.id);
+      expect(audio.isPlaying, isTrue);
+      expect(app.queue.take(before.length).map((track) => track.id), before);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   group('DjSessionCard', () {
     Future<void> mount(

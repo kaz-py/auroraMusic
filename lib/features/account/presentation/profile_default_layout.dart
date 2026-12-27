@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 
 import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/features/account/presentation/account_avatar.dart';
-import 'package:aurora_music/features/lastfm/application/lastfm_stats.dart';
+import 'package:aurora_music/features/fmtracker/application/fmtracker_stats.dart';
 import 'package:aurora_music/features/account/presentation/profile_page_data.dart';
 import 'package:aurora_music/shared/widgets/studio_components.dart';
 
-/// Default (shared) layout of the profile page: header plus Last.fm stats.
+/// Default (shared) layout of the profile page: header plus FMTracker stats.
 /// Themes call it until they get their own design.
 class ProfileDefaultLayout extends StatelessWidget {
   const ProfileDefaultLayout({super.key, required this.data});
@@ -16,14 +16,20 @@ class ProfileDefaultLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = data.controller;
-    final lb = data.lastfm;
+    final lb = data.fmtracker;
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
         _Header(controller: c, username: lb?.username),
+        ListTile(
+          leading: const Icon(Icons.history),
+          title: const Text('Historial de reproducción'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: data.onHistory,
+        ),
         const SizedBox(height: 20),
         if (lb == null)
-          const _Empty(text: 'Last.fm no está disponible en esta versión.')
+          const _Empty(text: 'FMTracker no está disponible en esta versión.')
         else
           ListenableBuilder(
             listenable: lb,
@@ -31,9 +37,8 @@ class ProfileDefaultLayout extends StatelessWidget {
               final future = data.statsFuture();
               if (future == null) {
                 return _Empty(
-                  text: !lb.configured
-                      ? 'Last.fm no está configurado en esta compilación.'
-                      : 'Conectar Last.fm: inicia sesión en Ajustes para ver tus estadísticas.',
+                  text:
+                      'Conecta FMTracker en Ajustes para ver tus estadísticas.',
                 );
               }
               return _Stats(
@@ -74,7 +79,7 @@ class _Header extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
               if (username != null)
-                Text('Last.fm · $username', style: t.bodyMedium),
+                Text('FMTracker · $username', style: t.bodyMedium),
             ],
           ),
         ),

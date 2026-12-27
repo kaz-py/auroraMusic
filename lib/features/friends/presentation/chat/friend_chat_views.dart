@@ -99,10 +99,20 @@ class _FriendChatThreadState extends State<FriendChatThread> {
   @override
   void initState() {
     super.initState();
-    final f = widget.friends, id = widget.peer.id;
-    if (f.threadWith(id).isEmpty && f.hasOlderWith(id)) {
-      unawaited(f.loadOlderWith(id));
-    }
+    unawaited(widget.friends.loadOlderWith(widget.peer.id, first: true));
+  }
+
+  @override
+  void didUpdateWidget(FriendChatThread oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.peer.id == widget.peer.id &&
+        oldWidget.friends == widget.friends)
+      return;
+    _seenTimer?.cancel();
+    _expiryTimer?.cancel();
+    _expiryAt = null;
+    _note.clear();
+    unawaited(widget.friends.loadOlderWith(widget.peer.id, first: true));
   }
 
   @override

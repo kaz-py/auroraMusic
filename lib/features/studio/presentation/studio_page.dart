@@ -25,12 +25,14 @@ class StudioPage extends StatefulWidget {
     required this.library,
     this.search,
     this.onClose,
+    this.playlists,
   });
 
   final StudioController Function() createController;
   final List<Track> Function() library;
   final Future<List<Track>> Function(String query)? search;
   final VoidCallback? onClose;
+  final List<MusicPlaylist> Function()? playlists;
 
   @override
   State<StudioPage> createState() => _StudioPageState();
@@ -136,6 +138,11 @@ class _StudioPageState extends State<StudioPage> {
           onClose: widget.onClose,
           studio: _studio,
           buildDefault: _buildDefault,
+          requestClose: _requestClose,
+          onKey: _onKey,
+          keyboardFocus: _keyboardFocus,
+          searchFocus: _searchFocus,
+          playlists: widget.playlists,
         ),
       );
 

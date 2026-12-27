@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/bridge/api/database.dart';
 import 'package:aurora_music/features/library/data/library_database.dart';
 
 /// Marca local de un elemento sincronizable (tabla sync_meta).
@@ -115,7 +116,15 @@ extension SyncStore on LibraryDatabase {
             for (final id in ids) {'id': id},
           ];
         }
-        return {'id': key, 'name': row.name, 'tracks': items, 'deleted': false};
+        return {
+          'id': key,
+          'name': row.name,
+          'tracks': items,
+          // Only when set, so untouched playlists keep their old payload.
+          'description': ?row.description,
+          'origin': ?row.origin,
+          'deleted': false,
+        };
       case 'history':
         final track = await _trackJson(key);
         final playedAt = engine.historyPlayedAt(id: key);
@@ -160,12 +169,18 @@ extension SyncStore on LibraryDatabase {
             for (final t in items) {
               await _saveTrackIfAbsent(t);
             }
+            // A version without these fields omits them: keep the local ones.
+            final local = engine.playlistRow(id: id);
             engine.savePlaylist(
-              id: id,
-              name: (r['name'] as String).trim(),
-              tracksJson: jsonEncode([
-                for (final t in items) t['id'] as String,
-              ]),
+              playlist: PlaylistRow(
+                id: id,
+                name: (r['name'] as String).trim(),
+                tracksJson: jsonEncode([
+                  for (final t in items) t['id'] as String,
+                ]),
+                description: r['description'] as String? ?? local?.description,
+                origin: r['origin'] as String? ?? local?.origin,
+              ),
               mark: false,
             );
           }

@@ -2,22 +2,26 @@
 ///
 /// Panel derecho del reproductor (escritorio ancho): pestañas Cola / Ahora
 /// suena / Letras, cola con los gestos de siempre (tocar, arrastrar para
-/// reordenar, menú y clic derecho para quitar) y tarjeta de Jam y sueño.
+/// reordenar, menú y clic derecho para quitar) y botones de Jam y sueño.
 library;
-
-import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/features/jam/application/jam_models.dart';
-import 'package:aurora_music/shared/theme/modern_cristal.dart';
-import 'package:aurora_music/shared/widgets/artwork.dart';
 import 'package:aurora_music/features/jam/presentation/jam_widgets.dart';
+import 'package:aurora_music/shared/theme/modern_cristal.dart';
+import 'package:aurora_music/shared/theme/modern_glyph.dart';
+import 'package:aurora_music/features/shortcuts/application/shortcut_service.dart';
+import 'package:aurora_music/shared/widgets/artwork.dart';
 import 'package:aurora_music/features/playback/presentation/themes/modern/modern_player_parts.dart';
 import 'package:aurora_music/features/shell/presentation/shell_chrome.dart';
 import 'package:aurora_music/shared/widgets/track_actions.dart';
+
+/// Board width of the panel and its right page margin.
+const double _width = 400;
+const double _right = 48;
 
 class ModernAside extends StatefulWidget {
   const ModernAside({super.key, required this.scope});
@@ -38,22 +42,32 @@ class _ModernAsideState extends State<ModernAside> {
   Widget build(BuildContext context) {
     final p = Cristal.of(context);
     return SizedBox(
-      width: 372,
+      width: _width + _right,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 16, 16, 16),
+        padding: const EdgeInsets.fromLTRB(0, 24, _right, 12),
         child: ListenableBuilder(
           listenable: Listenable.merge([c, if (scope.jam != null) scope.jam!]),
           builder: (context, _) => ModernGlass(
-            radius: 24,
-            padding: const EdgeInsets.all(12),
+            radius: 28,
+            clip: true,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _tabs(p),
-                const SizedBox(height: 12),
-                Expanded(child: _body(context, p)),
-                const SizedBox(height: 12),
-                _footer(context, p),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 12, 8),
+                  child: _header(p),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    child: _body(context, p),
+                  ),
+                ),
+                Container(height: 1, color: p.border),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                  child: _footer(context, p),
+                ),
               ],
             ),
           ),
@@ -64,16 +78,30 @@ class _ModernAsideState extends State<ModernAside> {
 
   // ---- Pestañas -----------------------------------------------------------
 
+  Widget _header(Cristal p) => Row(
+    children: [
+      Expanded(child: _tabs(p)),
+      if (scope.onToggleAside case final hide?) ...[
+        const SizedBox(width: 8),
+        IconButton(
+          tooltip:
+              'Ocultar panel (${scope.shortcuts.labelOf(ShortcutId.toggleAside)})',
+          onPressed: hide,
+          icon: ModernGlyph(ModernGlyphs.panel, color: p.text2),
+        ),
+      ],
+    ],
+  );
+
   Widget _tabs(Cristal p) {
     const names = ['Cola', 'Ahora suena', 'Letras'];
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(color: p.border),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(4),
+        padding: const EdgeInsets.all(5),
         child: Row(
           children: [
             for (var i = 0; i < names.length; i++)
@@ -85,12 +113,16 @@ class _ModernAsideState extends State<ModernAside> {
                   excludeSemantics: true,
                   child: Material(
                     color: Colors.transparent,
-                    borderRadius: BorderRadius.circular(12),
+                    shape: StadiumBorder(
+                      side: _tab == i
+                          ? BorderSide(color: p.accent)
+                          : BorderSide.none,
+                    ),
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
+                      customBorder: const StadiumBorder(),
                       onTap: () => setState(() => _tab = i),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 40),
+                      child: SizedBox(
+                        height: 36,
                         child: Center(
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -100,9 +132,8 @@ class _ModernAsideState extends State<ModernAside> {
                                 names[i],
                                 maxLines: 1,
                                 style: Cristal.ui(
-                                  13.5,
-                                  weight: 600,
-                                  color: _tab == i ? p.text : p.text2,
+                                  14,
+                                  color: _tab == i ? p.accentStrong : p.text2,
                                 ),
                               ),
                             ),
@@ -148,56 +179,51 @@ class _ModernAsideState extends State<ModernAside> {
         : null;
     final start = c.queueIndex < 0 ? 0 : c.queueIndex + 1;
     final upcoming = c.queue.skip(start).toList();
-    final count = shared?.length ?? upcoming.length;
     final current = c.currentTrack;
+    Widget caption(String text, EdgeInsets padding) => Padding(
+      padding: padding,
+      child: Text(text, style: Cristal.ui(13, weight: 500, color: p.text2)),
+    );
+    final empty = Center(
+      child: Text(
+        'La cola está vacía',
+        style: Cristal.ui(14, weight: 500, color: p.text3),
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Row(
-            children: [
-              Expanded(child: ModernLabel('A continuación · $count')),
-              if (shared == null && upcoming.isNotEmpty)
-                TextButton(
-                  onPressed: () => unawaited(_clear()),
-                  style: TextButton.styleFrom(
-                    foregroundColor: p.accent,
-                    minimumSize: const Size(48, 40),
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    textStyle: Cristal.ui(13, weight: 600),
-                  ),
-                  child: const Text('Vaciar'),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 4),
-        if (shared == null && current != null)
+        if (shared == null && current != null) ...[
+          caption('Sonando', const EdgeInsets.fromLTRB(8, 4, 8, 8)),
           _Row(
             track: current,
             current: true,
             onTap: () => c.playQueueAt(c.queueIndex),
           ),
+        ],
+        caption('Después, y por qué', const EdgeInsets.fromLTRB(8, 14, 8, 8)),
         Expanded(
           child: shared != null
               ? _sharedList(shared, p)
               : upcoming.isEmpty
-              ? Center(
-                  child: Text(
-                    'La cola está vacía',
-                    style: Cristal.ui(14, weight: 500, color: p.text3),
-                  ),
-                )
+              ? empty
               : ReorderableListView.builder(
                   buildDefaultDragHandles: false,
                   padding: EdgeInsets.zero,
                   itemCount: upcoming.length,
                   onReorder: (oldIndex, newIndex) =>
                       c.reorderQueue(start + oldIndex, start + newIndex),
+                  footer: c.personalDjActive
+                      ? caption(
+                          'El DJ sigue sumando cuando se acaba: la cola '
+                          'nunca termina.',
+                          const EdgeInsets.fromLTRB(8, 12, 8, 0),
+                        )
+                      : null,
                   itemBuilder: (context, index) {
                     final queueIndex = start + index;
                     final track = upcoming[index];
+                    final reason = c.personalDjReasons[track.id];
                     return ReorderableDragStartListener(
                       key: ValueKey('$queueIndex:${track.id}'),
                       index: index,
@@ -209,9 +235,15 @@ class _ModernAsideState extends State<ModernAside> {
                             label: 'Quitar de la cola',
                             run: () => c.removeFromQueue(queueIndex),
                           ),
+                          (label: 'Vaciar la cola', run: _clearUpcoming),
                         ],
                         builder: (context, _) => _Row(
                           track: track,
+                          subtitle: reason == null || reason.isEmpty
+                              ? null
+                              : '${track.artist}, '
+                                    '${reason[0].toLowerCase()}'
+                                    '${reason.substring(1)}',
                           onTap: () => c.playQueueAt(queueIndex),
                         ),
                       ),
@@ -221,6 +253,13 @@ class _ModernAsideState extends State<ModernAside> {
         ),
       ],
     );
+  }
+
+  /// Drops every upcoming track and keeps the one playing.
+  Future<void> _clearUpcoming() async {
+    for (var i = c.queue.length - 1; i > c.queueIndex; i--) {
+      await c.removeFromQueue(i);
+    }
   }
 
   Widget _sharedList(List<JamQueueEntry> entries, Cristal p) {
@@ -250,12 +289,6 @@ class _ModernAsideState extends State<ModernAside> {
           ),
       ],
     );
-  }
-
-  Future<void> _clear() async {
-    for (var i = c.queue.length - 1; i > c.queueIndex; i--) {
-      await c.removeFromQueue(i);
-    }
   }
 
   // ---- Ahora suena --------------------------------------------------------
@@ -326,44 +359,33 @@ class _ModernAsideState extends State<ModernAside> {
     final jam = scope.jam;
     final live = scope.jamOn && jam != null;
     final left = c.sleepRemaining;
-    return ModernGlass(
-      radius: 16,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _FooterRow(
-            icon: Icons.groups_outlined,
-            label: live
-                ? 'Jam · ${jam.peopleCount} ${jam.peopleCount == 1 ? 'conectado' : 'conectados'}'
-                : 'Iniciar Jam',
+    return Row(
+      children: [
+        Expanded(
+          child: _FooterButton(
+            glyph: ModernGlyphs.jam,
+            label: live ? 'Jam · ${jam.peopleCount}' : 'Iniciar Jam',
             tooltip: live ? 'Abrir la Jam' : 'Iniciar una Jam',
             onTap: live ? scope.onOpenJamPanel : scope.onStartJam,
-            trailing: live ? const ModernSignalChip(label: 'EN VIVO') : null,
           ),
-          _FooterRow(
-            icon: Icons.bedtime_outlined,
-            label: 'Temporizador de sueño',
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _FooterButton(
+            glyph: ModernGlyphs.moon,
+            label:
+                'Sueño: ${left == null ? 'apagado' : modernSleepClock(left)}',
             tooltip: 'Temporizador de sueño',
             onTap: () => showModernSleepSheet(context, c),
-            trailing: Text(
-              left == null ? 'Apagado' : modernSleepClock(left),
-              style: Cristal.mono(
-                left == null ? 12 : 13,
-                weight: 600,
-                color: left == null ? p.text3 : p.text,
-                tracking: .04,
-              ),
-            ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-/// Fila de la cola: portada 40 r8, título, artista y duración mono. La actual
-/// va teñida de acento al 14 % con el título en acento.
+/// Fila de la cola del tablero: portada 44 r8, título, artista (y motivo) y
+/// duración mono. La actual lleva borde de acento.
 class _Row extends StatelessWidget {
   const _Row({
     required this.track,
@@ -382,63 +404,66 @@ class _Row extends StatelessWidget {
     final p = Cristal.of(context);
     final duration = track.duration;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.only(bottom: 4),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: current ? BorderSide(color: p.accent) : BorderSide.none,
+        ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(8),
           onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 56),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              child: Row(
-                children: [
-                  Artwork(
-                    track: track,
-                    size: 40,
-                    radius: 8,
-                    artworkContext: ArtworkContext.thumbnailCompact,
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Row(
+              children: [
+                Artwork(
+                  track: track,
+                  size: 44,
+                  radius: 8,
+                  artworkContext: ArtworkContext.thumbnailCompact,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        track.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Cristal.ui(
+                          15,
+                          weight: 700,
+                          color: current ? p.accentStrong : p.text,
+                          height: 1.2,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle ?? track.artist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Cristal.ui(
+                          13,
+                          weight: 500,
+                          color: p.text2,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
                   ),
+                ),
+                if (duration > Duration.zero) ...[
                   const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          track.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Cristal.ui(
-                            14,
-                            weight: 700,
-                            color: current ? p.accent : p.text,
-                          ),
-                        ),
-                        Text(
-                          subtitle ?? track.artist,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Cristal.ui(12.5, weight: 500, color: p.text2),
-                        ),
-                      ],
-                    ),
+                  Text(
+                    '${duration.inMinutes}:${(duration.inSeconds % 60).toString().padLeft(2, '0')}',
+                    style: Cristal.mono(12, color: p.text2, tracking: 0),
                   ),
-                  if (current) ...[
-                    const SizedBox(width: 8),
-                    Icon(Icons.play_arrow_rounded, size: 18, color: p.accent),
-                  ],
-                  if (duration > Duration.zero) ...[
-                    const SizedBox(width: 8),
-                    Text(
-                      '${duration.inMinutes}:${(duration.inSeconds % 60).toString().padLeft(2, '0')}',
-                      style: Cristal.mono(12, color: p.text3, tracking: .02),
-                    ),
-                  ],
                 ],
-              ),
+              ],
             ),
           ),
         ),
@@ -447,45 +472,86 @@ class _Row extends StatelessWidget {
   }
 }
 
-class _FooterRow extends StatelessWidget {
-  const _FooterRow({
-    required this.icon,
+class _FooterButton extends StatelessWidget {
+  const _FooterButton({
+    required this.glyph,
     required this.label,
     required this.tooltip,
     required this.onTap,
-    this.trailing,
   });
 
-  final IconData icon;
+  final ModernGlyphData glyph;
   final String label, tooltip;
   final VoidCallback onTap;
-  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     final p = Cristal.of(context);
     return Tooltip(
       message: tooltip,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+      child: Material(
+        color: Colors.transparent,
+        shape: StadiumBorder(side: BorderSide(color: p.border)),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            height: 44,
             child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 18, color: p.text2),
-                const SizedBox(width: 10),
-                Expanded(
+                ModernGlyph(glyph, size: 18, color: p.text),
+                const SizedBox(width: 8),
+                Flexible(
                   child: Text(
                     label,
-                    maxLines: 2,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Cristal.ui(13.5, weight: 500, color: p.text2),
+                    style: Cristal.ui(15, weight: 700, color: p.text),
                   ),
                 ),
-                if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// «Mostrar panel»: brings the hidden right panel back.
+class ModernAsideReveal extends StatelessWidget {
+  const ModernAsideReveal({
+    super.key,
+    required this.onTap,
+    required this.shortcut,
+  });
+
+  final VoidCallback onTap;
+  final String shortcut;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Cristal.of(context);
+    return Tooltip(
+      message: 'Mostrar panel ($shortcut)',
+      child: Material(
+        color: Colors.transparent,
+        shape: StadiumBorder(side: BorderSide(color: p.border)),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ModernGlyph(ModernGlyphs.panel, size: 18, color: p.text),
+                const SizedBox(width: 8),
+                Text(
+                  'Mostrar panel',
+                  style: Cristal.ui(15, weight: 700, color: p.text),
+                ),
               ],
             ),
           ),

@@ -50,7 +50,14 @@ jobs:
 
       - name: Compilar Windows
         id: windows_build
-        run: flutter build windows --release --no-pub --dart-define=AURORA_SUPABASE_URL=${{ secrets.AURORA_SUPABASE_URL }} --dart-define=AURORA_SUPABASE_ANON_KEY=${{ secrets.AURORA_SUPABASE_ANON_KEY }} --dart-define=AURORA_LASTFM_API_KEY=${{ secrets.AURORA_LASTFM_API_KEY }} --dart-define=AURORA_LASTFM_SECRET=${{ secrets.AURORA_LASTFM_SECRET }} --dart-define=AURORA_DISCORD_CLIENT_ID=${{ secrets.AURORA_DISCORD_CLIENT_ID }}
+        shell: pwsh
+        env:
+          AURORA_CLOUD_URL: ${{ secrets.AURORA_CLOUD_URL }}
+          AURORA_DISCORD_CLIENT_ID: ${{ secrets.AURORA_DISCORD_CLIENT_ID }}
+        run: >-
+          flutter build windows --release --no-pub
+          "--dart-define=AURORA_CLOUD_URL=$env:AURORA_CLOUD_URL"
+          "--dart-define=AURORA_DISCORD_CLIENT_ID=$env:AURORA_DISCORD_CLIENT_ID"
 
       - name: Diagnosticar instalación de CMake en Windows
         if: failure() && steps.windows_build.outcome == 'failure'

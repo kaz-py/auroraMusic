@@ -16,13 +16,12 @@ import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/core/source_backend.dart';
 import 'package:aurora_music/core/window_controls.dart';
 import 'package:aurora_music/features/library/application/follow_providers.dart';
+import 'package:aurora_music/features/dj/application/home_recommendations_provider.dart';
 import 'package:aurora_music/features/friends/application/friends_providers.dart';
-import 'package:aurora_music/features/friends/application/friends_service.dart';
 import 'package:aurora_music/features/jam/application/jam_controller.dart';
 import 'package:aurora_music/features/jam/application/jam_protocol.dart';
 import 'package:aurora_music/features/lyrics/application/lyrics_auto_sync.dart';
 import 'package:aurora_music/features/lyrics/application/lyrics_service.dart';
-import 'package:aurora_music/features/notifications/application/system_notifier.dart';
 import 'package:aurora_music/features/remote/application/aurora_remote_actions.dart';
 import 'package:aurora_music/features/remote/application/remote_control_service.dart';
 import 'package:aurora_music/features/shortcuts/presentation/shortcut_host.dart';
@@ -34,6 +33,7 @@ import 'package:aurora_music/features/jam/presentation/jam_flows.dart';
 import 'package:aurora_music/features/playback/presentation/mini_player/mini_player_host.dart';
 import 'package:aurora_music/features/playback/presentation/mini_window.dart';
 import 'package:aurora_music/features/account/presentation/profile_menu.dart';
+import 'package:aurora_music/features/account/presentation/listen_claim.dart';
 import 'package:aurora_music/shared/theme/aurora_tokens.dart';
 import 'package:aurora_music/features/shell/presentation/panel_visibility.dart';
 import 'package:aurora_music/features/shell/presentation/shell_chrome.dart';
@@ -145,6 +145,7 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
   bool _foreground = true;
   bool _analysisEnabled = false;
   late final UpdateController _updates;
+  late final ListenClaim _listenClaim;
 
   @override
   void initState() {
@@ -156,6 +157,7 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
     _panels = ShellPanels(ref.read(controllerProvider).preferences)
       ..addListener(_panelsChanged);
     _audio = ref.read(controllerProvider).audio;
+    _listenClaim = ListenClaim(context, ref.read(controllerProvider));
     _updates = UpdateController(ref.read(controllerProvider).preferences)
       ..start();
     WindowControls.install();
@@ -192,22 +194,13 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
     _listenForJamLinks();
     _startFollow();
     _startSpotifyMatching();
-    _notifier.onTap = _openFriends;
-    _friendsSub = ref
-        .read(friendsServiceProvider)
-        .notices
-        .listen(_friendsNotice);
   }
-
-  StreamSubscription<FriendsNotice>? _friendsSub;
 
   /// Requests + unheard songs, for the «Friends» badge.
   int get _friendsBadge {
     final f = ref.watch(friendsServiceProvider);
     return f.unseenCount + f.incoming.length;
   }
-
-  final _notifier = SystemNotifier();
 
   /// Matches pending Spotify songs with YouTube.
   AppController? _spotifyMatchController;
@@ -228,26 +221,6 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
       );
     };
     unawaited(c.autoMatchSpotify());
-  }
-
-  void _openFriends(String? peerId) {
-    unawaited(WindowControls.invoke('showWindow'));
-    _friendsChat.value = peerId == null || peerId.isEmpty ? null : peerId;
-    _navigate(14);
-  }
-
-  Future<void> _friendsNotice(FriendsNotice n) async {
-    if (!mounted) return;
-    // With the app in view the internal bar is enough; otherwise, system
-    // notification.
-    if (!_foreground && await _notifier.showFriend(n)) return;
-    if (!mounted) return;
-    showUndoSnackBar(
-      ScaffoldMessenger.maybeOf(context),
-      Text(friendsNoticeMessage(n)),
-      label: 'Ver',
-      onAction: () => _openFriends(n.peerId),
-    );
   }
 
   /// Loads followed artists and looks for news (at most every ~12 h).
@@ -341,11 +314,11 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _listenClaim.dispose();
     _panels
       ..removeListener(_panelsChanged)
       ..dispose();
     _spotifyMatchController?.onSpotifyMatchFinished = null;
-    _friendsSub?.cancel();
     _desktop.dispose();
     _duvet.dispose();
     _memory.dispose();
@@ -551,6 +524,7 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
                       miniPlayer: (placement) =>
                           _miniPlayer(c, rail, placement),
                       sidebarCollapsed: _panels.sidebarCollapsed,
+                      onToggleAside: () => _panels.toggle(PanelSide.right),
                     ),
             contentBuilder: (context, chrome, scope) {
               _chrome = chrome;
@@ -612,6 +586,7 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
     onJamCreated: _jamCreated,
     friendsChat: _friendsChat,
     follow: ref.read(followServiceProvider),
+    suggestions: ref.read(homeRecommendationsProvider),
     search: _search,
     searchFocus: _searchFocus,
     spotifySearch: _spotifySearch,
@@ -729,6 +704,7 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
     onTogglePlay: () => _togglePlay(c),
     onOpenQueue: () => _navigate(5),
     onOpenLyrics: () => _navigate(6),
+    onOpenJam: () => _navigate(9),
     onOpenMini: WindowControls.supported
         ? () => unawaited(_setMiniWindow(true))
         : null,

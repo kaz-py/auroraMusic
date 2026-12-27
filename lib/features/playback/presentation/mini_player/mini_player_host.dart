@@ -70,6 +70,7 @@ class MiniPlayerHost extends StatelessWidget {
     this.onOpenQueue,
     this.onOpenLyrics,
     this.onOpenMini,
+    this.onOpenJam,
     this.mute,
     this.themes = miniPlayerThemes,
     this.suppressFor,
@@ -98,6 +99,9 @@ class MiniPlayerHost extends StatelessWidget {
   /// Modo mini (ventana compacta, solo Windows): entrada del menú de la
   /// canción. `null`: no hay ventana que reducir.
   final VoidCallback? onOpenMini;
+
+  /// Jam page (section 9).
+  final VoidCallback? onOpenJam;
 
   /// Memoria de silencio compartida con el atajo del shell.
   final MuteMemory? mute;
@@ -220,6 +224,7 @@ class MiniPlayerHost extends StatelessWidget {
     openMini: onOpenMini,
     openMenu: openMenu,
     openEqualizer: equalizerOpener(context, c),
+    openJam: onOpenJam,
   );
 }
 

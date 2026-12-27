@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:aurora_music/features/library/presentation/artists_page_data.dart';
 import 'package:aurora_music/features/library/presentation/artists_theme.dart';
+import 'package:aurora_music/shared/theme/aurora_tokens.dart';
 
 import 'theme_hooks_helpers.dart';
 
@@ -19,5 +20,6 @@ void main() {
     artistsThemes,
     (theme, context, buildDefault) =>
         theme.buildPage(context, _Data(buildDefault)),
+    redesigned: {AuroraThemeKind.modern},
   );
 }

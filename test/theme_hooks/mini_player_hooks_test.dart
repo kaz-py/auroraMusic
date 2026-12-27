@@ -106,11 +106,11 @@ void main() {
     });
   });
 
-  test('no theme chrome suppresses the mini player yet', () {
+  test('only Modern suppresses the mini player (in Studio)', () {
     for (final kind in AuroraThemeKind.values) {
       expect(
         shellChromeFor(kind).miniPlayerSuppressor,
-        isNull,
+        kind == AuroraThemeKind.modern ? isNotNull : isNull,
         reason: '$kind',
       );
     }

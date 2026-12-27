@@ -5,6 +5,7 @@ import 'package:aurora_music/features/jam/application/jam_models.dart';
 import 'package:aurora_music/features/jam/application/jam_service.dart';
 import 'package:aurora_music/features/jam/data/transport/jam_hub.dart';
 import 'package:aurora_music/features/jam/data/transport/jam_transport.dart';
+import 'package:aurora_music/features/jam/data/transport/webrtc_jam_channel.dart';
 
 /// Name of this platform as announced to the online transport.
 String remoteDeviceName() => Platform.isAndroid
@@ -70,6 +71,18 @@ extension JamServiceRemote on JamService {
 
   Future<void> startRemoteHub(JamTransport transport, JamRoomInfo room) async {
     final channel = transport.openChannel(room.code, asHost: true);
+    if (channel is WebRtcJamChannel) {
+      rules = rules.copyWith(maxGuests: rules.maxGuests.clamp(1, 14));
+      channel.onAuthority = (previous, host, present) {
+        if (disposed || !isHost || host != uid || this.hub?.channel != channel)
+          return;
+        rules = rules.copyWith(
+          open: channel.open,
+          maxGuests: channel.maxGuests,
+        );
+        notifyChanged();
+      };
+    }
     final hub = JamHubHost(channel, hostUid: uid);
     if (background) hub.pause();
     this.hub = hub;
@@ -110,7 +123,9 @@ extension JamServiceRemote on JamService {
           muted: row.muted,
           permissions: row.role == JamRole.coHost
               ? JamPermissions.all
-              : prior?.permissions ?? const JamPermissions(),
+              : prior?.role == JamRole.guest
+              ? prior!.permissions
+              : const JamPermissions(),
           listening: prior?.listening ?? true,
         ),
       ];

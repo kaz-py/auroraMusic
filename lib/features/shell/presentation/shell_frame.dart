@@ -5,6 +5,7 @@ import 'package:aurora_music/features/shortcuts/application/shortcut_service.dar
 import 'package:aurora_music/shared/theme/aurora_tokens.dart';
 import 'package:aurora_music/features/updater/application/update_controller.dart';
 import 'package:aurora_music/features/updater/presentation/update_ui.dart';
+import 'package:aurora_music/features/playback/presentation/mini_player/floating_player_scope.dart';
 import 'package:aurora_music/features/playback/presentation/mini_player/mini_player_host.dart';
 import 'package:aurora_music/features/shell/presentation/panel_visibility.dart';
 import 'package:aurora_music/features/shell/presentation/shell_chrome.dart';
@@ -71,74 +72,117 @@ class ShellFrame extends StatelessWidget {
           context,
           scope,
           SafeArea(
-            child: Column(
-              children: [
-                ?topBar,
+            child: () {
+              final leading = <Widget>[
+                if (sidebar != null)
+                  AnimatedSize(
+                    duration: motion,
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.centerLeft,
+                    child: sidebar,
+                  ),
+                if (sidebarSeam)
+                  PanelSeam(
+                    side: PanelSide.left,
+                    open: !panels.sidebarCollapsed,
+                    shortcutLabel: scope.shortcuts.labelOf(
+                      ShortcutId.toggleSidebar,
+                    ),
+                    onToggle: () => panels.toggle(PanelSide.left),
+                  ),
+              ];
+              final pages = <Widget>[
                 Expanded(
-                  child: Row(
+                  child: Column(
                     children: [
-                      if (sidebar != null)
-                        AnimatedSize(
-                          duration: motion,
-                          curve: Curves.easeOutCubic,
-                          alignment: Alignment.centerLeft,
-                          child: sidebar,
-                        ),
-                      if (sidebarSeam)
-                        PanelSeam(
-                          side: PanelSide.left,
-                          open: !panels.sidebarCollapsed,
-                          shortcutLabel: scope.shortcuts.labelOf(
-                            ShortcutId.toggleSidebar,
-                          ),
-                          onToggle: () => panels.toggle(PanelSide.left),
-                        ),
-                      Expanded(
-                        child: Column(
-                          children: [
-                            ?header,
-                            if (!c.ready || c.busy)
-                              const LinearProgressIndicator(minHeight: 2),
-                            if (c.error != null)
-                              chrome.errorBanner(context, scope),
-                            UpdateBanner(
-                              controller: updates,
-                              isPlaying: () => c.audio.isPlaying,
-                            ),
-                            Expanded(
-                              child: chrome.contentFrame(
-                                context,
-                                scope,
-                                content,
-                              ),
-                            ),
-                          ],
-                        ),
+                      ?header,
+                      if (!c.ready || c.busy)
+                        const LinearProgressIndicator(minHeight: 2),
+                      if (c.error != null) chrome.errorBanner(context, scope),
+                      UpdateBanner(
+                        controller: updates,
+                        isPlaying: () => c.audio.isPlaying,
                       ),
-                      if (aside != null) ...[
-                        PanelSeam(
-                          side: PanelSide.right,
-                          open: !panels.asideHidden,
-                          shortcutLabel: scope.shortcuts.labelOf(
-                            ShortcutId.toggleAside,
-                          ),
-                          onToggle: () => panels.toggle(PanelSide.right),
-                        ),
-                        AnimatedSize(
-                          duration: motion,
-                          curve: Curves.easeOutCubic,
-                          alignment: Alignment.centerLeft,
-                          child: panels.asideHidden
-                              ? const SizedBox(width: 0)
-                              : aside,
-                        ),
-                      ],
+                      Expanded(
+                        child: aside != null && panels.asideHidden
+                            ? _withReveal(context, chrome, scope, content)
+                            : chrome.contentFrame(context, scope, content),
+                      ),
                     ],
                   ),
                 ),
-                miniPlayerBuilder(rail, MiniPlayerPlacement.body),
-              ],
-            ),
+                if (aside != null) ...[
+                  if (chrome.asideSeam)
+                    PanelSeam(
+                      side: PanelSide.right,
+                      open: !panels.asideHidden,
+                      shortcutLabel: scope.shortcuts.labelOf(
+                        ShortcutId.toggleAside,
+                      ),
+                      onToggle: () => panels.toggle(PanelSide.right),
+                    ),
+                  AnimatedSize(
+                    duration: motion,
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.centerLeft,
+                    child: panels.asideHidden
+                        ? const SizedBox(width: 0)
+                        : aside,
+                  ),
+                ],
+              ];
+              final player = miniPlayerBuilder(rail, MiniPlayerPlacement.body);
+              final floating = chrome.playerOverContent(scope);
+              final fade = floating ? chrome.playerFade(context, scope) : null;
+              Widget stacked(Widget body) => floating
+                  ? Stack(
+                      children: [
+                        Positioned.fill(child: body),
+                        if (fade != null)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            child: IgnorePointer(child: fade),
+                          ),
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: FloatingPlayerScope(child: player),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      children: [
+                        Expanded(child: body),
+                        player,
+                      ],
+                    );
+              if (sidebar != null && chrome.topBarBesideSidebar) {
+                return Row(
+                  children: [
+                    ...leading,
+                    Expanded(
+                      child: Column(
+                        children: [
+                          ?topBar,
+                          Expanded(child: stacked(Row(children: pages))),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              }
+              return Column(
+                children: [
+                  ?topBar,
+                  Expanded(
+                    child: stacked(Row(children: [...leading, ...pages])),
+                  ),
+                ],
+              );
+            }(),
           ),
         ),
         bottomNavigationBar: rail
@@ -147,4 +191,22 @@ class ShellFrame extends StatelessWidget {
       );
     },
   );
+
+  /// Page with the theme's button that brings the hidden right panel back.
+  Widget _withReveal(
+    BuildContext context,
+    ShellChrome chrome,
+    ShellScope scope,
+    Widget content,
+  ) {
+    final page = chrome.contentFrame(context, scope, content);
+    final reveal = chrome.asideReveal(context, scope);
+    if (reveal == null) return page;
+    return Stack(
+      children: [
+        Positioned.fill(child: page),
+        Positioned(top: 24, right: 48, child: reveal),
+      ],
+    );
+  }
 }

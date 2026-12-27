@@ -44,7 +44,6 @@ class FriendsDefaultLayout extends StatelessWidget {
   }
 
   Widget _list(BuildContext context, FriendsService f) {
-    final searching = data.query.text.trim().length >= 3;
     return LayoutBuilder(
       builder: (context, box) => ListView(
         padding: EdgeInsets.all(
@@ -62,50 +61,16 @@ class FriendsDefaultLayout extends StatelessWidget {
               _chip(context, 0, 'Amigos'),
               _chip(context, 1, 'Solicitudes', f.incoming.length),
               _chip(context, 2, 'Chats', f.unseenCount),
+              IconButton(
+                tooltip: 'Actualizar',
+                onPressed: f.loading ? null : f.refresh,
+                icon: const Icon(Icons.refresh),
+              ),
             ],
           ),
           const SizedBox(height: 16),
-          if (data.tab == 0) ...[
-            TextField(
-              key: const ValueKey('friends-search'),
-              controller: data.query,
-              onChanged: data.onQuery,
-              maxLength: 32,
-              decoration: InputDecoration(
-                hintText: 'Buscar personas por nombre de usuario',
-                counterText: '',
-                prefixIcon: const Icon(Icons.person_search_outlined),
-                suffixIcon: data.query.text.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Borrar búsqueda',
-                        icon: const Icon(Icons.close),
-                        onPressed: () {
-                          data.query.clear();
-                          data.onQuery('');
-                        },
-                      ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            if (searching)
-              ..._searchResults(context, f)
-            else
-              ..._friendRows(context, f),
-          ] else if (data.tab == 1)
-            ..._requestRows(context, f)
-          else if (f.friends.isEmpty)
-            _empty(
-              context,
-              'Añade amigos para empezar a chatear.',
-              title: 'Sin chats',
-              icon: Icons.forum_outlined,
-            )
-          else
-            FriendChatList(
-              friends: f,
-              onOpen: (id) => data.openChat.value = id,
-            ),
+          if (f.loading) const LinearProgressIndicator(),
+          FriendsTabContent(data: data),
         ],
       ),
     );
@@ -128,6 +93,59 @@ class FriendsDefaultLayout extends StatelessWidget {
       selected: data.tab == i,
       label: Text(text),
       onSelected: (_) => select(),
+    );
+  }
+}
+
+class FriendsTabContent extends StatelessWidget {
+  const FriendsTabContent({super.key, required this.data});
+  final FriendsPageData data;
+  @override
+  Widget build(BuildContext context) {
+    final f = data.friends;
+    final searching = data.query.text.trim().length >= 3;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (data.tab == 0) ...[
+          TextField(
+            key: const ValueKey('friends-search'),
+            controller: data.query,
+            onChanged: data.onQuery,
+            maxLength: 32,
+            decoration: InputDecoration(
+              hintText: 'Buscar personas por nombre de usuario',
+              counterText: '',
+              prefixIcon: const Icon(Icons.person_search_outlined),
+              suffixIcon: data.query.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Borrar búsqueda',
+                      icon: const Icon(Icons.close),
+                      onPressed: () {
+                        data.query.clear();
+                        data.onQuery('');
+                      },
+                    ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (searching)
+            ..._searchResults(context, f)
+          else
+            ..._friendRows(context, f),
+        ] else if (data.tab == 1)
+          ..._requestRows(context, f)
+        else if (f.friends.isEmpty)
+          _empty(
+            context,
+            'Añade amigos para empezar a chatear.',
+            title: 'Sin chats',
+            icon: Icons.forum_outlined,
+          )
+        else
+          FriendChatList(friends: f, onOpen: (id) => data.openChat.value = id),
+      ],
     );
   }
 

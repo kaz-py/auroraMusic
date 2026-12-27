@@ -25,8 +25,8 @@ import 'package:aurora_music/features/account/application/account_wiring.dart';
 import 'package:aurora_music/features/playback/data/rust_music_audio.dart';
 import 'package:aurora_music/features/playback/data/android_music_audio.dart';
 import 'package:aurora_music/features/library/data/library_database.dart';
-import 'package:aurora_music/features/lastfm/application/lastfm_service.dart';
-import 'package:aurora_music/features/lastfm/data/lastfm_storage.dart';
+import 'package:aurora_music/features/fmtracker/application/fmtracker_service.dart';
+import 'package:aurora_music/features/fmtracker/data/fmtracker_storage.dart';
 import 'package:aurora_music/features/sources/data/yt_dlp_source.dart';
 import 'package:aurora_music/features/sources/data/innertube_source.dart';
 import 'package:aurora_music/features/playback/data/upstream_network.dart';
@@ -138,14 +138,14 @@ class _AuroraBootstrapState extends State<AuroraBootstrap> {
       preferences.remove,
     );
     // Opcional y apagado por defecto: sin interruptor ni sesión no hace nada.
-    final lastfm = LastfmService(
+    final fmtracker = FmTrackerService(
       preferences: preferences,
       tokenStore: SecureTokenStore(),
       queueStore: FileListenQueueStore(directory),
     );
-    await lastfm.init();
+    await fmtracker.init();
     final controller = AppController(
-      lastfm: lastfm,
+      fmtracker: fmtracker,
       audio: Platform.isAndroid ? AndroidMusicAudio() : RustMusicAudio.create(),
       source: InnerTubeSource(YtDlpSource(preferences)),
       database: database,

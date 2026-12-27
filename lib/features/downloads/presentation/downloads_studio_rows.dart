@@ -12,6 +12,7 @@ import 'package:aurora_music/shared/theme/modern_widgets.dart';
 import 'package:aurora_music/shared/theme/slush_theme.dart';
 import 'package:aurora_music/shared/theme/slush_widgets.dart';
 import 'package:aurora_music/shared/widgets/artwork.dart';
+import 'package:aurora_music/features/downloads/presentation/downloads_remove_dialog.dart';
 import 'package:aurora_music/features/downloads/presentation/downloads_studio_style.dart';
 import 'package:aurora_music/shared/widgets/studio_symbols.dart';
 
@@ -271,34 +272,10 @@ class DownloadJobCard extends StatelessWidget {
       IconButton(
         style: downloadIconStyle(context),
         tooltip: 'Eliminar archivo descargado',
-        onPressed: () => _delete(context),
+        onPressed: () => confirmRemoveDownload(context, controller, job),
         icon: const Icon(StudioSymbols.deleteOutline),
       ),
   ];
-
-  Future<void> _delete(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        title: const Text('Eliminar descarga'),
-        content: Text(
-          'Se eliminará el archivo descargado de «${job.track.title}». Tus favoritos y listas se conservarán. Si está reproduciéndose, se detendrá.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Eliminar archivo'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) await controller.removeDownload(job);
-  }
 }
 
 /// Wide table of downloads with per-file size.
@@ -444,32 +421,8 @@ class DownloadsTable extends StatelessWidget {
       IconButton(
         style: downloadIconStyle(context),
         tooltip: 'Eliminar archivo descargado',
-        onPressed: () => _delete(context, job),
+        onPressed: () => confirmRemoveDownload(context, controller, job),
         icon: const Icon(StudioSymbols.deleteOutline),
       ),
   ];
-
-  Future<void> _delete(BuildContext context, DownloadJob job) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        title: const Text('Eliminar descarga'),
-        content: Text(
-          'Se eliminará el archivo descargado de «${job.track.title}». Tus favoritos y listas se conservarán. Si está reproduciéndose, se detendrá.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Eliminar archivo'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) await controller.removeDownload(job);
-  }
 }

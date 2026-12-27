@@ -20,9 +20,11 @@ class DjDiscoveryPage extends StatefulWidget {
     super.key,
     required this.controller,
     required this.onSearch,
+    this.onOpenPlayer,
   });
   final AppController controller;
   final VoidCallback onSearch;
+  final VoidCallback? onOpenPlayer;
 
   @override
   State<DjDiscoveryPage> createState() => _DjDiscoveryPageState();
@@ -82,6 +84,7 @@ class _DjDiscoveryPageState extends State<DjDiscoveryPage> {
         DjDiscoveryPageData(
           controller: widget.controller,
           onSearch: widget.onSearch,
+          onOpenPlayer: widget.onOpenPlayer,
           discovery: _discovery,
           buildDefault: _buildDefault,
         ),

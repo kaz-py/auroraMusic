@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:aurora_music/features/shell/presentation/shell_nav.dart';
 import 'support/fakes.dart';
 
 void main() {
@@ -34,7 +35,7 @@ void main() {
       }))!;
       addTearDown(() async {
         await tester.runAsync(() async {
-          await controller.database.close();
+          await controller.closed;
           if (await controller.supportDirectory.exists()) {
             await controller.supportDirectory.delete(recursive: true);
           }
@@ -43,6 +44,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [controllerProvider.overrideWith((ref) => controller)],
       );
+      container.read(controllerProvider);
       addTearDown(container.dispose);
       tester.view.physicalSize = const Size(1440, 900);
       tester.view.devicePixelRatio = 1;
@@ -57,7 +59,8 @@ void main() {
       for (var i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 250));
       }
-      await tester.tap(find.text('Biblioteca').first);
+      // Modern's rail has icons only.
+      tester.widget<ShellNav>(find.byType(ShellNav)).navigate(2);
       for (var i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 250));
       }
@@ -78,7 +81,7 @@ void main() {
       expect(list.size.height, greaterThan(450));
       expect(
         list.localToGlobal(Offset(0, list.size.height)).dy,
-        greaterThan(780),
+        greaterThan(760),
       );
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());

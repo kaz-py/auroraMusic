@@ -1,4 +1,3 @@
-import 'package:aurora_music/shared/theme/aurora_tokens.dart';
 import 'package:aurora_music/features/jam/presentation/jam_page_data.dart';
 import 'package:aurora_music/features/jam/presentation/jam_theme.dart';
 import 'dart:io';
@@ -11,9 +10,9 @@ import 'package:aurora_music/features/jam/presentation/jam_qr.dart';
 import 'package:aurora_music/features/jam/presentation/jam_flows.dart';
 import 'package:aurora_music/features/jam/presentation/jam_scanner_dialog.dart';
 import 'package:aurora_music/features/jam/presentation/jam_session_panel.dart';
-import 'package:aurora_music/shared/theme/modern_theme.dart';
-import 'package:aurora_music/shared/theme/modern_widgets.dart';
+import 'package:aurora_music/shared/theme/aurora_tokens.dart';
 import 'package:aurora_music/shared/theme/slush_theme.dart';
+import 'package:aurora_music/features/jam/presentation/themes/modern/modern_jam_idle.dart';
 import 'package:aurora_music/features/jam/presentation/themes/slush/slush_jam_active.dart';
 import 'package:aurora_music/features/jam/presentation/themes/slush/slush_jam_idle.dart';
 
@@ -137,6 +136,7 @@ class _JamPageState extends State<JamPage> {
           controller: widget.controller,
           jam: widget.jam,
           buildDefault: _buildDefault,
+          openInvite: showJamInviteSheet,
         ),
       );
 
@@ -178,17 +178,21 @@ class _JamPageState extends State<JamPage> {
               ),
       );
     }
+    if (themeKindOf(context) == AuroraThemeKind.modern) {
+      return ModernJamIdle(
+        name: _name,
+        code: _code,
+        busy: busy,
+        message: message,
+        onStart: () =>
+            startJamFlow(context, jam, name: _participantName(host: true)),
+        onJoin: () => _join(_code.text),
+        onScan: _scan,
+        scanLabel: Platform.isAndroid ? 'Escanear QR' : 'Importar imagen QR',
+      );
+    }
     final header = <Widget>[
-      if (isModern(context)) ...[
-        const Align(alignment: Alignment.centerLeft, child: ModernBadge('Jam')),
-        const SizedBox(height: 12),
-        ModernHeadline(
-          before: active ? 'Una cola ' : 'Escuchen ',
-          emphasis: active ? 'compartida' : 'juntos',
-          size: 40,
-        ),
-      ] else
-        Text('Jam', style: Theme.of(context).textTheme.headlineLarge),
+      Text('Jam', style: Theme.of(context).textTheme.headlineLarge),
       const SizedBox(height: 8),
       Text(
         active

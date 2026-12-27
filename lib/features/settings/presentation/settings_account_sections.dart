@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/features/account/presentation/account_settings.dart';
 import 'package:aurora_music/core/feature_flags.dart';
 import 'package:aurora_music/features/discord/application/discord_presence.dart';
@@ -8,11 +9,16 @@ import 'package:aurora_music/features/account/presentation/profile_settings.dart
 import 'package:aurora_music/features/remote/presentation/remote_control_settings.dart';
 import 'package:aurora_music/features/updater/presentation/update_ui.dart';
 import 'package:aurora_music/features/voice/presentation/voice_settings.dart';
-import 'package:aurora_music/features/lastfm/presentation/lastfm_settings_panel.dart';
+import 'package:aurora_music/features/fmtracker/presentation/fmtracker_settings_panel.dart';
 import 'package:aurora_music/features/account/presentation/lan_sync_panel.dart';
 import 'package:aurora_music/features/account/presentation/profile_page.dart';
 import 'package:aurora_music/features/settings/presentation/settings_layout.dart';
 import 'package:aurora_music/features/settings/presentation/settings_context.dart';
+
+/// The account page, shared by the profile tile and by themes that show it
+/// inside Settings.
+Widget accountPage(AppController controller) =>
+    ProfilePage(controller: controller);
 
 /// Account tab: profile, account, online services, QR transfer, updates,
 SettingsSection profileSection(ShellSettingsContext ctx) {
@@ -27,14 +33,16 @@ SettingsSection profileSection(ShellSettingsContext ctx) {
         leading: const Icon(Icons.query_stats_rounded),
         title: const Text('Estadísticas de escucha'),
         subtitle: const Text('Canción, artista y género más escuchados'),
-        onTap: () => Navigator.of(ctx.context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => Scaffold(
-              appBar: AppBar(title: const Text('Perfil')),
-              body: ProfilePage(controller: c),
+        onTap:
+            ctx.onOpenAccount ??
+            () => Navigator.of(ctx.context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => Scaffold(
+                  appBar: AppBar(title: const Text('Perfil')),
+                  body: accountPage(c),
+                ),
+              ),
             ),
-          ),
-        ),
       ),
     ],
   );
@@ -72,14 +80,14 @@ SettingsSection updatesSection(ShellSettingsContext ctx) => SettingsSection(
   builder: () => [UpdateSettings(controller: ctx.updates)],
 );
 
-SettingsSection? lastfmSection(ShellSettingsContext ctx) {
-  final lastfm = ctx.controller.lastfm;
-  if (lastfm == null) return null;
+SettingsSection? fmtrackerSection(ShellSettingsContext ctx) {
+  final fmtracker = ctx.controller.fmtracker;
+  if (fmtracker == null) return null;
   return SettingsSection(
-    title: 'Last.fm',
+    title: 'FMTracker',
     subtitle: 'Opcional: historial y recomendaciones',
     tab: 3,
-    builder: () => [LastfmSettingsPanel(service: lastfm)],
+    builder: () => [FmTrackerSettingsPanel(service: fmtracker)],
   );
 }
 

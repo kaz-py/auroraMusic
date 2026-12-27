@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/core/source_backend.dart';
+import 'package:aurora_music/features/dj/application/home_recommendations.dart';
+import 'package:aurora_music/features/library/application/follow_service.dart';
 import 'package:aurora_music/features/dj/application/recommendations.dart';
 import 'package:aurora_music/features/library/domain/follow_models.dart';
 import 'package:aurora_music/shared/theme/aurora_tokens.dart';
@@ -34,6 +37,9 @@ class HomePageData {
     this.onLibrary,
     this.onDjPage,
     this.onProfile,
+    this.suggestions,
+    this.follow,
+    this.onOpenEntry,
   });
   final AppController controller;
   final VoidCallback onSearch, onDownloads, onLikes;
@@ -49,6 +55,12 @@ class HomePageData {
   final List<Track> recommendedTracks;
   final bool personalized;
   final List<FollowedArtist> followed;
+
+  /// Taste and YouTube recommendations, followed artists (new releases) and
+  /// the way to open an album; null when the shell does not provide them.
+  final HomeRecommendations? suggestions;
+  final FollowService? follow;
+  final ValueChanged<SearchEntry>? onOpenEntry;
 
   /// Tarjeta de un artista seguido (el tema la pinta vía [HomeGroupCard]).
   Widget followedCard(FollowedArtist a) {

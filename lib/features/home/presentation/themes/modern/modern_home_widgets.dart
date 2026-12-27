@@ -233,6 +233,63 @@ class ModernHomeTile extends StatelessWidget {
   }
 }
 
+/// Square cover with title and one line below, as in «Tus listas».
+class ModernHomeSquareTile extends StatelessWidget {
+  const ModernHomeSquareTile({
+    super.key,
+    required this.side,
+    required this.title,
+    required this.meta,
+    required this.onTap,
+    required this.cover,
+    this.tooltip,
+  });
+
+  final double side;
+  final String title, meta;
+  final String? tooltip;
+  final VoidCallback onTap;
+  final Widget cover;
+
+  @override
+  Widget build(BuildContext context) {
+    final cr = Cristal.of(context);
+    return SizedBox(
+      width: side,
+      child: Tooltip(
+        message: tooltip ?? title,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: SizedBox.square(dimension: side, child: cover),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Cristal.ui(15, weight: 700, color: cr.text, height: 1.2),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                meta,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Cristal.ui(13, weight: 500, color: cr.text2),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Ecualizador de barras del DJ: se mueve solo con [active] y sin
 /// «reducir movimiento»; si no, queda quieto.
 class ModernHomeEq extends StatefulWidget {

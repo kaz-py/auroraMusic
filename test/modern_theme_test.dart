@@ -190,7 +190,7 @@ void main() {
         ))!;
         addTearDown(() async {
           await tester.runAsync(() async {
-            await controller.database.close();
+            await controller.closed;
             if (await controller.supportDirectory.exists()) {
               await controller.supportDirectory.delete(recursive: true);
             }
@@ -199,6 +199,7 @@ void main() {
         final container = ProviderContainer(
           overrides: [controllerProvider.overrideWith((ref) => controller)],
         );
+        container.read(controllerProvider);
         addTearDown(container.dispose);
         for (final size in [const Size(1440, 900), const Size(390, 800)]) {
           tester.view.physicalSize = size;

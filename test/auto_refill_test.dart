@@ -82,6 +82,21 @@ void main() {
     }
   });
 
+  test('a short library is not padded with songs already played', () async {
+    final audio = FakeAudio();
+    final app = await createTestController(
+      tracks: library.take(3).toList(),
+      audio: audio,
+      preferences: {'autoRefill': true},
+    );
+    addTearDown(() => closeTestController(app));
+    await app.playTrack(library.first, context: [library.first]);
+    await eventually(() => app.queue.length >= 3);
+    final ids = app.queue.map((track) => track.id).toList();
+    expect(ids, hasLength(3));
+    expect(ids.toSet(), hasLength(3));
+  });
+
   test('repeat-one no rellena', () async {
     final app = await make();
     app.cycleRepeat();

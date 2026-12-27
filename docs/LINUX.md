@@ -12,7 +12,7 @@ curl -fsSL https://raw.githubusercontent.com/kaz-py/auroraMusic/rust-migration/s
 Ejecútalo con tu usuario, sin `sudo`. El script:
 
 1. Instala las bibliotecas que falten con apt, dnf, pacman o zypper: GTK 3, libsecret,
-   ALSA, EGL y GLES. Pide la contraseña de `sudo` solo para eso. Si el escritorio usa
+   ALSA, libpulse, EGL y GLES. Pide la contraseña de `sudo` solo para eso. Si el escritorio usa
    PipeWire o PulseAudio, añade también el puente de ALSA para que se oiga el audio.
 2. Descarga la versión más reciente que tenga paquete de Linux (las beta incluidas) y
    comprueba su SHA-256 con el `checksums.txt` del release.
@@ -45,6 +45,16 @@ sudo apt install ./aurora-music_<versión>_amd64.deb
 apt instala las dependencias. La app queda en `/opt/aurora-music`, se abre con
 `aurora-music` y aparece en el menú de aplicaciones.
 
+### AppImage (sin instalar Aurora)
+
+```bash
+chmod +x Aurora-<versión>-linux-x64.AppImage
+./Aurora-<versión>-linux-x64.AppImage
+```
+
+Necesita las mismas bibliotecas de escritorio que el `.tar.gz` y `yt-dlp`.
+Si tu distribución no tiene FUSE, ejecútalo con `--appimage-extract-and-run`.
+
 ### Archivo tar.gz con install.sh (cualquier distribución)
 
 ```bash
@@ -62,7 +72,7 @@ Para desinstalar, ver «Desinstalar».
 Bibliotecas del sistema que necesita la app (Debian y Ubuntu):
 
 ```bash
-sudo apt-get install libgtk-3-0 libsecret-1-0 libasound2 libegl1 libgles2 libegl-mesa0
+sudo apt-get install libgtk-3-0 libsecret-1-0 libasound2 libpulse0 libegl1 libgles2 libegl-mesa0
 ```
 
 En Ubuntu 24.04, los paquetes se llaman `libasound2t64` y `libgtk-3-0t64`. Flutter
@@ -122,22 +132,26 @@ usa `--purge` con el comando de `curl` de arriba.
 ## Compilar desde el código
 
 ```bash
-sudo apt-get install clang cmake ninja-build pkg-config lld libgtk-3-dev liblzma-dev \
-  libstdc++-12-dev libsecret-1-dev libasound2-dev
+sudo apt-get install clang llvm cmake ninja-build pkg-config lld libgtk-3-dev \
+  liblzma-dev libstdc++-12-dev libsecret-1-dev libasound2-dev libclang-dev libpulse-dev
 flutter pub get
 flutter build linux --release
 bash scripts/linux/check_bundle.sh build/linux/x64/release/bundle
 ```
 
+Para distribuir el paquete x64, compila en Ubuntu 22.04 y valida el resultado
+con `check_bundle.sh <bundle_dir> --jammy`. Una distribución optimizada para
+x86-64-v4 puede añadir ese requisito desde sus objetos de arranque, incluso si
+el código de Aurora se compila para x86-64 básico.
+
 El resultado queda en `build/linux/x64/release/bundle/`. Usa Flutter 3.38.8, la misma
 versión que la CI.
 
-Las cuentas, la Jam en línea, Last.fm y Discord necesitan claves al compilar. Guárdalas
+Las cuentas, la Jam en línea y Discord necesitan claves al compilar. Guárdalas
 en un archivo JSON fuera del repositorio y pásalo con
 `--dart-define-from-file=<archivo>`. La cuenta y los servicios en línea usan un Worker
 propio en Cloudflare con Discord OAuth (ver `docs/cloud.md`): define
-`AURORA_CLOUD_URL` y `AURORA_DISCORD_CLIENT_ID`, más
-`AURORA_LASTFM_API_KEY`/`AURORA_LASTFM_SECRET` para Last.fm. Nunca subas ese archivo a
+`AURORA_CLOUD_URL` y `AURORA_DISCORD_CLIENT_ID`. Nunca subas ese archivo a
 Git.
 
 ## Requisitos
@@ -145,7 +159,7 @@ Git.
 - **Descargas**: usan `yt-dlp` del sistema (`sudo apt-get install yt-dlp`), o la
   carpeta que elijas en Ajustes. No hace falta ffmpeg: el audio se guarda tal como
   lo sirve YouTube (Opus o M4A) y la reproducción es nativa (Rust).
-- **Llavero del sistema**: la sesión de tu cuenta y la de Last.fm se guardan con
+- **Llavero del sistema**: la sesión de tu cuenta y la de FMTracker se guardan con
   libsecret. Necesitas un llavero activo, como GNOME Keyring o KWallet.
 - **Selector de archivos**: los diálogos para importar música y elegir carpetas usan
   `xdg-desktop-portal` (por ejemplo, `xdg-desktop-portal-gtk`).
@@ -164,7 +178,7 @@ Funciona igual que en Windows:
 - Biblioteca y descargas.
 - Cuenta y sincronización.
 - Amigos.
-- Last.fm.
+- FMTracker.
 - Jam.
 - La bandeja del sistema y cerrar a la bandeja (ver «Bandeja y ventana»).
 - Controles multimedia por MPRIS en el bus de sesión. El escritorio puede mostrar
@@ -201,6 +215,9 @@ Clic central (en las barras que lo admiten): reproducir o pausar.
 - Solo hay una instancia: abrir Aurora otra vez (desde el menú o con `aurora-music`)
   muestra la ventana que ya estaba, aunque esté en la bandeja. Con
   `AURORA_MULTI_INSTANCE=1` se puede abrir otra (útil para pruebas).
+  `flutter run -d linux` en modo debug usa un identificador y un perfil
+  distintos de la versión instalada. Si ya hay una instancia debug activa,
+  detén esa sesión antes de volver a lanzarla.
 - Con la ventana oculta la app no dibuja nada: en pausa no gasta CPU y sonando solo
   gasta lo del audio.
 

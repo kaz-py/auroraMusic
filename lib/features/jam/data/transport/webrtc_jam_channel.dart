@@ -62,14 +62,113 @@ class WebRtcJamChannel implements JamChannel {
   Stream<String> get chat => _chat.stream;
 
   /// Members the host has seen connect, used by [CloudJamTransport.members].
+  final _pending = <String, Completer<void>>{};
+  int _nextRequest = 0;
+  int _revision = -1;
+  String? authority;
+  bool open = true;
+  int maxGuests = 14;
+  final _roles = <String, ({JamRole role, bool muted})>{};
+  void Function(String? previous, String host, bool present)? onAuthority;
+
+  Future<void> request(
+    String type, {
+    String? to,
+    Map<String, Object?> fields = const {},
+  }) async {
+    if (_closed) throw JamRemoteException('network');
+    final id = 'r${++_nextRequest}';
+    final done = Completer<void>();
+    _pending[id] = done;
+    try {
+      await signaling.send(
+        JamSignal(
+          type: type,
+          from: '',
+          to: to,
+          data: {'requestId': id, ...fields},
+        ),
+      );
+      await done.future.timeout(
+        const Duration(seconds: 10),
+        onTimeout: () => throw JamRemoteException(
+          'network',
+          'El servidor no confirmó el cambio.',
+        ),
+      );
+    } finally {
+      _pending.remove(id);
+    }
+  }
+
+  void _rejectPending() {
+    for (final done in _pending.values) {
+      done.completeError(JamRemoteException('network'));
+    }
+    _pending.clear();
+  }
+
+  void _roomState(Object? data) {
+    if (data case {
+      'revision': int revision,
+      'hostId': String host,
+      'members': List rows,
+      'open': bool access,
+      'maxGuests': int limit,
+    }) {
+      if (revision <= _revision ||
+          !jamIdPattern.hasMatch(host) ||
+          limit < 1 ||
+          limit > 14 ||
+          rows.length > 15)
+        return;
+      final roles = <String, ({JamRole role, bool muted})>{};
+      for (final row in rows) {
+        if (row case {
+          'uid': String uid,
+          'muted': bool muted,
+          'coHost': bool coHost,
+        }) {
+          if (!jamIdPattern.hasMatch(uid) || roles.containsKey(uid)) return;
+          roles[uid] = (
+            role: uid == host
+                ? JamRole.host
+                : coHost
+                ? JamRole.coHost
+                : JamRole.guest,
+            muted: muted,
+          );
+        } else {
+          return;
+        }
+      }
+      if (!roles.containsKey(selfId)) return;
+      final previous = authority;
+      _revision = revision;
+      authority = host;
+      open = access;
+      maxGuests = limit;
+      _roles
+        ..clear()
+        ..addAll(roles);
+      for (final uid in roles.keys) {
+        _joinedAt.putIfAbsent(uid, DateTime.now);
+      }
+      onAuthority?.call(previous, host, roles.containsKey(host));
+      if (!asHost && previous != null && previous != host && host != selfId) {
+        _fail('Cambió el anfitrión. Reconectando…');
+      }
+    }
+  }
+
   List<JamMemberRow> get members => [
-    for (final entry in _names.entries)
+    for (final uid in _revision < 0 ? _names.keys : _roles.keys)
       JamMemberRow(
-        uid: entry.key,
-        name: entry.value,
-        role: JamRole.guest,
-        muted: false,
-        joinedAt: _joinedAt[entry.key] ?? DateTime.now(),
+        uid: uid,
+        name: uid == selfId ? guestName : _names[uid] ?? 'Invitado',
+        role: _roles[uid]?.role ?? JamRole.guest,
+        muted: _roles[uid]?.muted ?? false,
+        joinedAt: _joinedAt[uid] ?? DateTime.now(),
       ),
   ];
 
@@ -77,7 +176,17 @@ class WebRtcJamChannel implements JamChannel {
   Future<void> track() async {
     if (_tracked) return;
     _tracked = true;
-    _subscriptions.add(signaling.messages.listen(_onSignal));
+    if (signaling case IoJamSignaling io) io.onDisconnect = _rejectPending;
+    _subscriptions.add(
+      signaling.messages.listen(
+        _onSignal,
+        onError: (Object _) => _rejectPending(),
+        onDone: () {
+          _rejectPending();
+          if (!_closed) _fail('Se cerró la conexión con la sala.');
+        },
+      ),
+    );
     await signaling.connect();
     if (asHost) {
       _setOnline(true);
@@ -106,17 +215,36 @@ class WebRtcJamChannel implements JamChannel {
     try {
       await signaling.send(JamSignal(type: 'connected', from: ''));
     } catch (_) {}
-    await signaling.close();
   }
 
   void _onSignal(JamSignal signal) {
     if (_closed) return;
     switch (signal.type) {
+      case 'ack':
+        if (signal.from != 'server') return;
+        if (signal.data case {'requestId': String id, 'ok': bool ok}) {
+          final done = _pending.remove(id);
+          if (done == null) return;
+          if (ok) {
+            done.complete();
+          } else {
+            final data = signal.data as Map;
+            done.completeError(
+              JamRemoteException(data['error'] as String? ?? 'invalid'),
+            );
+          }
+        }
+      case 'roomState':
+        if (signal.from == 'server') _roomState(signal.data);
+      case 'leave':
+        if (asHost) {
+          _dropPeer(signal.from, 'El invitado salió.');
+        }
       case 'join':
         if (!asHost) return;
         unawaited(_acceptGuest(signal));
       case 'offer':
-        if (asHost) return;
+        if (asHost || authority != null && authority != signal.from) return;
         unawaited(_acceptOffer(signal));
       case 'answer':
       case 'ice':
@@ -320,6 +448,9 @@ class WebRtcJamChannel implements JamChannel {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
+    _rejectPending();
+    onAuthority = null;
+    if (signaling case IoJamSignaling io) io.onDisconnect = null;
     if (!asHost && !_guestReady.isCompleted) {
       _guestReady.completeError(JamRemoteException('network'));
     }

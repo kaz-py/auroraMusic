@@ -49,6 +49,10 @@ extension JamServiceCommands on JamService {
         .where((p) => p.id == id && p.connected)
         .firstOrNull;
     if (participant == null) throw const JamException('permissions');
+    if (isRemote &&
+        participant.muted &&
+        !const {'ping', 'listen', 'leave', 'avatar'}.contains(data['kind']))
+      throw const JamException('muted');
     switch (data['kind']) {
       case 'add':
         jamKeys(data, {'kind', 'track', 'suggested'});

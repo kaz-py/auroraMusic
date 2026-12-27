@@ -29,12 +29,14 @@ void expectCoversAllThemes(Map<AuroraThemeKind, Object> registry) {
   }
 }
 
-/// Asserts every theme's `buildPage` returns the default layout [T].
+/// Asserts every theme's `buildPage` returns the default layout [T]. Themes
+/// in [redesigned] own their page and must not return it.
 void defaultLayoutTest<D, T extends Widget, H>(
   String name,
   Map<AuroraThemeKind, H> registry,
-  Widget Function(H theme, BuildContext context) build,
-) {
+  Widget Function(H theme, BuildContext context) build, {
+  Set<AuroraThemeKind> redesigned = const {},
+}) {
   testWidgets('every $name theme renders the default layout', (tester) async {
     expectCoversAllThemes(registry as Map<AuroraThemeKind, Object>);
     for (final kind in AuroraThemeKind.values) {
@@ -42,20 +44,25 @@ void defaultLayoutTest<D, T extends Widget, H>(
         tester,
         (context) => build(registry[kind] as H, context),
       );
-      expect(widget, isA<T>(), reason: '$kind');
+      expect(
+        widget,
+        redesigned.contains(kind) ? isNot(isA<T>()) : isA<T>(),
+        reason: '$kind',
+      );
     }
   });
 }
 
 /// Asserts every theme's page hook returns exactly what `buildDefault` builds
 /// (pages whose state stays in the widget hand the default layout over as a
-/// builder).
+/// builder). Themes in [redesigned] own their page and must not return it.
 void buildDefaultTest<H>(
   String name,
   Map<AuroraThemeKind, H> registry,
   Widget Function(H theme, BuildContext context, WidgetBuilder buildDefault)
-  build,
-) {
+  build, {
+  Set<AuroraThemeKind> redesigned = const {},
+}) {
   testWidgets('every $name theme renders the default layout', (tester) async {
     expectCoversAllThemes(registry as Map<AuroraThemeKind, Object>);
     const marker = SizedBox(key: ValueKey('default-layout'));
@@ -64,7 +71,11 @@ void buildDefaultTest<H>(
         tester,
         (context) => build(registry[kind] as H, context, (_) => marker),
       );
-      expect(widget, same(marker), reason: '$kind');
+      expect(
+        widget,
+        redesigned.contains(kind) ? isNot(same(marker)) : same(marker),
+        reason: '$kind',
+      );
     }
   });
 }

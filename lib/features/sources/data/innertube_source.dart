@@ -21,7 +21,7 @@ typedef InnerTubePost =
 
 /// YouTube Music search (InnerTube). Playback resolves through the stream
 /// orchestrator and a loopback proxy; yt-dlp stays for downloads and imports.
-class InnerTubeSource extends SourceBackend {
+class InnerTubeSource extends SourceBackend implements StreamSignalSource {
   InnerTubeSource(
     this.delegate, {
     InnerTubePost? post,
@@ -413,6 +413,12 @@ class InnerTubeSource extends SourceBackend {
     final id = _youTubeId(track);
     return id != null &&
         (_proxy?.current(id)?.expiredAt(DateTime.now()) ?? false);
+  }
+
+  @override
+  String? streamMimeType(Track track) {
+    final id = _youTubeId(track);
+    return id == null ? null : _proxy?.current(id)?.mimeType;
   }
 
   @override

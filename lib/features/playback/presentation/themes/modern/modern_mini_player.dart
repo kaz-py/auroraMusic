@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:aurora_music/features/playback/presentation/mini_player/floating_player_scope.dart';
 import 'package:aurora_music/shared/theme/modern_cristal.dart';
 import 'package:aurora_music/shared/widgets/artwork.dart';
 import 'package:aurora_music/shared/widgets/mini_player_model.dart';
@@ -47,7 +48,21 @@ class ModernMiniPlayer extends StatelessWidget {
   Widget build(BuildContext context) {
     final track = state.track;
     if (track == null) return const SizedBox.shrink();
-    if (wide) return ModernMiniBar(state: state, actions: actions);
+    if (wide) {
+      return ModernMiniBar(
+        state: state,
+        actions: actions,
+        // Only over the page: in the layout flow they would take its height.
+        upNext: [
+          if (FloatingPlayerScope.of(context))
+            for (final entry in state.upcoming) entry.track,
+        ],
+        reasons: {
+          for (final entry in state.upcoming) entry.track.id: ?entry.reason,
+        },
+        onUpNext: (_) => actions.openPlayer(),
+      );
+    }
     final c = Cristal.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),

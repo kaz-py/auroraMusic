@@ -61,7 +61,7 @@ rust.DjTrack rustTrack(Track track) => rust.DjTrack(
 );
 
 /// Where a candidate came from; the mix weights the source buckets.
-enum RecBucket { similar, adjacent, discovery, radio, lastfm }
+enum RecBucket { similar, adjacent, discovery, radio, fmtracker }
 
 /// A candidate with its source reason, prior and bucket.
 class DjCandidate {

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:aurora_music/core/source_backend.dart';
+import 'package:aurora_music/features/playback/domain/signal_label.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show BuildContext, Offset;
 
@@ -19,9 +21,12 @@ const miniPlayerUpcomingCount = 3;
 /// One upcoming queue entry: what a theme needs to draw an "up next" row.
 @immutable
 class MiniPlayerQueueEntry {
-  const MiniPlayerQueueEntry({required this.track});
+  const MiniPlayerQueueEntry({required this.track, this.reason});
 
   final Track track;
+
+  /// Why the DJ queued it, when it did.
+  final String? reason;
 
   String get title => track.title;
   String get artist => track.artist;
@@ -66,7 +71,17 @@ class MiniPlayerState {
     this.equalizerUnavailableReason,
     this.duration = Duration.zero,
     this.upcoming = const [],
+    this.repeat = RepeatMode.off,
+    this.canRepeat = false,
+    this.signal,
   });
+
+  /// Repeat mode of the personal queue and whether it can be changed.
+  final RepeatMode repeat;
+  final bool canRepeat;
+
+  /// Origin of the audio (`Opus, YouTube`, `FLAC local`); `null` if unknown.
+  final String? signal;
 
   final double? cornerRadius;
 
@@ -217,6 +232,9 @@ class MiniPlayerState {
           ? null
           : 'este dispositivo no lo admite',
       lyricsAvailable: track != null,
+      repeat: c.repeat,
+      canRepeat: track != null && !jamOwns,
+      signal: track == null ? null : _signalOf(c, track),
       upcoming: jamAudio || jamOwns || c.shuffle || c.queueIndex < 0
           ? const []
           : [
@@ -224,10 +242,23 @@ class MiniPlayerState {
                   in c.queue
                       .skip(c.queueIndex + 1)
                       .take(miniPlayerUpcomingCount))
-                MiniPlayerQueueEntry(track: next),
+                MiniPlayerQueueEntry(
+                  track: next,
+                  reason: c.personalDjReasons[next.id],
+                ),
             ],
     );
   }
+}
+
+String? _signalOf(AppController c, Track track) {
+  final source = c.source;
+  return signalLabel(
+    track,
+    streamMimeType: source is StreamSignalSource
+        ? (source as StreamSignalSource).streamMimeType(track)
+        : null,
+  );
 }
 
 /// Hora `m:ss` (`h:mm:ss` desde la hora).
@@ -273,7 +304,15 @@ class MiniPlayerActions {
     this.toggleShuffle = _ignoreVoid,
     this.openMenu,
     this.openMini,
+    this.cycleRepeat = _ignoreVoid,
+    this.openJam,
   });
+
+  /// Cycles repeat off, all and one (no effect with Jam audio).
+  final VoidCallback cycleRepeat;
+
+  /// Jam page; `null` when the host has none.
+  final VoidCallback? openJam;
 
   final VoidCallback openPlayer, togglePlay, next, previous, toggleLike;
 
@@ -324,6 +363,7 @@ class MiniPlayerActions {
     ValueChanged<Offset>? openMenu,
     VoidCallback? openMini,
     VoidCallback? openEqualizer,
+    VoidCallback? openJam,
   }) {
     final jamAudio = transportJamAudio(c, jam);
     return MiniPlayerActions(
@@ -351,6 +391,10 @@ class MiniPlayerActions {
       openMenu: openMenu,
       openMini: openMini,
       openEqualizer: openEqualizer ?? _ignoreVoid,
+      openJam: openJam,
+      cycleRepeat: () {
+        if (!jamAudio) c.cycleRepeat();
+      },
       toggleShuffle: () {
         if (!jamAudio) c.setShuffle(!c.shuffle);
       },

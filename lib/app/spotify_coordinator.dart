@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
 
 import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/features/library/domain/library_collections.dart';
 import 'package:aurora_music/features/queue/domain/queue_policy.dart';
 import 'package:aurora_music/features/dj/application/recommendations.dart';
 import 'package:aurora_music/features/import/application/spotify_import.dart';
@@ -72,7 +73,8 @@ class SpotifyCoordinator {
       for (final file in selection) {
         final path = file.path;
         if (path == null) continue;
-        final id = 'local_${DateTime.now().microsecondsSinceEpoch}';
+        final id =
+            '$importedFileIdPrefix${DateTime.now().microsecondsSinceEpoch}';
         final destination = p.join(
           directory.path,
           '$id${p.extension(path).toLowerCase()}',
@@ -128,7 +130,7 @@ class SpotifyCoordinator {
         await File(path).readAsBytes(),
         extension: p.extension(file.name).replaceFirst('.', ''),
         fallbackPlaylistName: p.basenameWithoutExtension(file.name),
-      );
+      ).from(file.name);
     } catch (exception) {
       ctx.report(exception);
       return null;
@@ -261,6 +263,7 @@ class SpotifyCoordinator {
             id: 'spotify_list_${stamp}_$playlistNumber',
             name: playlist.name,
             trackIds: trackIds,
+            origin: PlaylistOrigin.spotify,
           ),
         );
       }
@@ -605,6 +608,7 @@ class SpotifyCoordinator {
         id: 'list_${DateTime.now().microsecondsSinceEpoch}',
         name: 'Lista importada',
         trackIds: imported.map((item) => item.id).toList(),
+        origin: PlaylistOrigin.link,
       );
       await ctx.database.savePlaylist(playlist);
       state.playlists.add(playlist);

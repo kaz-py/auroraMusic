@@ -53,6 +53,30 @@ describe("friend messages", () => {
     await becomeFriends(keys);
   });
 
+  it("limits the inbox to live friends and pages tied timestamps", async () => {
+    const now = Date.now();
+    for (const [id, from, to, expiry] of [
+      ["message_a", "user_bob", "user_alice", now + 60000],
+      ["message_b", "user_alice", "user_bob", now + 60000],
+      ["message_c", "user_bob", "user_alice", now - 1],
+      ["message_d", "user_carol", "user_alice", now + 60000],
+    ]) {
+      await env.DB.prepare(`INSERT INTO friend_messages
+        (id,from_id,to_id,kind,body,created_at,expires_at) VALUES (?,?,?,'text','hi',?,?)`)
+        .bind(id, from, to, id === "message_c" ? now - 1000 : now, expiry).run();
+    }
+    const ids = async (url: string, token: string) => {
+      const response = await api(url, { token });
+      expect(response.status).toBe(200);
+      const body = await response.json<{ messages: Message[] }>();
+      return body.messages.map(m => m.id);
+    };
+    expect(await ids("/messages", alice)).toEqual(["message_b", "message_a"]);
+    expect(await ids("/messages?userId=user_alice", carol)).toEqual([]);
+    expect(await ids(`/messages/user_bob?before=${now}&beforeId=message_b`, alice)).toEqual(["message_a"]);
+    expect(await ids(`/messages/user_bob?before=${now}`, alice)).toEqual([]);
+  });
+
   it("sends and pages messages between friends", async () => {
     const first = await api("/messages/user_bob", {
       method: "POST",

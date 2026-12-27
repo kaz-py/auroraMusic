@@ -211,7 +211,9 @@ class PlaybackController {
       await ctx.audio.interrupt();
       if (generation != state.playGeneration || state.disposed) return;
       state.loadedAudioInput = null;
+      final knownIds = state.tracks.map((item) => item.id).toSet();
       for (final item in List<Track>.of(state.queue)) {
+        if (!knownIds.add(item.id)) continue;
         await library.remember(item);
         if (generation != state.playGeneration || state.disposed) return;
       }
@@ -565,7 +567,9 @@ class PlaybackController {
     final hasNoUpcoming = state.shuffle
         ? state.queue.length - state.shufflePlayed.length <= 0
         : state.queueIndex == state.queue.length - 1;
-    if (hasNoUpcoming && (state.personalDjActive || engine.canAutoRefill)) {
+    if (hasNoUpcoming &&
+        !engine.queueLocalContinuation() &&
+        (state.personalDjActive || engine.canAutoRefill)) {
       await topUpQueue();
       if (!state.playIntent ||
           state.disposed ||

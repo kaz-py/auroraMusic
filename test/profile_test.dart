@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:aurora_music/app/app_controller.dart';
+import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/features/account/presentation/profile_page.dart';
 import 'package:aurora_music/features/library/data/library_database.dart';
 import 'package:aurora_music/features/account/presentation/avatar_image.dart';
 import 'package:aurora_music/features/account/presentation/profile_settings.dart';
@@ -10,6 +12,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fakes.dart';
+import 'support/cloud_fakes.dart';
+import 'package:aurora_music/core/cloud_config.dart';
+import 'package:aurora_music/features/account/application/account_wiring.dart';
+import 'package:aurora_music/features/account/data/account_service.dart';
+import 'package:aurora_music/features/account/data/cloud_http.dart';
+import 'package:aurora_music/features/account/data/library_snapshot_store.dart';
+import 'package:aurora_music/features/account/domain/auth_service.dart';
+import 'package:aurora_music/features/account/presentation/listen_claim.dart';
 
 Future<Uint8List> _png(int w, int h) async {
   final recorder = ui.PictureRecorder();
@@ -24,6 +34,107 @@ Future<Uint8List> _png(int w, int h) async {
 }
 
 void main() {
+  for (final choice in ['accept', 'reject', 'dismiss', 'switch']) {
+    testWidgets('anonymous listening consent: $choice', (tester) async {
+      final c = await tester.runAsync(createTestController) as AppController;
+      addTearDown(c.dispose);
+      final auth = FakeAuthService(
+        identity: const CloudIdentity(id: 'one', username: 'TestUser'),
+      );
+      final accounts = AccountService(
+        config: const CloudConfig(
+          cloudUrl: 'https://aurora.test',
+          discordClientId: '1234567890',
+        ),
+        auth: auth,
+        http: FakeCloudHttp()
+          ..handler = (_) async => const CloudHttpResponse(200, '{}'),
+      );
+      c.accounts = accounts;
+      bindAccountProfile(c, accounts);
+      await c.database.recordListen(
+        const Track(
+          id: 'local_a',
+          title: 'Local',
+          artist: 'Test',
+          localPath: '/private',
+        ),
+        '',
+        'd',
+      );
+      await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+      final dialog = ListenClaim(tester.element(find.byType(Scaffold)), c);
+      addTearDown(dialog.dispose);
+      await accounts.init();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('TestUser'), findsOneWidget);
+      final store = LibrarySnapshotStore(
+        database: c.database,
+        preferences: c.preferences,
+      );
+      expect(
+        (await store.read('one')).items.keys,
+        isNot(contains('history:local_a')),
+      );
+      if (choice == 'switch') {
+        auth.identity = const CloudIdentity(id: 'two', username: 'Other');
+        auth.notify();
+        await tester.pump();
+      }
+      if (choice == 'dismiss') {
+        await tester.tapAt(const Offset(1, 1));
+      } else {
+        await tester.tap(
+          find.text(
+            choice == 'reject' ? 'Mantener en este dispositivo' : 'Incorporar',
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      final accept = choice == 'accept';
+      expect(c.database.engine.anonymousPlays().toInt(), accept ? 0 : 1);
+      expect(
+        await c.database.readListens('one', top: true),
+        hasLength(accept ? 1 : 0),
+      );
+      expect(await c.database.readListens('two', top: true), isEmpty);
+      expect(
+        (await store.read('one')).items.containsKey('history:local_a'),
+        accept,
+      );
+      expect(c.listenClaim.value, isNull);
+    });
+  }
+  testWidgets('profile opens repeated listens, ranking and returns', (
+    tester,
+  ) async {
+    final c = await tester.runAsync(createTestController) as AppController;
+    addTearDown(c.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: ProfilePage(controller: c)),
+      ),
+    );
+    await tester.tap(find.text('Historial de reproducción'));
+    await tester.pumpAndSettle();
+    expect(find.text('Todavía no hay escuchas registradas'), findsOneWidget);
+    for (final id in ['A', 'B', 'A']) {
+      await c.database.recordListen(
+        Track(id: id, title: id, artist: 'Artist'),
+        '',
+        'device',
+      );
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('A'), findsNWidgets(2));
+    await tester.tap(find.text('Más escuchadas'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 escuchas'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfilePage), findsOneWidget);
+  });
+
   test('makeAvatarThumbnail yields a small 128px square', () async {
     final out = await runIt(() async {
       final bytes = await makeAvatarThumbnail(await _png(400, 200));

@@ -1,5 +1,6 @@
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/shared/theme/modern_cristal.dart';
+import 'package:aurora_music/shared/theme/modern_glyph.dart';
 import 'package:aurora_music/shared/theme/modern_theme.dart';
 import 'package:aurora_music/shared/widgets/cover_tone.dart' show coverContrast;
 import 'package:aurora_music/features/playback/presentation/mini_player/mini_player_host.dart';
@@ -67,7 +68,9 @@ MiniPlayerState _state({
   bool lyricsAvailable = true,
   bool shuffle = false,
   bool canShuffle = false,
+  String? signal = 'Opus, YouTube',
 }) => MiniPlayerState(
+  signal: signal,
   track: track,
   cornerRadius: cornerRadius,
   isPlaying: playing,
@@ -234,19 +237,22 @@ void main() {
     ) async {
       await mount(tester, width: 1440);
       expect(find.byType(ModernMiniBar), findsOneWidget);
-      expect(find.byIcon(Icons.skip_previous_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.skip_next_rounded), findsOneWidget);
+      expect(find.byTooltip('Anterior'), findsOneWidget);
+      expect(find.byTooltip('Siguiente'), findsOneWidget);
+      expect(find.byTooltip('Repetir'), findsOneWidget);
       expect(
         tester.getSize(find.byType(ModernMiniPlayer)).width,
         1440,
         reason: 'ocupa el ancho; el cristal deja 16 px de margen',
       );
-      // Cristal de 88: 72 de contenido + 8 + 8 de relleno.
+      // Capsule of 102: 24 wave + 6 gap + 52 controls + 10 + 10 padding.
       final glass = tester.getSize(find.byType(ModernGlass).first);
-      expect(glass.height, closeTo(88, .01));
-      expect(glass.width, 1440 - 32);
+      expect(glass.height, closeTo(102, .01));
+      // The board caps the capsule width on large windows.
+      expect(glass.width, 1160);
       expect(find.byType(ModernWaveSeekBar), findsOneWidget);
-      expect(find.byType(ModernSignalChip), findsOneWidget);
+      // The source of the audio, as in the board.
+      expect(find.text('Opus, YouTube'), findsOneWidget);
     });
 
     testWidgets('mobile card and capsule keep their fill', (tester) async {
@@ -621,10 +627,10 @@ void main() {
         final context = tester.element(find.byType(ModernMiniPlayer));
         final cristal = Cristal.of(context);
         final card = Color.alphaBlend(cristal.glassHover, cristal.canvas);
-        final icon = tester.widget<Icon>(
+        final icon = tester.widget<ModernGlyph>(
           find.descendant(
             of: find.byTooltip('Letras'),
-            matching: find.byType(Icon),
+            matching: find.byType(ModernGlyph),
           ),
         );
         expect(icon.color, Theme.of(context).colorScheme.onSurfaceVariant);

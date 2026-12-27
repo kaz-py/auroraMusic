@@ -1,6 +1,6 @@
 // Vecindario de artistas («organizational similarity»): artistas afines de la
-// página de YouTube Music, `artist.getSimilar` de Last.fm y artistas que
-// coinciden en la radio de YouTube, más etiquetas de género de Last.fm. Las
+// página de YouTube Music, artistas que
+// coinciden en la radio de YouTube, más etiquetas de género de FMTracker. Las
 // lecturas son síncronas y solo de caché; `warm` rellena la caché con tiempo
 // acotado. Persistido en SharedPreferences como JSON.
 import 'dart:async';
@@ -31,13 +31,11 @@ class ArtistGraph {
   ArtistGraph({
     required SharedPreferences preferences,
     Future<List<String>> Function(String artist)? youtubeRelated,
-    Future<List<String>> Function(String artist)? lastfmSimilar,
-    Future<List<String>> Function(String artist)? lastfmTags,
+    Future<List<String>> Function(String artist)? artistTags,
     DateTime Function()? now,
   }) : _prefs = preferences,
        _youtubeRelated = youtubeRelated,
-       _lastfmSimilar = lastfmSimilar,
-       _lastfmTags = lastfmTags,
+       _artistTags = artistTags,
        _now = now ?? DateTime.now {
     _load();
   }
@@ -49,8 +47,7 @@ class ArtistGraph {
 
   final SharedPreferences _prefs;
   final Future<List<String>> Function(String artist)? _youtubeRelated;
-  final Future<List<String>> Function(String artist)? _lastfmSimilar;
-  final Future<List<String>> Function(String artist)? _lastfmTags;
+  final Future<List<String>> Function(String artist)? _artistTags;
   final DateTime Function() _now;
   final _entries = <String, _Entry>{};
   final _inflight = <String>{};
@@ -80,7 +77,11 @@ class ArtistGraph {
     }
   }
 
+  int _revision = 0;
+  int get revision => _revision;
+
   void _save() {
+    _revision++;
     if (_entries.length > maxEntries) {
       final oldest = _entries.entries.toList()
         ..sort((a, b) => a.value.t.compareTo(b.value.t));
@@ -119,8 +120,8 @@ class ArtistGraph {
     Iterable<String> artists, {
     Duration budget = const Duration(seconds: 3),
   }) async {
-    final fetchers = [?_youtubeRelated, ?_lastfmSimilar];
-    final tagFetcher = _lastfmTags;
+    final fetchers = [?_youtubeRelated];
+    final tagFetcher = _artistTags;
     if (fetchers.isEmpty && tagFetcher == null) return;
     final nowMs = _now().millisecondsSinceEpoch;
     final todo = <String, String>{};

@@ -10,8 +10,13 @@ import 'package:aurora_music/features/library/data/local_file_metadata.dart';
 import 'package:aurora_music/shared/widgets/undo_snackbar.dart';
 
 class DownloadsStudioPage extends StatefulWidget {
-  const DownloadsStudioPage({super.key, required this.controller});
+  const DownloadsStudioPage({
+    super.key,
+    required this.controller,
+    this.onSection,
+  });
   final AppController controller;
+  final ValueChanged<int>? onSection;
   @override
   State<DownloadsStudioPage> createState() => _DownloadsStudioPageState();
 }
@@ -87,6 +92,8 @@ class _DownloadsStudioPageState extends State<DownloadsStudioPage> {
           onTab: (tab) => setState(() => _tab = tab),
           onFilter: (value) => setState(() => _filter = value),
           onPending: _pending,
+          videos: widget.controller.videoDownloads,
+          onSection: widget.onSection,
         ),
       );
 }

@@ -61,14 +61,37 @@ class _FriendsPageState extends ConsumerState<FriendsPage> {
     // Abrir un chat desde fuera (aviso, botón de un amigo) lleva a «Chats».
     if (widget.openChat.value != null) _tab = 2;
     widget.openChat.addListener(_onOpenChat);
+    _friends = ref.read(friendsServiceProvider)..addListener(_sessionChanged);
+    _sessionChanged();
+  }
+
+  late final FriendsService _friends;
+  String? _session;
+  void _sessionChanged() {
+    if (_session == _friends.session) return;
+    _session = _friends.session;
+    _searchToken++;
+    _results = const [];
+    _debounce?.cancel();
+    _searching = false;
+    if (_session != null) {
+      unawaited(_friends.loadDirectory());
+      if (_tab == 2 && widget.openChat.value == null) {
+        unawaited(_friends.loadInbox());
+      }
+    }
   }
 
   void _onOpenChat() {
     if (widget.openChat.value != null && _tab != 2) setState(() => _tab = 2);
+    if (widget.openChat.value == null && _tab == 2) {
+      unawaited(_friends.loadInbox());
+    }
   }
 
   @override
   void dispose() {
+    _friends.removeListener(_sessionChanged);
     widget.openChat.removeListener(_onOpenChat);
     _debounce?.cancel();
     _query.dispose();
@@ -117,7 +140,11 @@ class _FriendsPageState extends ConsumerState<FriendsPage> {
         final peer = !f.signedIn || openId == null
             ? null
             : f.friends.where((u) => u.id == openId).firstOrNull;
-        if (f.signedIn && openId != null && peer == null && !f.loading) {
+        if (f.loaded &&
+            !f.failed &&
+            openId != null &&
+            peer == null &&
+            !f.loading) {
           // No longer a friend (once loaded): go back to the list.
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted && widget.openChat.value == openId) {
@@ -131,7 +158,10 @@ class _FriendsPageState extends ConsumerState<FriendsPage> {
           openChat: widget.openChat,
           peer: peer,
           tab: _tab,
-          onTab: (i) => setState(() => _tab = i),
+          onTab: (i) {
+            setState(() => _tab = i);
+            if (i == 2 && openId == null) unawaited(f.loadInbox());
+          },
           query: _query,
           onQuery: _onQuery,
           results: _results,
@@ -141,7 +171,20 @@ class _FriendsPageState extends ConsumerState<FriendsPage> {
           onJoinJam: widget.onJoinJam,
           onSettings: widget.onSettings,
         );
-        return friendsThemes[themeKindOf(context)]!.buildPage(context, data);
+        final page = friendsThemes[themeKindOf(context)]!.buildPage(
+          context,
+          data,
+        );
+        if (!f.failed) return page;
+        return Column(
+          children: [
+            TextButton(
+              onPressed: f.refresh,
+              child: const Text('No se pudo actualizar. Reintentar'),
+            ),
+            Expanded(child: page),
+          ],
+        );
       },
     );
   }
@@ -245,7 +288,9 @@ Future<void> showSendSheet(
   required Future<String?> Function(String friendId, String? note) send,
   bool withNote = true,
   String Function(String name)? confirmation,
-}) {
+}) async {
+  await friends.ensureFriendsLoaded();
+  if (!context.mounted) return;
   final messenger = ScaffoldMessenger.maybeOf(context);
   return showModalBottomSheet<void>(
     context: context,

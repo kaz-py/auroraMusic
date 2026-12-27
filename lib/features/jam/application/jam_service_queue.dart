@@ -91,7 +91,11 @@ extension JamServiceQueue on JamService {
     if (!rules.votes || participant.muted) {
       throw const JamException('permissions');
     }
-    _vote(id, jamIdentifier(data['entryId']), jamInt(data['v'], max: 1));
+    final v = data['v'];
+    if (v is! int || v < -1 || v > 1) {
+      throw const JamException('Datos de Jam inválidos.');
+    }
+    _vote(id, jamIdentifier(data['entryId']), v);
   }
 
   /// `voteskip`: a strict majority of connected participants skips the track.

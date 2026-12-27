@@ -10,10 +10,15 @@ extension JamServiceHandoff on JamService {
     // The notice may arrive twice (from the host and from the server).
     if (to != uid || transport == null || isHost || handingOff) return;
     handingOff = true;
+    final epoch = generation;
     unawaited(() async {
       try {
         final claimed = await transport!.claimHost(room!.code);
-        await becomeHost(claimed, previousHostUid: from);
+        if (disposed || generation != epoch || claimed.hostUid != uid) return;
+        await becomeHost(
+          claimed,
+          previousHostUid: room!.hostUid == 'unknown' ? from : room!.hostUid,
+        );
       } catch (failure) {
         error = remoteErrorOf(failure);
         notifyChanged();
@@ -28,13 +33,19 @@ extension JamServiceHandoff on JamService {
   Future<void> claimAbandoned() async {
     hostLostTimer = null;
     final transport = this.transport, room = this.room;
-    if (transport == null || room == null || isHost || stopRetry) return;
+    if (transport == null || room == null || isHost || stopRetry || handingOff)
+      return;
+    handingOff = true;
+    final epoch = generation;
     try {
       final claimed = await transport.claimHost(room.code);
+      if (disposed || generation != epoch || claimed.hostUid != uid) return;
       await becomeHost(claimed, previousHostUid: room.hostUid);
     } catch (_) {
       error = 'El anfitrión sigue ausente. Puedes esperar o salir de la Jam.';
       notifyChanged();
+    } finally {
+      handingOff = false;
     }
   }
 
@@ -45,6 +56,8 @@ extension JamServiceHandoff on JamService {
     required String previousHostUid,
   }) async {
     final transport = this.transport!;
+    if (isHost || disposed || room.hostUid != uid) return;
+    generation++;
     final myId = participantId;
     await client?.close();
     client = null;
@@ -75,7 +88,7 @@ extension JamServiceHandoff on JamService {
                 connected: p.connected,
                 permissions: p.id == myId ? JamPermissions.all : p.permissions,
                 role: p.role,
-                muted: p.muted,
+                muted: p.id == myId ? false : p.muted,
                 listening: p.listening,
               ),
             )

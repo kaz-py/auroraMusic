@@ -53,6 +53,12 @@ export const jamQueries = {
     `DELETE FROM jam_rooms WHERE code = ? AND host_id = ?`,
     "jam_rooms",
   ),
+  jamRoomTransfer: owner(
+    `UPDATE jam_rooms SET host_id = ?1
+     WHERE code = ?2 AND host_id = ?3 AND expires_at > ?4
+       AND EXISTS (SELECT 1 FROM jam_members WHERE code = ?2 AND user_id = ?1)`,
+    "jam_rooms", "jam_members",
+  ),
   jamRoomRenew: owner(
     `UPDATE jam_rooms SET expires_at = ?
      WHERE code = ? AND host_id = ? AND expires_at > ?`,

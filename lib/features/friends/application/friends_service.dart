@@ -98,17 +98,6 @@ class SharedItem {
   );
 }
 
-enum FriendsNoticeKind { request, share, playlist, jam }
-
-class FriendsNotice {
-  const FriendsNotice(this.kind, this.username, [this.peerId]);
-  final FriendsNoticeKind kind;
-  final String username;
-
-  /// Amigo que envió (para abrir su chat); las solicitudes no lo llevan.
-  final String? peerId;
-}
-
 /// Conversación con un amigo: último envío (cualquier sentido) y recibidos sin ver.
 class FriendChat {
   const FriendChat({required this.peer, this.last, this.unseen = 0});
@@ -118,9 +107,11 @@ class FriendChat {
 }
 
 /// Ventana global de [FriendsService.refresh] y página de «anteriores».
-const _recentSize = 100;
+const _recentSize = 50;
 const _pageSize = 20;
 const _maxNote = 200;
+
+enum _Load { recipients, directory, inbox, all }
 
 /// Amigos, solicitudes y canciones recibidas. Sin sesión no hace nada.
 class FriendsService extends ChangeNotifier {
@@ -144,10 +135,12 @@ class FriendsService extends ChangeNotifier {
 
   String? _boundUid;
   FriendsData? _data;
-  Future<void> Function()? _unsubscribe;
+  Future<void>? _refreshing, _selecting;
+  bool loaded = false, failed = false, _friendsLoaded = false;
+  bool _inboxLoaded = false;
+  String? get session => _boundUid;
   int _epoch = 0;
   bool _disposed = false;
-  final _notices = StreamController<FriendsNotice>.broadcast();
   final _profiles = <String, FriendUser>{};
 
   List<FriendUser> friends = const [];
@@ -162,7 +155,6 @@ class FriendsService extends ChangeNotifier {
   bool loading = false;
   int unseenCount = 0;
 
-  Stream<FriendsNotice> get notices => _notices.stream;
   bool get signedIn => _boundUid != null;
 
   void _onAuth() {
@@ -176,15 +168,14 @@ class FriendsService extends ChangeNotifier {
       _notify();
       return;
     }
-    unawaited(refresh());
-    unawaited(_listen(_epoch));
+    _notify();
   }
 
   void _teardown() {
     _epoch++;
-    final off = _unsubscribe;
-    _unsubscribe = null;
-    if (off != null) unawaited(off().catchError((Object _) {}));
+    _refreshing = _selecting = null;
+    loaded = failed = _friendsLoaded = false;
+    _inboxLoaded = false;
     _profiles.clear();
     friends = const [];
     incoming = outgoing = const [];
@@ -196,40 +187,66 @@ class FriendsService extends ChangeNotifier {
     loading = false;
   }
 
-  Future<void> _listen(int epoch) async {
-    try {
-      final off = await _data!.subscribe(
-        onRequest: (event, row) => _onRequestEvent(epoch, event, row),
-        onShare: (row) => _onShare(epoch, row),
-      );
-      if (epoch != _epoch) {
-        unawaited(off().catchError((Object _) {}));
-      } else {
-        _unsubscribe = off;
-      }
-    } catch (_) {
-      // Sin tiempo real sigue funcionando con refresh manual.
-    }
-  }
-
   void _notify() {
     if (!_disposed) notifyListeners();
   }
 
   // ---- carga ----
 
-  Future<void> refresh() async {
-    final data = _data, epoch = _epoch, uid = _boundUid;
-    if (data == null || uid == null) return;
+  Future<void> refresh() => _refreshing ??= _request(_Load.all);
+
+  Future<void> loadDirectory() {
+    _inboxLoaded = false;
+    return _refreshing ??= _request(_Load.directory);
+  }
+
+  Future<void> loadInbox() async {
+    final epoch = _epoch;
+    await _refreshing;
+    if (epoch != _epoch || _inboxLoaded || failed) return;
+    await (_refreshing ??= _request(loaded ? _Load.inbox : _Load.all));
+  }
+
+  Future<void> ensureFriendsLoaded() {
+    if (_friendsLoaded) return Future.value();
+    return _refreshing ?? (_selecting ??= _request(_Load.recipients));
+  }
+
+  Future<void> _request(_Load scope) async {
+    final epoch = _epoch;
+    try {
+      await Future<void>.microtask(() => _refresh(scope, epoch));
+    } finally {
+      if (epoch == _epoch) {
+        if (scope == _Load.recipients) {
+          _selecting = null;
+        } else {
+          _refreshing = null;
+        }
+      }
+    }
+  }
+
+  Future<void> _refresh(_Load scope, int epoch) async {
+    final data = _data, uid = _boundUid;
+    if (epoch != _epoch || data == null || uid == null) return;
+    failed = false;
     loading = true;
     _notify();
     try {
-      await _loadRequests(data, uid, epoch);
-      await _loadRecent(data, epoch);
-      final unseen = await data.countUnseen();
-      if (epoch == _epoch) unseenCount = unseen;
+      if (scope != _Load.inbox) {
+        final friendsOnly = scope == _Load.recipients;
+        await _loadRequests(data, uid, epoch, friendsOnly: friendsOnly);
+        if (epoch != _epoch) return;
+        if (!friendsOnly) loaded = true;
+      }
+      if (scope == _Load.inbox || scope == _Load.all) {
+        await _loadRecent(data, epoch);
+        if (epoch != _epoch) return;
+        _inboxLoaded = true;
+      }
     } catch (_) {
-      // Mantiene lo último que se tenía.
+      if (epoch == _epoch) failed = true;
     }
     if (epoch == _epoch) loading = false;
     _notify();
@@ -238,7 +255,10 @@ class FriendsService extends ChangeNotifier {
   Future<void> _ensureProfiles(FriendsData data, Iterable<String> ids) async {
     final missing = ids.where((i) => !_profiles.containsKey(i)).toSet();
     if (missing.isEmpty) return;
-    for (final row in await data.profilesByIds(missing.toList())) {
+    final epoch = _epoch;
+    final rows = await data.profilesByIds(missing.toList());
+    if (epoch != _epoch) return;
+    for (final row in rows) {
       final user = _userFrom(row);
       if (user != null) _profiles[user.id] = user;
     }
@@ -256,8 +276,14 @@ class FriendsService extends ChangeNotifier {
     );
   }
 
-  Future<void> _loadRequests(FriendsData data, String uid, int epoch) async {
-    final rows = await data.listRequests();
+  Future<void> _loadRequests(
+    FriendsData data,
+    String uid,
+    int epoch, {
+    bool friendsOnly = false,
+  }) async {
+    final rows = await data.listRequests(friendsOnly: friendsOnly);
+    if (epoch != _epoch) return;
     final others = [
       for (final r in rows) (r['from_id'] == uid ? r['to_id'] : r['from_id']),
     ].whereType<String>();
@@ -289,6 +315,11 @@ class FriendsService extends ChangeNotifier {
       (a, b) => a.username.toLowerCase().compareTo(b.username.toLowerCase()),
     );
     friends = f;
+    _friendsLoaded = true;
+    final accepted = f.map((u) => u.id).toSet();
+    messages = messages.where((m) => accepted.contains(m.peer.id)).toList();
+    _updateBadge();
+    if (friendsOnly) return;
     incoming = inc;
     outgoing = out;
   }
@@ -309,23 +340,37 @@ class FriendsService extends ChangeNotifier {
   /// ella (páginas «anteriores» de un hilo) se conserva.
   Future<void> _loadRecent(FriendsData data, int epoch) async {
     final rows = await data.listShares(limit: _recentSize);
+    if (epoch != _epoch) return;
     await _ensureProfiles(data, rows.map(_otherId).whereType<String>());
     if (epoch != _epoch) return;
-    final items = [for (final r in rows) ?_itemFrom(r)];
-    if (rows.length < _recentSize) {
-      messages = items;
-      _allLoaded = true;
-      return;
-    }
-    _allLoaded = false;
-    final cutoff = _date(rows.last['created_at']);
+    _allLoaded = rows.length < _recentSize;
+    _mergeMessages(rows);
+  }
+
+  void _updateBadge() {
+    unseenCount = messages
+        .where(
+          (m) =>
+              !m.mine &&
+              !m.seen &&
+              !(m.kind == SharedKind.jam && m.jamExpired()),
+        )
+        .length;
+  }
+
+  void _mergeMessages(List<Map<String, dynamic>> rows) {
+    final accepted = friends.map((u) => u.id).toSet();
+    final fresh = [
+      for (final row in rows)
+        if (accepted.contains(_otherId(row))) ?_itemFrom(row),
+    ];
     messages = _sorted(
       {
-        for (final i in messages)
-          if (i.createdAt.isBefore(cutoff)) i.id: i,
-        for (final i in items) i.id: i,
+        for (final m in messages) m.id: m,
+        for (final m in fresh) m.id: m,
       }.values,
     );
+    _updateBadge();
   }
 
   /// Hilo con un amigo, del más nuevo al más viejo, sin Jams caducadas.
@@ -339,32 +384,27 @@ class FriendsService extends ChangeNotifier {
       !_allLoaded && !_threadDone.contains(peerId);
 
   /// Carga una página más antigua del hilo con [peerId].
-  Future<void> loadOlderWith(String peerId) async {
+  Future<void> loadOlderWith(String peerId, {bool first = false}) async {
     final data = _data, epoch = _epoch;
-    if (data == null || !hasOlderWith(peerId) || !_loadingOlder.add(peerId)) {
+    if (data == null ||
+        (!first && !hasOlderWith(peerId)) ||
+        !_loadingOlder.add(peerId)) {
       return;
     }
     try {
       // `messages` va del más nuevo al más viejo: el último del amigo es el
       // más viejo (cuenta también las Jams caducadas).
-      DateTime? before;
-      for (final i in messages) {
-        if (i.peer.id == peerId) before = i.createdAt;
-      }
+      final cursor = first
+          ? null
+          : messages.where((m) => m.peer.id == peerId).lastOrNull;
       final rows = await data.listShares(
         limit: _pageSize,
         peer: peerId,
-        before: before,
+        before: cursor?.createdAt,
+        beforeId: cursor?.id,
       );
-      await _ensureProfiles(data, rows.map(_otherId).whereType<String>());
       if (epoch != _epoch) return;
-      final older = [for (final r in rows) ?_itemFrom(r)];
-      messages = _sorted(
-        {
-          for (final i in messages) i.id: i,
-          for (final i in older) i.id: i,
-        }.values,
-      );
+      _mergeMessages(rows);
       if (rows.length < _pageSize) _threadDone.add(peerId);
     } catch (_) {
       // El botón «Cargar anteriores» sigue disponible para reintentar.
@@ -445,62 +485,15 @@ class FriendsService extends ChangeNotifier {
     );
   }
 
-  // ---- tiempo real ----
-
-  Future<void> _onRequestEvent(
-    int epoch,
-    String event,
-    Map<String, dynamic> row,
-  ) async {
-    final data = _data, uid = _boundUid;
-    if (epoch != _epoch || data == null || uid == null) return;
-    try {
-      await _loadRequests(data, uid, epoch);
-      if (event == 'insert' && row['to_id'] == uid) {
-        final name = _profiles[row['from_id']]?.username;
-        if (name != null) _emit(FriendsNotice(FriendsNoticeKind.request, name));
-      }
-    } catch (_) {}
-    _notify();
-  }
-
-  Future<void> _onShare(int epoch, Map<String, dynamic> row) async {
-    final data = _data;
-    if (epoch != _epoch || data == null) return;
-    try {
-      // Tiempo real solo trae lo dirigido a mí: el otro es `from_id`.
-      await _ensureProfiles(data, [row['from_id']].whereType<String>());
-      if (epoch != _epoch) return;
-      final item = _itemFrom(row);
-      if (item == null || messages.any((i) => i.id == item.id)) return;
-      messages = _sorted([item, ...messages]);
-      if (!item.seen) unseenCount++;
-      _emit(
-        FriendsNotice(
-          switch (item.kind) {
-            SharedKind.track => FriendsNoticeKind.share,
-            SharedKind.playlist => FriendsNoticeKind.playlist,
-            SharedKind.jam => FriendsNoticeKind.jam,
-          },
-          item.peer.username,
-          item.peer.id,
-        ),
-      );
-    } catch (_) {}
-    _notify();
-  }
-
-  void _emit(FriendsNotice n) {
-    if (!_notices.isClosed) _notices.add(n);
-  }
-
   // ---- acciones (devuelven mensaje de error o null) ----
 
   Future<List<FriendUser>> searchUsers(String prefix) async {
     final q = prefix.trim();
     final data = _data, uid = _boundUid;
     if (q.length < 3 || data == null || uid == null) return const [];
+    final epoch = _epoch;
     final rows = await data.searchProfiles(q, excludeId: uid);
+    if (epoch != _epoch) return const [];
     final users = [
       for (final r in rows) ?_userFrom(r),
     ].where((u) => u.id != uid).toList();
@@ -518,12 +511,22 @@ class FriendsService extends ChangeNotifier {
     return 'none';
   }
 
-  Future<String?> _run(Future<void> Function(FriendsData d) body) async {
+  Future<String?> _run(
+    Future<void> Function(FriendsData d) body, {
+    String? peer,
+  }) async {
+    final epoch = _epoch;
     final data = _data;
     if (data == null) return 'Inicia sesión para usar Amigos.';
     try {
       await body(data);
-      await refresh();
+      if (epoch != _epoch) return null;
+      if (peer != null) {
+        await loadOlderWith(peer, first: true);
+      } else {
+        await _loadRequests(data, _boundUid!, epoch);
+        _notify();
+      }
       return null;
     } on CloudApiException catch (e) {
       return switch (e.code) {
@@ -578,6 +581,7 @@ class FriendsService extends ChangeNotifier {
         trackForShare(track),
         _cleanNote(note),
       ),
+      peer: friendId,
     );
   }
 
@@ -609,6 +613,7 @@ class FriendsService extends ChangeNotifier {
         payload,
         _cleanNote(note),
       ),
+      peer: friendId,
     );
   }
 
@@ -624,6 +629,7 @@ class FriendsService extends ChangeNotifier {
     return _run(
       (d) =>
           d.insertShare(friendId, SharedKind.jam.name, {'code': clean}, null),
+      peer: friendId,
     );
   }
 
@@ -652,7 +658,6 @@ class FriendsService extends ChangeNotifier {
     _disposed = true;
     _auth.removeListener(_onAuth);
     _teardown();
-    unawaited(_notices.close());
     super.dispose();
   }
 }

@@ -17,6 +17,7 @@ Widget buildShellMiniPlayer({
   required VoidCallback onOpenQueue,
   required VoidCallback onOpenLyrics,
   required VoidCallback? onOpenMini,
+  VoidCallback? onOpenJam,
   MiniPlayerSuppressor? suppressFor,
 }) => MiniPlayerHost(
   controller: controller,
@@ -29,6 +30,7 @@ Widget buildShellMiniPlayer({
   onOpenQueue: onOpenQueue,
   onOpenLyrics: onOpenLyrics,
   onOpenMini: onOpenMini,
+  onOpenJam: onOpenJam,
   mute: mute,
   suppressFor: suppressFor,
 );

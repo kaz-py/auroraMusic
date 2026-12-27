@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/features/studio/application/studio_browse.dart';
 import 'package:aurora_music/features/studio/application/studio_controller.dart';
 import 'package:aurora_music/features/studio/domain/mixer_backend.dart';
 import 'package:aurora_music/features/studio/presentation/studio_skin.dart';
@@ -29,73 +30,24 @@ class StudioBrowser extends StatefulWidget {
 
 class _StudioBrowserState extends State<StudioBrowser> {
   final _text = TextEditingController();
-  List<Track>? _results;
-  bool _searching = false;
-  String? _searchError;
+  late final _browse = StudioBrowse(
+    library: () => widget.library(),
+    search: widget.search,
+  )..addListener(_rebuild);
+
+  void _rebuild() => setState(() {});
 
   @override
   void dispose() {
+    _browse.dispose();
     _text.dispose();
     super.dispose();
-  }
-
-  Future<void> _runSearch(String query) async {
-    final text = query.trim();
-    if (text.isEmpty) {
-      setState(() {
-        _results = null;
-        _searchError = null;
-      });
-      return;
-    }
-    final search = widget.search;
-    if (search == null) {
-      setState(() {
-        _results = _filter(widget.library(), text);
-        _searchError = null;
-      });
-      return;
-    }
-    setState(() {
-      _searching = true;
-      _searchError = null;
-    });
-    try {
-      final results = await search(text);
-      if (!mounted || _text.text.trim() != text) return;
-      setState(() => _results = results);
-    } catch (exception) {
-      if (!mounted || _text.text.trim() != text) return;
-      setState(() {
-        _results = const [];
-        _searchError = exception.toString().replaceFirst(
-          RegExp(r'^(Exception|StateError|Bad state):\s*'),
-          '',
-        );
-      });
-    } finally {
-      if (mounted) setState(() => _searching = false);
-    }
-  }
-
-  static List<Track> _filter(List<Track> tracks, String query) {
-    final needle = query.toLowerCase();
-    return [
-      for (final track in tracks)
-        if (track.title.toLowerCase().contains(needle) ||
-            track.artist.toLowerCase().contains(needle))
-          track,
-    ];
   }
 
   @override
   Widget build(BuildContext context) {
     final skin = widget.skin;
-    final query = _text.text.trim();
-    final tracks = _results ?? widget.library();
-    final visible = query.isEmpty || _results != null
-        ? tracks
-        : _filter(tracks, query);
+    final visible = _browse.visible;
     return Container(
       key: const ValueKey('studio-browser'),
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
@@ -116,7 +68,7 @@ class _StudioBrowserState extends State<StudioBrowser> {
                     hintText: 'Buscar en la biblioteca o en YouTube Music',
                     hintStyle: skin.label(12, color: skin.muted),
                     prefixIcon: Icon(Icons.search, size: 18, color: skin.muted),
-                    suffixIcon: _searching
+                    suffixIcon: _browse.searching
                         ? const Padding(
                             padding: EdgeInsets.all(12),
                             child: SizedBox.square(
@@ -126,7 +78,7 @@ class _StudioBrowserState extends State<StudioBrowser> {
                           )
                         : IconButton(
                             tooltip: 'Buscar',
-                            onPressed: () => _runSearch(_text.text),
+                            onPressed: () => _browse.submit(_text.text),
                             icon: const Icon(Icons.arrow_forward, size: 18),
                           ),
                     contentPadding: const EdgeInsets.symmetric(
@@ -145,11 +97,8 @@ class _StudioBrowserState extends State<StudioBrowser> {
                       ),
                     ),
                   ),
-                  onSubmitted: _runSearch,
-                  onChanged: (_) => setState(() {
-                    _results = null;
-                    _searchError = null;
-                  }),
+                  onSubmitted: _browse.submit,
+                  onChanged: _browse.edit,
                 ),
               ),
               const SizedBox(width: 8),
@@ -159,11 +108,11 @@ class _StudioBrowserState extends State<StudioBrowser> {
               ),
             ],
           ),
-          if (_searchError != null)
+          if (_browse.error != null)
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                _searchError!,
+                _browse.error!,
                 style: skin.label(10, color: skin.live),
               ),
             ),

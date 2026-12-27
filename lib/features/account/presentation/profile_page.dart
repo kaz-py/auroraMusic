@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 
 import 'package:aurora_music/app/app_controller.dart';
-import 'package:aurora_music/features/lastfm/application/lastfm_service.dart';
-import 'package:aurora_music/features/lastfm/application/lastfm_stats.dart';
+import 'package:aurora_music/features/account/presentation/listening_history_page.dart';
+import 'package:aurora_music/features/fmtracker/application/fmtracker_service.dart';
+import 'package:aurora_music/features/fmtracker/application/fmtracker_stats.dart';
 import 'package:aurora_music/shared/theme/aurora_tokens.dart';
 import 'package:aurora_music/features/account/presentation/profile_page_data.dart';
 import 'package:aurora_music/features/account/presentation/profile_theme.dart';
 
-/// Profile with Last.fm listening stats. Keeps the range and the stats future;
+/// Profile with FMTracker listening stats. Keeps the range and the stats future;
 /// the active theme lays them out (see `profile_theme.dart`).
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key, required this.controller});
@@ -21,7 +22,7 @@ class _ProfilePageState extends State<ProfilePage> {
   StatsRange _range = StatsRange.month;
   Future<ListenStats>? _future;
 
-  LastfmService? get _lb => widget.controller.lastfm;
+  FmTrackerService? get _lb => widget.controller.fmtracker;
 
   @override
   void initState() {
@@ -51,7 +52,13 @@ class _ProfilePageState extends State<ProfilePage> {
         context,
         ProfilePageData(
           controller: widget.controller,
-          lastfm: _lb,
+          onHistory: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  ListeningHistoryPage(controller: widget.controller),
+            ),
+          ),
+          fmtracker: _lb,
           range: _range,
           statsFuture: _statsFuture,
           onRange: (r) => setState(() {

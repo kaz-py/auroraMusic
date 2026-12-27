@@ -26,6 +26,7 @@ class ShellSettingsContext {
     required this.onManageDownloads,
     required this.onSearch,
     required this.confirm,
+    this.onOpenAccount,
   });
 
   final BuildContext context;
@@ -41,4 +42,7 @@ class ShellSettingsContext {
   final VoidCallback onManageDownloads;
   final VoidCallback onSearch;
   final ShellConfirm confirm;
+
+  /// Shows the account page in place of Settings; null pushes it as a route.
+  final VoidCallback? onOpenAccount;
 }

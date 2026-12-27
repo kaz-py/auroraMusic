@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
+
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -29,7 +31,10 @@ class LibraryDatabase {
   /// Motor Rust: los consumidores de SQL puro (sync, seguidos) usan sus primitivas.
   final LibraryDb engine;
 
-  Future<void> close() async => engine.dispose();
+  Future<void> close() async {
+    listensRevision.dispose();
+    engine.dispose();
+  }
 
   /// Se llama tras cada cambio local sincronizable (SyncService lo escucha).
   void Function()? onLocalChange;
@@ -105,16 +110,21 @@ class LibraryDatabase {
         id: row.id,
         name: row.name,
         trackIds: (jsonDecode(row.tracksJson) as List).cast<String>(),
+        description: row.description,
+        origin: PlaylistOrigin.values.asNameMap()[row.origin],
       ),
   ];
 
+  static PlaylistRow _playlistRow(MusicPlaylist playlist) => PlaylistRow(
+    id: playlist.id,
+    name: playlist.name,
+    tracksJson: jsonEncode(playlist.trackIds),
+    description: playlist.description,
+    origin: playlist.origin?.name,
+  );
+
   Future<void> savePlaylist(MusicPlaylist playlist) async {
-    engine.savePlaylist(
-      id: playlist.id,
-      name: playlist.name,
-      tracksJson: jsonEncode(playlist.trackIds),
-      mark: true,
-    );
+    engine.savePlaylist(playlist: _playlistRow(playlist), mark: true);
     onLocalChange?.call();
   }
 
@@ -134,18 +144,54 @@ class LibraryDatabase {
         for (final track in tracks)
           TrackRow(id: track.id, data: jsonEncode(track.toJson())),
       ],
-      playlists: [
-        for (final playlist in lists)
-          PlaylistRow(
-            id: playlist.id,
-            name: playlist.name,
-            tracksJson: jsonEncode(playlist.trackIds),
-          ),
-      ],
+      playlists: [for (final playlist in lists) _playlistRow(playlist)],
     );
     for (var i = 0; i < lists.length; i++) {
       onLocalChange?.call();
     }
+  }
+
+  final listensRevision = ValueNotifier<int>(0);
+
+  Future<void> recordListen(Track track, String scope, String device) async {
+    engine.recordListen(
+      scope: scope,
+      device: device,
+      trackJson: jsonEncode(track.toJson()),
+    );
+    listensRevision.value++;
+    onLocalChange?.call();
+  }
+
+  void claimAnonymousListens(String scope) {
+    engine.claimAnonymousListens(scope: scope);
+    listensRevision.value++;
+    onLocalChange?.call();
+  }
+
+  Future<List<({Track track, int plays, DateTime lastPlayed})>> readListens(
+    String scope, {
+    required bool top,
+    int offset = 0,
+    int limit = 50,
+    bool previous = false,
+  }) async {
+    final json = previous
+        ? engine.previousHistory()
+        : engine.readListens(
+            scope: scope,
+            top: top,
+            offset: offset,
+            limit: limit,
+          );
+    return [
+      for (final row in jsonDecode(json) as List)
+        (
+          track: Track.fromJson(row[0] as Map<String, dynamic>),
+          plays: row[1] as int,
+          lastPlayed: DateTime.fromMillisecondsSinceEpoch(row[2] as int),
+        ),
+    ];
   }
 
   Future<void> recordPlay(String id) async {

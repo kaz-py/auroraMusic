@@ -11,6 +11,10 @@ class _Data extends Fake implements EqualizerPageData {
 
   @override
   final WidgetBuilder buildDefault;
+
+  /// Sheets and side columns: every theme keeps the compact panel there.
+  @override
+  bool get fullPage => false;
 }
 
 void main() {

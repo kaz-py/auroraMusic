@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/shared/theme/modern_cristal.dart';
+import 'package:aurora_music/shared/theme/modern_glyph.dart';
 import 'package:aurora_music/shared/widgets/cover_backdrop_source.dart';
 import 'package:aurora_music/shared/widgets/cover_tone.dart' show coverContrast;
 import 'package:aurora_music/shared/widgets/mini_player_model.dart';
@@ -222,32 +223,41 @@ class _ModernMiniTintState extends State<ModernMiniTint> {
   );
 }
 
-/// Botón de utilidad de 44 px con tesela de radio 12: tooltip, semántica y
-/// objetivo propios. [active] = tesela de cristal con icono en el acento.
-class ModernMiniTile extends StatelessWidget {
-  const ModernMiniTile({
+/// Icon button of the floating player: board glyph, own tooltip and
+/// semantics. [width] is the board's pitch; the hit area is 44 px tall.
+class ModernBarButton extends StatelessWidget {
+  const ModernBarButton({
     super.key,
     required this.tip,
-    required this.icon,
+    required this.glyph,
     required this.onTap,
     this.active = false,
-    this.iconSize = 20,
+    this.size = 19,
+    this.width = 42,
+    this.color,
+    this.badge,
   });
 
   final String tip;
-  final IconData icon;
+  final ModernGlyphData glyph;
   final VoidCallback? onTap;
   final bool active;
-  final double iconSize;
+  final double size, width;
+
+  /// Idle colour (secondary text by default).
+  final Color? color;
+
+  /// Tiny mark over the icon (repeat one).
+  final String? badge;
 
   @override
   Widget build(BuildContext context) {
     final c = Cristal.of(context);
-    final color = onTap == null
+    final ink = onTap == null
         ? c.text3.withValues(alpha: .5)
         : active
         ? c.accent
-        : c.text2;
+        : color ?? c.text2;
     return Tooltip(
       message: tip,
       child: Semantics(
@@ -259,20 +269,26 @@ class ModernMiniTile extends StatelessWidget {
         onTap: onTap,
         child: ModernMiniPress(
           enabled: onTap != null,
-          child: SizedBox.square(
-            dimension: 44,
-            child: Material(
-              color: Colors.transparent,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: active ? BorderSide(color: c.accent) : BorderSide.none,
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: onTap,
-                child: Center(
-                  child: Icon(icon, size: iconSize, color: color),
-                ),
+          child: InkResponse(
+            radius: 20,
+            onTap: onTap,
+            child: SizedBox(
+              width: width,
+              height: 44,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  ModernGlyph(glyph, size: size, color: ink),
+                  if (badge case final badge?)
+                    Positioned(
+                      top: 7,
+                      right: 7,
+                      child: Text(
+                        badge,
+                        style: Cristal.mono(9, weight: 700, color: ink),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),

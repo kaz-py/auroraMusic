@@ -196,3 +196,29 @@ Future<void> jamGuard(
 void jamSay(BuildContext context, String text) {
   showUndoSnackBar(ScaffoldMessenger.maybeOf(context), Text(text));
 }
+
+/// Confirmation dialog; resolves to true when the user accepts [action].
+Future<bool> jamConfirm(
+  BuildContext context,
+  String title,
+  String body,
+  String action,
+) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(action),
+          ),
+        ],
+      ),
+    ) ??
+    false;

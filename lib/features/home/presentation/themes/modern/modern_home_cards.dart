@@ -26,6 +26,9 @@ const _coverShadow = [
   ),
 ];
 
+/// Cover side of the desktop hero.
+const double _kHeroCover = 220;
+
 /// Hero «Seguir escuchando»: portada, título, onda de búsqueda y play.
 class ModernHomeHero extends StatelessWidget {
   const ModernHomeHero({
@@ -46,24 +49,33 @@ class ModernHomeHero extends StatelessWidget {
     final queue = c.tracks.any((t) => t.id == track.id)
         ? c.tracks
         : <Track>[track];
+    Widget frame(Widget child) => compact
+        ? ModernGlass(
+            radius: 24,
+            padding: const EdgeInsets.all(16),
+            child: child,
+          )
+        : child;
     return RepaintBoundary(
-      child: ModernGlass(
-        radius: 24,
-        padding: EdgeInsets.all(compact ? 16 : 24),
-        child: LayoutBuilder(
+      child: frame(
+        LayoutBuilder(
           builder: (context, box) {
             final stacked = box.maxWidth < 280 || (compact && scaled);
             final side = stacked
                 ? (box.maxWidth < 200 ? box.maxWidth : 200.0)
                 : compact
                 ? 120.0
-                : 156.0;
+                : (box.maxWidth * .4).clamp(120.0, _kHeroCover);
             final cover = DecoratedBox(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(compact ? 16 : 20),
                 boxShadow: _coverShadow,
               ),
-              child: Artwork(track: track, size: side, radius: 16),
+              child: Artwork(
+                track: track,
+                size: side,
+                radius: compact ? 16 : 20,
+              ),
             );
             final info = _HeroInfo(
               data: data,
@@ -80,7 +92,7 @@ class ModernHomeHero extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       cover,
-                      SizedBox(width: compact ? 16 : 24),
+                      SizedBox(width: compact ? 16 : 36),
                       Expanded(child: info),
                     ],
                   );
@@ -118,10 +130,6 @@ class _HeroInfo extends StatelessWidget {
             ? c.audio.duration
             : track.duration;
         final position = current ? c.audio.position : Duration.zero;
-        final progress = length > Duration.zero
-            ? (position.inMilliseconds / length.inMilliseconds).clamp(0.0, 1.0)
-            : 0.0;
-        final canSeek = current && !jam && length > Duration.zero;
         final album = track.album?.trim() ?? '';
         final subtitle = compact
             ? [
@@ -163,6 +171,86 @@ class _HeroInfo extends StatelessWidget {
           ),
         );
         final vinyl = data.onVinyl;
+        if (!compact) {
+          final resumeAt = position.inSeconds > 0
+              ? 'Sigue donde lo dejaste: ibas por ${track.title}, en el minuto ${miniClock(position)}.'
+              : 'Empieza por ${track.title}.';
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                album.isNotEmpty ? 'Álbum de ${track.artist}' : track.artist,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Cristal.ui(15, weight: 500, color: cr.text2),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                album.isNotEmpty ? album : track.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Cristal.ui(
+                  64,
+                  weight: 800,
+                  color: cr.text,
+                  tracking: -.04,
+                  height: .98,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                resumeAt,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Cristal.ui(
+                  17,
+                  weight: 500,
+                  color: cr.text2,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 18),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  _HeroButton(
+                    label: playing
+                        ? 'Pausar'
+                        : position.inSeconds > 0
+                        ? 'Reanudar'
+                        : 'Reproducir',
+                    icon: playing
+                        ? Icons.pause_rounded
+                        : Icons.play_arrow_rounded,
+                    accent: true,
+                    onTap: jam ? null : toggle,
+                  ),
+                  _HeroButton(
+                    label: 'Añadir a la cola',
+                    icon: Icons.queue_music_outlined,
+                    onTap: jam ? null : () => unawaited(c.addToQueue(track)),
+                  ),
+                  if (vinyl != null)
+                    _HeroButton(
+                      label: 'Modo Vinilo',
+                      icon: Icons.album_outlined,
+                      onTap: jam
+                          ? null
+                          : () async {
+                              if (!current) {
+                                await c.playTrack(track, context: queue);
+                              }
+                              if (context.mounted) vinyl();
+                            },
+                    ),
+                ],
+              ),
+            ],
+          );
+        }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -193,59 +281,12 @@ class _HeroInfo extends StatelessWidget {
               ),
             ),
             SizedBox(height: compact ? 14 : 16),
-            if (!compact) ...[
-              Row(
-                children: [
-                  Text(
-                    miniClock(position),
-                    style: Cristal.mono(11.5, color: cr.text3, tracking: 0),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: ModernWaveSeekBar(
-                      progress: progress,
-                      seed: track.id,
-                      height: 36,
-                      onSeek: canSeek
-                          ? (f) => unawaited(
-                              c.seek(
-                                Duration(
-                                  milliseconds: (length.inMilliseconds * f)
-                                      .round(),
-                                ),
-                              ),
-                            )
-                          : null,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    miniClock(length),
-                    style: Cristal.mono(11.5, color: cr.text3, tracking: 0),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-            ],
             Wrap(
               spacing: 12,
               runSpacing: 10,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 play,
-                if (vinyl != null && !compact)
-                  ModernHomePill(
-                    label: 'Modo Vinilo',
-                    icon: Icons.album_outlined,
-                    onTap: jam
-                        ? null
-                        : () async {
-                            if (!current) {
-                              await c.playTrack(track, context: queue);
-                            }
-                            if (context.mounted) vinyl();
-                          },
-                  ),
                 ModernSignalChip(label: modernFormatLabel(track)),
               ],
             ),
@@ -379,20 +420,22 @@ class _ModernHomeDjState extends State<ModernHomeDj> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              children: [
-                Expanded(child: ModernLabel('DJ personal', color: cr.accent)),
-                if (active) ModernLabel('En vivo', color: cr.text2),
-              ],
-            ),
-            const SizedBox(height: 8),
+            if (compact) ...[
+              Row(
+                children: [
+                  Expanded(child: ModernLabel('DJ personal', color: cr.accent)),
+                  if (active) ModernLabel('En vivo', color: cr.text2),
+                ],
+              ),
+              const SizedBox(height: 8),
+            ],
             Text(
-              'Tu mezcla personal',
+              compact ? 'Tu mezcla personal' : 'Tu DJ, sin fin',
               style: Cristal.ui(
                 compact ? 18 : 22,
                 weight: 800,
                 color: cr.text,
-                tracking: -.02,
+                tracking: compact ? -.02 : 0,
                 height: 1.2,
               ),
             ),
@@ -415,7 +458,9 @@ class _ModernHomeDjState extends State<ModernHomeDj> {
                   ? (next == null
                         ? 'La cola no termina: el DJ sigue sumando canciones.'
                         : 'A continuación: $next')
-                  : 'Sesión sin fin con tu perfil, tus favoritos y recomendaciones.',
+                  : compact
+                  ? 'Sesión sin fin con tu perfil, tus favoritos y recomendaciones.'
+                  : 'Ordena por tu gusto y suma radio de YouTube y FMTracker cuando hace falta. La cola nunca termina.',
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style: Cristal.ui(13, weight: 500, color: cr.text2),
@@ -461,7 +506,21 @@ class _ModernHomeDjState extends State<ModernHomeDj> {
           padding: EdgeInsets.all(compact ? 16 : 20),
           child: LayoutBuilder(
             builder: (context, box) {
-              final eq = ModernHomeEq(active: active);
+              final Widget eq = compact
+                  ? ModernHomeEq(active: active)
+                  : Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: cr.accentSoft,
+                      ),
+                      child: Icon(
+                        Icons.auto_awesome,
+                        size: 22,
+                        color: cr.accent,
+                      ),
+                    );
               if (compact && box.maxWidth >= 300 && !scaled) {
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
@@ -602,6 +661,61 @@ class ModernHomeDjMore extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// 52 px pill button of the desktop hero (thin outline, accent when primary).
+class _HeroButton extends StatelessWidget {
+  const _HeroButton({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+    this.accent = false,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback? onTap;
+  final bool accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final cr = Cristal.of(context);
+    return Material(
+      color: Colors.transparent,
+      shape: StadiumBorder(
+        side: BorderSide(color: accent ? cr.accent : cr.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 20, color: onTap == null ? cr.text3 : cr.text),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Cristal.ui(
+                      15,
+                      weight: 700,
+                      color: onTap == null ? cr.text3 : cr.text,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

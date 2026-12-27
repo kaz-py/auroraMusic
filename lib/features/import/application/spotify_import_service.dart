@@ -133,6 +133,7 @@ class SpotifyImportService {
       albums: result.albums.length,
       artists: result.artists.length,
       skipped: result.skipped,
+      trackCount: result.trackCount,
       playlistIds: [
         for (final playlist in newPlaylists) playlist.id,
         for (final playlist in updatedPlaylists) playlist.id,

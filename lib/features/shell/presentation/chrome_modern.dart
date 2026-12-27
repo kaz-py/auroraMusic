@@ -3,15 +3,47 @@ import 'package:flutter/material.dart';
 import 'package:aurora_music/core/window_controls.dart';
 import 'package:aurora_music/features/shortcuts/application/shortcut_service.dart';
 import 'package:aurora_music/shared/theme/modern_cristal.dart';
+import 'package:aurora_music/shared/theme/modern_panel.dart';
+import 'package:aurora_music/shared/theme/modern_shell_aura.dart';
 import 'package:aurora_music/features/jam/presentation/jam_widgets.dart';
+import 'package:aurora_music/features/studio/presentation/equalizer_panel.dart';
 import 'package:aurora_music/features/shell/presentation/right_panel/modern_aside_panel.dart';
-import 'package:aurora_music/features/studio/presentation/session_aside.dart';
 import 'package:aurora_music/features/shell/presentation/modern_header.dart';
 import 'package:aurora_music/features/shell/presentation/modern_mobile_nav.dart';
-import 'package:aurora_music/features/shell/presentation/modern_sidebar.dart';
+import 'package:aurora_music/features/shell/presentation/modern_rail.dart';
+import 'package:aurora_music/features/playback/presentation/mini_player/mini_player_host.dart';
+import 'package:aurora_music/features/shell/presentation/shell_sections.dart';
 import 'package:aurora_music/features/shell/presentation/modern_top_bar.dart';
 import 'package:aurora_music/features/shell/presentation/shell_chrome.dart';
 import 'package:aurora_music/features/shell/presentation/shell_nav.dart';
+
+/// Downloads, Settings, DJ, Jam, the equalizer, Artists, Studio and the
+/// Spotify import draw their own heading.
+const _boardPages = [
+  3,
+  7,
+  8,
+  9,
+  11,
+  12,
+  13,
+  studioSection,
+  spotifyImportSection,
+];
+
+/// The player and mixer boards have no floating capsule.
+const _fullHeightPages = [4, studioSection];
+
+/// Pages whose scroll end already clears the floating player.
+const _selfPadded = [0, 1, 2, 3, 7, 8, 9, 11, 12, 13, spotifyImportSection];
+
+const _fadeHeight = 220.0;
+
+bool _suppressInStudio(
+  BuildContext context,
+  String kind, {
+  required bool rail,
+}) => rail && ShellNav.maybeOf(context)?.section == studioSection;
 
 /// Dueño: tema Modern. Chrome del shell: barra de título, sidebar, panel
 /// lateral, cabecera, aviso de error, navegación móvil y ancho máximo del
@@ -27,8 +59,6 @@ class ModernChrome extends ShellChrome {
     return MouseOnlyRegion(
       child: ModernTopBar(
         onNavigate: scope.onNavigate,
-        onProfile: scope.onProfile,
-        avatar: scope.avatar,
         // La página Buscar lleva su propio campo (comparte el foco).
         searchController: scope.rail && scope.section != 1
             ? scope.searchController
@@ -39,58 +69,101 @@ class ModernChrome extends ShellChrome {
         searchHint: modernShortcutText(scope.shortcuts, ShortcutId.searchFocus),
         sessionText: scope.jamOn
             ? 'JAM · ${scope.jam!.peopleCount} ${scope.jam!.peopleCount == 1 ? 'PERSONA' : 'PERSONAS'} · ${scope.jam!.roleLabel.toUpperCase()}'
-            : 'INICIAR UNA JAM',
+            : 'Jam',
         activeSession: scope.jamOn,
+        onBack: scope.onBack,
+        onForward: scope.onForward,
+        canGoBack: scope.canGoBack,
+        canGoForward: scope.canGoForward,
         onSession: scope.jamOn ? scope.onOpenJamPanel : scope.onStartJam,
       ),
     );
   }
 
   @override
-  Widget backdrop(BuildContext context, ShellScope scope, Widget child) =>
-      ListenableBuilder(
-        listenable: scope.controller,
-        builder: (context, _) =>
-            ModernAura(track: scope.controller.nowTrack, child: child),
-      );
+  bool get topBarBesideSidebar => true;
 
   @override
-  Widget? sidebar(BuildContext context, ShellScope scope) {
-    if (!scope.rail) return null;
-    return ModernSidebar(
-      controller: scope.controller,
-      selected: scope.section,
-      onNavigate: scope.onNavigate,
-      onPlaylist: scope.onOpenLibrary,
-      onCreatePlaylist: scope.onCreatePlaylist,
-      shortcuts: scope.shortcuts,
-      friendsBadge: scope.friendsBadge,
-      // Carril de iconos en anchos medios y en el reproductor (4).
-      collapsed: !scope.wide || scope.sidebarCollapsed || scope.section == 4,
+  bool playerOverContent(ShellScope shell) =>
+      shell.rail && !_fullHeightPages.contains(shell.section);
+
+  /// Fade of the boards under the floating player.
+  @override
+  Widget? playerFade(BuildContext context, ShellScope shell) {
+    if (shell.controller.nowTrack == null) return null;
+    final canvas = Cristal.of(context).canvas;
+    return Container(
+      height: _fadeHeight,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [canvas.withValues(alpha: 0), canvas],
+          stops: const [0, .7],
+        ),
+      ),
     );
   }
 
   @override
-  bool sidebarCollapsible(ShellScope scope) => scope.wide && scope.section != 4;
+  MiniPlayerSuppressor? get miniPlayerSuppressor => _suppressInStudio;
 
   @override
-  Widget? aside(BuildContext context, ShellScope scope) {
-    if (!scope.desktop) return null;
-    // Reproduciendo: panel Cola / Ahora suena / Letras del prototipo.
-    if (scope.section == 4) return ModernAside(scope: scope);
-    // Inicio no lleva panel (el prototipo lo deja libre; la Jam se abre desde
-    // la barra superior).
-    if (scope.section == 0 ||
-        scope.controller.jamPlaybackActive ||
-        const [3, 5, 6, 7, 13, 11].contains(scope.section)) {
-      return null;
-    }
-    return StudioSessionAside(
-      controller: scope.controller,
-      jam: scope.jam,
-      onStartJam: scope.onStartJam,
-      onJam: () => scope.onNavigate(9),
-      onQueue: () => scope.onNavigate(scope.jamOn ? 9 : 5),
+  Widget backdrop(BuildContext context, ShellScope scope, Widget child) =>
+      ListenableBuilder(
+        listenable: scope.controller,
+        builder: (context, _) => ModernShellAura(
+          track: scope.controller.nowTrack,
+          layout: scope.rail
+              ? ModernAuraLayout.ofSection(scope.section)
+              : ModernAuraLayout.phone,
+          child: child,
+        ),
+      );
+
+  @override
+  Widget? sectionOverride(
+    BuildContext context,
+    ShellScope scope,
+    int section,
+  ) => section == 13
+      ? EqualizerPanel(controller: scope.controller, fullPage: true)
+      : null;
+
+  @override
+  Widget? sidebar(BuildContext context, ShellScope scope) {
+    if (!scope.rail) return null;
+    final c = scope.controller;
+    return ModernRail(
+      selected: scope.section,
+      onNavigate: scope.onNavigate,
+      shortcuts: scope.shortcuts,
+      friendsBadge: scope.friendsBadge,
+      avatar: scope.avatar,
+      profileName: c.accounts?.profile?.username ?? c.profileName,
+      onProfile: scope.onProfile,
+    );
+  }
+
+  /// The boards only have the rail.
+  @override
+  bool sidebarCollapsible(ShellScope scope) => false;
+
+  /// Only the player board has a right panel.
+  @override
+  Widget? aside(BuildContext context, ShellScope scope) =>
+      scope.desktop && scope.section == 4 ? ModernAside(scope: scope) : null;
+
+  @override
+  bool get asideSeam => false;
+
+  @override
+  Widget? asideReveal(BuildContext context, ShellScope scope) {
+    final toggle = scope.onToggleAside;
+    if (toggle == null) return null;
+    return ModernAsideReveal(
+      onTap: toggle,
+      shortcut: scope.shortcuts.labelOf(ShortcutId.toggleAside),
     );
   }
 
@@ -98,12 +171,14 @@ class ModernChrome extends ShellChrome {
   Widget? header(BuildContext context, ShellScope scope) {
     // El reproductor (4) dibuja su propia cabecera.
     if (scope.section == 4) return null;
+    // The library, Settings, DJ and Jam pages draw their own title.
+    if (scope.section == 2 || _boardPages.contains(scope.section)) return null;
     if (!scope.rail) {
       return scope.section == 0 && scope.playlist == null
           ? ModernGreetingHeader(scope: scope)
           : ModernPageHeader(scope: scope);
     }
-    return scope.wide && const [0, 3].contains(scope.section)
+    return scope.wide && scope.section == 0
         ? null
         : ModernPageHeader(scope: scope);
   }
@@ -123,16 +198,26 @@ class ModernChrome extends ShellChrome {
       : ModernBottomNav(scope: scope);
 
   @override
-  Widget contentFrame(BuildContext context, ShellScope scope, Widget child) =>
-      Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: const [4, 5, 9, 11].contains(scope.section)
-                ? double.infinity
-                : 1600,
-          ),
-          child: child,
+  Widget contentFrame(BuildContext context, ShellScope scope, Widget child) {
+    final framed = Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: const [4, 5, 9].contains(scope.section)
+              ? double.infinity
+              : 1600,
         ),
-      );
+        child: child,
+      ),
+    );
+    // Pages without their own scroll clearance end above the player.
+    final covered =
+        playerOverContent(scope) &&
+        scope.controller.nowTrack != null &&
+        !_selfPadded.contains(scope.section);
+    return Padding(
+      padding: EdgeInsets.only(bottom: covered ? kModernPlayerClearance : 0),
+      child: framed,
+    );
+  }
 }
