@@ -73,6 +73,7 @@ extension JamServiceJoin on JamService {
         'La invitación de Jam venció. Solicita un QR nuevo.',
       );
     }
+    retryTimer?.cancel();
     final generation = ++this.generation;
     final ready = Completer<void>();
     avatarProbe = hostLacksAvatar = false;
@@ -225,15 +226,16 @@ extension JamServiceJoin on JamService {
       await ready.future.timeout(Duration(seconds: transport == null ? 5 : 12));
       pingTimer?.cancel();
       pingTimer = Timer.periodic(
-        // Online every ping is a server call (3 writes and a message): 20 s
-        // is enough to keep the clock in sync.
-        Duration(seconds: transport == null ? 2 : 20),
+        // WebRTC pings are peer-to-peer. Allow a missed pong before the 25 s timeout.
+        Duration(seconds: transport == null ? 2 : 10),
         (_) => ping(),
       );
       sendMyAvatar();
       ping();
       retryAttempt = 0;
+      lastErrorCode = null;
       hostLostTimer?.cancel();
+      hostLostTimer = null;
     } catch (failure) {
       if (generation != this.generation || disposed) return;
       httpClient?.close(force: true);
@@ -327,6 +329,7 @@ extension JamServiceJoin on JamService {
       uid: uid,
       hostUid: room.hostUid,
       name: localName,
+      now: clock,
     );
     try {
       await guest.start();
@@ -398,6 +401,16 @@ extension JamServiceJoin on JamService {
   void clientDisconnected() {
     pingTimer?.cancel();
     probeTimer?.cancel();
+    final peer = client;
+    if (peer is JamGuestPeer) {
+      logState('guest lost reason=${peer.closeReason ?? 'channel'}');
+      if (peer.channel case WebRtcJamChannel channel
+          when channel.endedByServer) {
+        transport = null;
+        endRemote(channel.failure ?? 'La sesión de Jam terminó.');
+        return;
+      }
+    }
     if (connection != JamConnection.closed) {
       connection = JamConnection.disconnected;
       error = isRemote ? remoteLostMessage() : JamService.connectionHelp;
@@ -438,13 +451,13 @@ extension JamServiceJoin on JamService {
     if (!isRemote || isHost || stopRetry || disposed || terminalError) {
       return;
     }
-    if (invite == null) return;
-    retryTimer?.cancel();
+    if (invite == null || retryTimer?.isActive == true) return;
     final base = min(60, 1 << min(retryAttempt, 6));
     final wait = Duration(
       milliseconds: (base * 1000 * (0.5 + Random().nextDouble() / 2)).round(),
     );
     retryAttempt++;
+    logState('guest retry $retryAttempt in ${wait.inMilliseconds}ms');
     retryTimer = Timer(wait, () {
       if (disposed || stopRetry || connection == JamConnection.closed) return;
       reconnect().catchError((Object _) {});

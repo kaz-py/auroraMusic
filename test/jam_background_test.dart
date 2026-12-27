@@ -393,6 +393,76 @@ void main() {
       await until(room.host, () => room.host.queue.length == 2);
     });
 
+    testWidgets(
+      'host and guest stay connected for 30 minutes and recover after lock',
+      (tester) async {
+        final backend = FakeJamBackend();
+        final host = JamService(clock: tester.binding.clock.now);
+        final guest = JamService(clock: tester.binding.clock.now);
+        final hostTransport = backend.transport();
+        final guestTransport = backend.transport();
+        await host.hostRemote(hostTransport, name: 'Ana');
+        await guest.joinRemote(guestTransport, host.invite!.code, name: 'Beto');
+        final id = guest.participantId;
+        Future<void> advance(int seconds) async {
+          for (var i = 0; i < seconds; i++) {
+            await tester.pump(const Duration(seconds: 1));
+            // Stream cancellation may complete in the root zone.
+            await tester.runAsync(() => pumpEventQueue(times: 1));
+          }
+        }
+
+        await tester.pump(const Duration(minutes: 30));
+        expect(backend.cmdCount, greaterThanOrEqualTo(180));
+        expect(guest.connection, JamConnection.connected);
+        expect(hostTransport.channels, hasLength(1));
+        expect(guestTransport.channels, hasLength(1));
+        expect(
+          host.participants.singleWhere((p) => p.id == id).connected,
+          isTrue,
+        );
+
+        host.appBackgrounded();
+        guest.appBackgrounded();
+        hostTransport.channels.single.setOnline(false);
+        guestTransport.cut(true);
+        await tester.pump(const Duration(seconds: 2));
+        host.appResumed();
+        guest.appResumed();
+        await advance(12);
+        expect(hostTransport.channels, hasLength(2));
+        guestTransport.cut(false);
+        await advance(10);
+        expect(guestTransport.channels.length, greaterThan(1));
+        host.addTrack(song(1));
+        await advance(1);
+        expect(guest.participantId, id);
+        expect(host.isHost, isTrue);
+        expect(guest.connected, isTrue);
+        expect(guest.queue, hasLength(1));
+        final closing = Future.wait([guest.close(), host.close()]);
+        await advance(2);
+        await closing;
+      },
+    );
+
+    test(
+      'foreground host recovers a stuck channel without a resume event',
+      () async {
+        final room = await newRoom();
+        room.host.hubRecoveryDelay = const Duration(milliseconds: 40);
+        final code = room.code;
+        final old = room.hostT.channels.single;
+        old.setOnline(false);
+        await _wait(160);
+        expect(room.hostT.channels, hasLength(2));
+        expect(room.host.hub!.channel.isOnline, isTrue);
+        expect(room.host.isHost, isTrue);
+        expect(room.code, code);
+        expect(room.host.error, isNull);
+      },
+    );
+
     test('canal del anfitrión que no vuelve: se reabre y los invitados '
         'se reincorporan solos', () async {
       final room = await newRoom();

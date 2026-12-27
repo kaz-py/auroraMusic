@@ -55,6 +55,10 @@ class WebRtcJamChannel implements JamChannel {
   Stream<bool> get online => _online.stream;
   @override
   bool get isOnline => _isOnline && !_closed;
+  bool get endedByServer => switch (signaling) {
+    IoJamSignaling io => io.endedByServer,
+    _ => false,
+  };
   @override
   String? get failure => _failure;
 
@@ -257,7 +261,9 @@ class WebRtcJamChannel implements JamChannel {
   }
 
   Future<void> _acceptGuest(JamSignal signal) async {
-    if (_peers.containsKey(signal.from)) return;
+    // A replacement socket with the same authenticated uid sends no leave.
+    final prior = _peers.remove(signal.from);
+    if (prior != null) unawaited(prior.close());
     final name = _nameFrom(signal);
     _names[signal.from] = name;
     _joinedAt[signal.from] = DateTime.now();
@@ -265,8 +271,20 @@ class WebRtcJamChannel implements JamChannel {
     _peers[signal.from] = peer;
     _bind(signal.from, peer);
     try {
-      await peer.startAsHost(send: signaling.send);
+      await peer.startAsHost(
+        send: (outgoing) async {
+          if (_closed || _peers[signal.from] != peer) return;
+          try {
+            await signaling.send(outgoing);
+          } on JamRemoteException catch (failure) {
+            if (!_closed && _peers[signal.from] == peer) {
+              _dropPeer(signal.from, failure.message);
+            }
+          }
+        },
+      );
     } catch (_) {
+      if (_closed || _peers[signal.from] != peer) return;
       _dropPeer(
         signal.from,
         'Sin conexión directa (ICE): no se pudo crear el canal.',
@@ -289,9 +307,10 @@ class WebRtcJamChannel implements JamChannel {
   }
 
   void _bind(String peerId, WebRtcPeer peer) {
+    bool current() => !_closed && identical(_peers[peerId], peer);
     _subscriptions.add(
       peer.jam.listen((text) {
-        if (_closed) return;
+        if (!current()) return;
         if (!asHost) {
           // The guest only accepts frames from the actual host.
           if (_hostId == null || peerId != _hostId) return;
@@ -308,11 +327,12 @@ class WebRtcJamChannel implements JamChannel {
     );
     _subscriptions.add(
       peer.chat.listen((text) {
-        if (!_closed && !_chat.isClosed) _chat.add(text);
+        if (current() && !_chat.isClosed) _chat.add(text);
       }),
     );
     _subscriptions.add(
       peer.errors.listen((message) {
+        if (!current()) return;
         _failure = message;
         if (asHost) {
           _dropPeer(peerId, message);
@@ -324,7 +344,7 @@ class WebRtcJamChannel implements JamChannel {
     unawaited(
       peer.connected
           .then((_) {
-            if (_closed) return;
+            if (!current()) return;
             if (asHost) {
               if (!_presence.isClosed) {
                 _presence.add(JamPresenceEvent(peerId, joined: true));
@@ -335,6 +355,7 @@ class WebRtcJamChannel implements JamChannel {
             }
           })
           .catchError((Object error) {
+            if (!current()) return;
             final message = error is JamException
                 ? error.message
                 : 'Sin conexión directa (ICE): no se pudo establecer el canal.';

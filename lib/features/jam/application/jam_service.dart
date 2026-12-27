@@ -156,9 +156,20 @@ class JamService extends ChangeNotifier {
         .toList();
   }
 
+  JamConnection _loggedConnection = JamConnection.idle;
+
+  void logState(String event) {
+    debugPrint('[aurora.jam] ${connection.name} $event');
+  }
+
   /// Notifies listeners unless the service has been disposed.
   void notifyChanged() {
-    if (!disposed) notifyListeners();
+    if (disposed) return;
+    if (_loggedConnection != connection) {
+      logState('previous=${_loggedConnection.name}');
+      _loggedConnection = connection;
+    }
+    notifyListeners();
   }
 
   Future<void> close() async {

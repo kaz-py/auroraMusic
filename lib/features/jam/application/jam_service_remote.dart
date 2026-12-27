@@ -83,21 +83,38 @@ extension JamServiceRemote on JamService {
         notifyChanged();
       };
     }
-    final hub = JamHubHost(channel, hostUid: uid);
+    final hub = JamHubHost(channel, hostUid: uid, now: clock);
     if (background) hub.pause();
     this.hub = hub;
     hub.arrivals.listen((peer) => unawaited(_admit(peer)));
     channel.online.listen((online) {
-      if (disposed || !isHost) return;
+      if (disposed || !isHost || this.hub != hub) return;
+      logState('host channel online=$online');
       if (online) {
+        hubWatch?.cancel();
+        retryAttempt = 0;
         error = null;
         broadcast();
+      } else if (channel is WebRtcJamChannel && channel.endedByServer) {
+        // A replaced socket must not close the new owner's room.
+        this.transport = null;
+        endRemote(channel.failure ?? 'La sesión de Jam terminó.');
+        return;
       } else {
         error = channel.failure ?? 'Sin conexión; reconectando la Jam…';
+        watchHub();
       }
       notifyChanged();
     });
-    await channel.track();
+    try {
+      await channel.track();
+    } catch (_) {
+      if (this.hub == hub) {
+        this.hub = null;
+        await hub.close();
+      }
+      rethrow;
+    }
   }
 
   /// The server already verified the identity (`from`); role, name and mute
@@ -156,9 +173,17 @@ extension JamServiceRemote on JamService {
 
   void heartbeatNow() {
     final room = this.room;
-    if (room != null) {
-      transport?.heartbeat(room.code).catchError((Object _) {});
-    }
+    if (room == null) return;
+    final session = generation;
+    transport?.heartbeat(room.code).catchError((Object failure) {
+      if (disposed || generation != session || this.room != room) return;
+      logState('heartbeat failed: ${failure.runtimeType}');
+      if (isHost) {
+        watchHub();
+      } else if (!background && connection == JamConnection.connected) {
+        ping();
+      }
+    });
   }
 
   /// The online host tells guests that it goes to the background (`s` seconds
@@ -172,25 +197,44 @@ extension JamServiceRemote on JamService {
 
   /// If the host channel is still down after returning, it is reopened.
   void watchHub() {
-    hubWatch?.cancel();
     final hub = this.hub;
-    if (hub == null || hub.channel.isOnline) return;
-    hubWatch = Timer(hubRecoveryDelay, () async {
-      if (disposed || this.hub != hub || !isHost || hub.channel.isOnline) {
+    if (!isHost ||
+        disposed ||
+        hub?.channel.isOnline == true ||
+        hubWatch?.isActive == true) {
+      return;
+    }
+    final session = generation;
+    final delay = hubRecoveryDelay * (1 << retryAttempt.clamp(0, 3));
+    logState('host retry in ${delay.inMilliseconds}ms');
+    hubWatch = Timer(delay, () async {
+      if (disposed ||
+          generation != session ||
+          this.hub != hub ||
+          !isHost ||
+          hub?.channel.isOnline == true) {
         return;
       }
       final transport = this.transport, room = this.room;
       if (transport == null || room == null) return;
       this.hub = null;
-      await hub.close(); // guests resume with their `hello`
       try {
+        await hub?.close(); // guests resume with their `hello`
+        if (disposed || generation != session || !isHost) return;
         await startRemoteHub(transport, room);
+        if (disposed || generation != session || !isHost) return;
+        retryAttempt = 0;
         error = null;
+        logState('host channel recovered');
+        broadcast();
       } catch (failure) {
+        if (disposed || generation != session || !isHost) return;
+        retryAttempt++;
         error = remoteErrorOf(failure);
+        logState('host recovery failed: ${failure.runtimeType}');
+        watchHub();
       }
       notifyChanged();
-      watchHub();
     });
   }
 }

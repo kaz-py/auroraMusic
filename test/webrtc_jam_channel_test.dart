@@ -229,6 +229,38 @@ void main() {
     },
   );
 
+  test(
+    'a returning guest replaces stale ICE without losing the new peer',
+    () async {
+      final signaling = _FakeSignaling();
+      final factory = _FakeFactory();
+      final channel = WebRtcJamChannel(
+        signaling: signaling,
+        selfId: 'host',
+        asHost: true,
+        factory: factory,
+      );
+      addTearDown(channel.close);
+      await channel.track();
+      signaling.emit(_join('guest'));
+      await pumpEventQueue();
+      final stale = factory.created['guest']!..open();
+      await pumpEventQueue();
+      signaling.emit(_join('guest'));
+      await pumpEventQueue();
+      final current = factory.created['guest']!;
+      expect(current, isNot(same(stale)));
+      current.open();
+      stale.fail('late ICE failure');
+      await pumpEventQueue();
+      await channel.send(
+        const JamEnvelope(from: 'host', to: 'guest', text: '{"kind":"state"}'),
+      );
+      expect(current.jamSent, ['{"kind":"state"}']);
+      expect(stale.jamSent, isEmpty);
+    },
+  );
+
   test('guest keeps signaling after connecting', () async {
     final signaling = _FakeSignaling();
     final factory = _FakeFactory();

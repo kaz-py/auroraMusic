@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:aurora_music/features/jam/data/transport/jam_transport.dart';
 
 /// One WebRTC signaling frame relayed by the Jam Durable Object.
@@ -110,6 +112,7 @@ class IoJamSignaling implements JamSignaling {
   final _messages = StreamController<JamSignal>.broadcast();
   WebSocket? _socket;
   void Function()? onDisconnect;
+  bool endedByServer = false;
   Timer? _retry;
   bool _closed = false;
 
@@ -119,11 +122,21 @@ class IoJamSignaling implements JamSignaling {
   @override
   Future<void> connect() async {
     if (_socket != null) return;
-    _listen(await _open());
+    final socket = await _open();
+    if (_closed) {
+      await socket.close();
+      throw JamRemoteException('network');
+    }
+    _listen(socket);
   }
 
   Future<WebSocket> _open() async {
-    final access = await token();
+    final String? access;
+    try {
+      access = await token().timeout(connectTimeout);
+    } catch (_) {
+      throw JamRemoteException('network');
+    }
     if (access == null || access.isEmpty) {
       throw JamRemoteException(
         'network',
@@ -144,6 +157,7 @@ class IoJamSignaling implements JamSignaling {
     // Keeps NAT mappings alive and notices a dead link.
     socket.pingInterval = pingInterval;
     _socket = socket;
+    debugPrint('[aurora.jam] signaling connected');
     socket.listen(
       (data) {
         if (_closed) return;
@@ -163,10 +177,14 @@ class IoJamSignaling implements JamSignaling {
   void _lost(WebSocket socket) {
     if (_closed || !identical(socket, _socket)) return;
     _socket = null;
-    onDisconnect?.call();
-    if (!reconnect ||
+    endedByServer =
         socket.closeCode == _kickedCode ||
-        _finalReasons.contains(socket.closeReason)) {
+        _finalReasons.contains(socket.closeReason);
+    debugPrint(
+      '[aurora.jam] signaling lost code=${socket.closeCode} terminal=$endedByServer',
+    );
+    onDisconnect?.call();
+    if (!reconnect || endedByServer) {
       _finish();
     } else {
       _scheduleRetry(0);
@@ -177,6 +195,9 @@ class IoJamSignaling implements JamSignaling {
     if (attempt >= _maxRetries) return _finish();
     var delay = retryDelay * (1 << (attempt < 5 ? attempt : 5));
     if (delay > _maxRetryDelay) delay = _maxRetryDelay;
+    debugPrint(
+      '[aurora.jam] signaling retry ${attempt + 1} in ${delay.inMilliseconds}ms',
+    );
     _retry = Timer(delay, () async {
       try {
         final socket = await _open();

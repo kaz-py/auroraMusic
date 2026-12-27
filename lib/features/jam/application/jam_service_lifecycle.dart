@@ -13,6 +13,7 @@ extension JamServiceLifecycle on JamService {
   void appBackgrounded() {
     if (background || disposed) return;
     background = true;
+    if (isRemote) logState('background');
     hub?.pause();
     final client = this.client;
     if (client is JamGuestPeer) client.pause();
@@ -22,6 +23,7 @@ extension JamServiceLifecycle on JamService {
   void appResumed() {
     if (!background) return;
     background = false;
+    if (isRemote) logState('resumed');
     if (disposed ||
         connection == JamConnection.closed ||
         connection == JamConnection.idle) {
