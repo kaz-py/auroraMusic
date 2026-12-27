@@ -254,6 +254,7 @@ class SpotifyCoordinator {
             album: importedTrack.album,
             spotifyUri: importedTrack.uri,
             spotifyMatchPending: true,
+            inLibrary: false,
           );
           newTracks.add(track);
           trackIds.add(track.id);
@@ -601,16 +602,19 @@ class SpotifyCoordinator {
     ctx.notify();
     try {
       final imported = await ctx.source.importPlaylist(Uri.parse(url.trim()));
-      for (final track in imported) {
-        await library.remember(track);
-      }
+      final known = {for (final track in state.tracks) track.id};
+      final newTracks = [
+        for (final track in imported)
+          if (known.add(track.id)) track.copyWith(inLibrary: false),
+      ];
       final playlist = MusicPlaylist(
         id: 'list_${DateTime.now().microsecondsSinceEpoch}',
         name: 'Lista importada',
         trackIds: imported.map((item) => item.id).toList(),
         origin: PlaylistOrigin.link,
       );
-      await ctx.database.savePlaylist(playlist);
+      await ctx.database.saveTracksAndPlaylists(newTracks, [playlist]);
+      state.tracks.insertAll(0, newTracks);
       state.playlists.add(playlist);
     } catch (exception) {
       ctx.report(exception);

@@ -20,13 +20,17 @@ class LibraryStore {
   /// Inserts or updates [track] in the in-memory library and persists it.
   ///
   /// Keeps the local file path when the incoming track comes without one.
-  Future<void> remember(Track track) async {
+  Future<void> remember(Track track, {bool addToLibrary = false}) async {
     final state = ctx.state;
     final index = state.tracks.indexWhere((item) => item.id == track.id);
-    if (index >= 0 &&
-        track.localPath == null &&
-        state.tracks[index].localPath != null) {
-      track = track.copyWith(localPath: state.tracks[index].localPath);
+    final existing = index < 0 ? null : state.tracks[index];
+    final inLibrary = addToLibrary || (existing ?? track).inLibrary;
+    if (track.inLibrary != inLibrary ||
+        (track.localPath == null && existing?.localPath != null)) {
+      track = track.copyWith(
+        localPath: track.localPath ?? existing?.localPath,
+        inLibrary: inLibrary,
+      );
     }
     if (index < 0) {
       state.tracks.insert(0, track);

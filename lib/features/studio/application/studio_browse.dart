@@ -48,7 +48,7 @@ class StudioBrowse extends ChangeNotifier {
     final tracks = library();
     switch (_source) {
       case StudioSource.all || StudioSource.library:
-        return tracks;
+        return tracks.where((track) => track.inLibrary).toList();
       case StudioSource.downloads:
         return [
           for (final track in tracks)

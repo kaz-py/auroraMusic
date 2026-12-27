@@ -125,6 +125,7 @@ void main() {
         (track) => track.title == 'Song',
       );
       expect(restoredSong.spotifyUri, 'spotify:track:abc');
+      expect(restoredSong.inLibrary, isFalse);
       expect(restoredSong.isPendingSpotifyMatch, isTrue);
     },
   );

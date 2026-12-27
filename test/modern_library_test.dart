@@ -10,6 +10,14 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fakes.dart';
 
+class _PlaylistSource extends FakeSource {
+  @override
+  Future<List<Track>> importPlaylist(Uri url) async => const [
+    Track(id: 'a', title: 'Primera', artist: 'Marea', album: 'Costa'),
+    Track(id: 'c', title: 'Tercera', artist: 'Sur', album: 'Isla'),
+  ];
+}
+
 void main() {
   late AppController controller;
   late FollowService follows;
@@ -17,6 +25,7 @@ void main() {
   Future<void> mount(WidgetTester tester) async {
     await tester.runAsync(() async {
       controller = await createTestController(
+        source: _PlaylistSource(),
         tracks: const [
           Track(id: 'a', title: 'Primera', artist: 'Marea', album: 'Costa'),
           Track(id: 'b', title: 'Segunda', artist: 'Marea', album: 'Costa'),
@@ -29,7 +38,8 @@ void main() {
           ),
         ],
       );
-      await controller.toggleFavorite(controller.tracks.first);
+      await controller.toggleFavorite(controller.tracks.last);
+      await controller.importPlaylist('https://example.org/playlist');
       follows = FollowService(
         repository: FollowRepository(controller.database),
         fetchArtist: (_) async => const ArtistPage(),
@@ -80,19 +90,34 @@ void main() {
     await tester.pump();
   }
 
+  test('link imports preserve saved tracks and allow explicit saves', () async {
+    final c = await createTestController(
+      source: _PlaylistSource(),
+      tracks: const [Track(id: 'a', title: 'Saved', artist: 'Marea')],
+    );
+    addTearDown(() => closeTestController(c));
+    await c.importPlaylist('https://example.org/playlist');
+    await c.importPlaylist('https://example.org/playlist');
+    final saved = await c.database.readTracks();
+    expect(saved.singleWhere((t) => t.inLibrary).title, 'Saved');
+    final imported = saved.singleWhere((t) => !t.inLibrary);
+    expect(imported.id, 'c');
+    await c.toggleFavorite(imported);
+    expect((await c.database.readTracks()).every((t) => t.inLibrary), isTrue);
+  });
+
   testWidgets('shows origin, albums and the last liked song', (tester) async {
     await mount(tester);
 
     expect(find.text('Importada de Spotify'), findsOneWidget);
     expect(find.text('Álbum de Marea'), findsOneWidget);
-    expect(
-      find.text('Última: ${controller.tracks.first.title}'),
-      findsOneWidget,
-    );
+    expect(find.text('Isla'), findsNothing);
+    expect(find.text('Última: ${controller.tracks.last.title}'), findsOneWidget);
 
     await tester.tap(find.text('Álbumes'));
     await tester.pump();
     expect(find.text('Rock'), findsNothing);
+    expect(find.text('Isla'), findsOneWidget);
 
     await tester.tap(find.text('Costa'));
     await tester.pumpAndSettle();

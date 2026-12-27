@@ -35,7 +35,9 @@ class PlaylistCoordinator {
   Future<void> savePlaylistCopy(String name, List<Track> shared) async {
     final id = 'list_${DateTime.now().microsecondsSinceEpoch}';
     for (final t in shared) {
-      if (!state.tracks.any((x) => x.id == t.id)) await library.remember(t);
+      if (!state.tracks.any((x) => x.id == t.id)) {
+        await library.remember(t.copyWith(inLibrary: false));
+      }
     }
     final playlist = MusicPlaylist(
       id: id,
@@ -179,7 +181,9 @@ class PlaylistCoordinator {
       .firstWhere((item) => item.id == playlist.id, orElse: () => playlist);
 
   Future<void> addToPlaylist(MusicPlaylist playlist, Track track) async {
-    await library.remember(track);
+    playlist = latestPlaylist(playlist);
+    if (playlist.trackIds.contains(track.id)) return;
+    await library.remember(track, addToLibrary: true);
     playlist = latestPlaylist(playlist);
     if (playlist.trackIds.contains(track.id)) return;
     await replacePlaylist(

@@ -163,8 +163,8 @@ class QueueEditing {
 
   Future<void> toggleFavorite(Track track) async {
     try {
-      await library.remember(track);
       final selected = !state.favoriteIds.contains(track.id);
+      await library.remember(track, addToLibrary: selected);
       await ctx.database.setFavorite(track.id, selected);
       if (selected) {
         state.favoriteIds.add(track.id);

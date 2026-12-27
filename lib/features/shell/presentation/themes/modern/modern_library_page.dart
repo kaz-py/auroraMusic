@@ -74,6 +74,7 @@ class _ModernLibraryPageState extends State<ModernLibraryPage> {
       tracks: c.tracks,
       favoriteIds: c.favoriteIds,
       playlists: c.playlists,
+      includePlaylistOnly: _filter != ModernLibraryFilter.all,
     );
   }
 

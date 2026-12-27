@@ -27,6 +27,21 @@ void main() {
         ],
       );
 
+  test('imported tracks stay in playlists and downloads, not All', () {
+    final imported = _local.copyWith(inLibrary: false);
+    final state = StudioBrowse(
+      library: () => [imported, _listed],
+      playlists: () => const [
+        MusicPlaylist(id: 'p', name: 'Imported', trackIds: ['local']),
+      ],
+    );
+    expect(state.visible, [_listed]);
+    state.select(StudioSource.playlists);
+    expect(state.visible, [imported]);
+    state.select(StudioSource.downloads);
+    expect(state.visible, [imported]);
+  });
+
   test('filters the library by collection and text', () {
     final state = browse();
     expect(state.visible, [_local, _listed]);

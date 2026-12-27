@@ -15,6 +15,7 @@ class Track {
     this.genres = const [],
     this.spotifyUri,
     this.spotifyMatchPending = false,
+    this.inLibrary = true,
   });
   final String id;
   final String title;
@@ -27,6 +28,7 @@ class Track {
   final List<String> genres;
   final String? spotifyUri;
   final bool spotifyMatchPending;
+  final bool inLibrary;
   bool get isPendingSpotifyMatch => spotifyMatchPending;
   bool get isLocal => localPath != null;
   Track copyWith({
@@ -37,6 +39,7 @@ class Track {
     String? pageUrl,
     String? spotifyUri,
     bool? spotifyMatchPending,
+    bool? inLibrary,
     List<String>? genres,
   }) => Track(
     id: id,
@@ -50,6 +53,7 @@ class Track {
     genres: genres ?? this.genres,
     spotifyUri: spotifyUri ?? this.spotifyUri,
     spotifyMatchPending: spotifyMatchPending ?? this.spotifyMatchPending,
+    inLibrary: inLibrary ?? this.inLibrary,
   );
   Map<String, Object?> toJson() => {
     'id': id,
@@ -63,6 +67,7 @@ class Track {
     'genres': genres,
     'spotifyUri': spotifyUri,
     'spotifyMatchPending': spotifyMatchPending,
+    'inLibrary': inLibrary,
   };
   factory Track.fromJson(Map<String, dynamic> json) => Track(
     id: json['id'] as String,
@@ -78,6 +83,7 @@ class Track {
     genres: (json['genres'] as List?)?.whereType<String>().toList() ?? const [],
     spotifyUri: json['spotifyUri'] as String?,
     spotifyMatchPending: json['spotifyMatchPending'] as bool? ?? false,
+    inLibrary: json['inLibrary'] as bool? ?? true,
   );
 }
 

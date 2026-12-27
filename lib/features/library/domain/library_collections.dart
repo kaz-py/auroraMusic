@@ -36,15 +36,15 @@ List<LibraryAlbum> libraryAlbums({
   required List<Track> tracks,
   required Set<String> favoriteIds,
   required List<MusicPlaylist> playlists,
+  bool includePlaylistOnly = true,
 }) {
   final inPlaylists = {for (final p in playlists) ...p.trackIds};
   final grouped = <String, List<Track>>{};
   for (final track in tracks) {
+    final liked = favoriteIds.contains(track.id);
+    if (!includePlaylistOnly && !track.inLibrary && !liked) continue;
     final title = track.album?.trim() ?? '';
-    final saved =
-        track.isLocal ||
-        favoriteIds.contains(track.id) ||
-        inPlaylists.contains(track.id);
+    final saved = track.isLocal || liked || inPlaylists.contains(track.id);
     if (title.isEmpty || !saved) continue;
     (grouped[_albumKey(title, track.artist)] ??= []).add(track);
   }

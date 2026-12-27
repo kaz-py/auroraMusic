@@ -60,6 +60,7 @@ class SpotifyImportService {
         album: imported.album,
         spotifyUri: uri,
         spotifyMatchPending: true,
+        inLibrary: prefix == 'liked',
       );
       newTracks.add(track);
       existingByKey[textKey] = id;
@@ -192,6 +193,7 @@ class SpotifyImportService {
         album: imported.album,
         spotifyUri: imported.uri,
         spotifyMatchPending: true,
+        inLibrary: false,
       );
       existingByKey[textKey] = id;
       if (imported.uri != null) existingByKey[imported.uri!] = id;
