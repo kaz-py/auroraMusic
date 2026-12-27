@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:aurora_music/shared/theme/slush_theme.dart';
+import 'package:aurora_music/features/playback/presentation/mini_player/mini_download_button.dart';
 import 'package:aurora_music/features/playback/presentation/mini_player/mini_player_desktop_controls.dart';
 import 'package:aurora_music/shared/widgets/mini_player_model.dart';
 import 'package:aurora_music/features/playback/presentation/themes/slush/slush_mini_player_look.dart';
@@ -14,7 +15,7 @@ const double _kNextMinInner = 330;
 // Fixed width of the wide row (cover 52 + 14 + 6 + shuffle 44 + previous 44
 // + play 52 + next 44 + heart 44) and the minimum title width before the
 // controls fold.
-const double _kWideFixed = 300, _kTitleMin = 140;
+const double _kWideFixed = 300 + 44, _kTitleMin = 140;
 
 class SlushMiniBody extends StatelessWidget {
   const SlushMiniBody({
@@ -150,6 +151,11 @@ class SlushMiniBody extends StatelessWidget {
                       color: look.fg,
                       onTap: state.hasNext ? actions.next : null,
                     ),
+                  MiniDownloadButton(
+                    state: state,
+                    actions: actions,
+                    color: look.fg,
+                  ),
                   SlushMiniHeart(
                     liked: state.liked,
                     look: look,

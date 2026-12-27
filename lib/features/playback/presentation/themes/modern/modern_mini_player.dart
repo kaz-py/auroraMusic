@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:aurora_music/features/playback/presentation/mini_player/floating_player_scope.dart';
 import 'package:aurora_music/shared/theme/modern_cristal.dart';
 import 'package:aurora_music/shared/widgets/artwork.dart';
+import 'package:aurora_music/features/playback/presentation/mini_player/mini_download_button.dart';
 import 'package:aurora_music/shared/widgets/mini_player_model.dart';
 import 'package:aurora_music/features/playback/presentation/mini_player/mini_player_theme.dart';
 import 'package:aurora_music/features/playback/presentation/themes/modern/modern_mini_desktop.dart';
@@ -234,6 +235,11 @@ class _Body extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 4),
+                    MiniDownloadButton(
+                      state: state,
+                      actions: actions,
+                      color: c.text2,
+                    ),
                     heart,
                     play,
                     if (showNext) next,

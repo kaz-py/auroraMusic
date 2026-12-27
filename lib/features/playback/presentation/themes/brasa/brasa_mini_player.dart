@@ -6,6 +6,7 @@ import 'package:aurora_music/shared/widgets/artwork.dart';
 import 'package:aurora_music/features/playback/presentation/themes/brasa/brasa_mini_controls.dart';
 import 'package:aurora_music/features/playback/presentation/mini_player/mini_player_desktop_controls.dart'
     show MiniPlayerInfoTap, miniDesktopFull, miniDesktopNoSlider;
+import 'package:aurora_music/features/playback/presentation/mini_player/mini_download_button.dart';
 import 'package:aurora_music/shared/widgets/mini_player_model.dart';
 import 'package:aurora_music/features/playback/presentation/mini_player/mini_player_theme.dart';
 
@@ -161,6 +162,11 @@ class _Desktop extends StatelessWidget {
                         actions: actions,
                         child: _Info(state: state, cover: 56, titleSize: 14),
                       ),
+                    ),
+                    MiniDownloadButton(
+                      state: state,
+                      actions: actions,
+                      color: Brasa.cloud,
                     ),
                     _Heart(state: state, actions: actions, target: 44),
                   ],
@@ -331,6 +337,11 @@ class _Mobile extends StatelessWidget {
                 children: [
                   Expanded(
                     child: _Info(state: state, cover: 52, titleSize: 14),
+                  ),
+                  MiniDownloadButton(
+                    state: state,
+                    actions: actions,
+                    color: Brasa.cloud,
                   ),
                   _Heart(state: state, actions: actions, target: 48),
                   _PlayKey(

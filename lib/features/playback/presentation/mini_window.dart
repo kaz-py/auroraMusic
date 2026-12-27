@@ -6,6 +6,7 @@ import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/window_controls.dart';
 import 'package:aurora_music/features/jam/application/jam_controller.dart';
 import 'package:aurora_music/shared/widgets/artwork.dart';
+import 'package:aurora_music/features/playback/presentation/mini_player/mini_download_button.dart';
 import 'package:aurora_music/features/playback/presentation/mini_player/mini_player_desktop_controls.dart'
     show kMiniControlTarget;
 import 'package:aurora_music/shared/widgets/mini_player_model.dart';
@@ -201,6 +202,11 @@ class _MiniWindowViewState extends State<MiniWindowView> {
                                     ),
                                   ],
                                 ),
+                              ),
+                              MiniDownloadButton(
+                                state: state,
+                                actions: actions,
+                                color: scheme.onSurfaceVariant,
                               ),
                               _exit(context),
                             ],

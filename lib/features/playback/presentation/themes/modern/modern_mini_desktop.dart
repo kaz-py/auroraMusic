@@ -6,6 +6,7 @@ import 'package:aurora_music/shared/theme/modern_cristal.dart';
 import 'package:aurora_music/shared/theme/modern_glyph.dart';
 import 'package:aurora_music/shared/theme/modern_shell_aura.dart';
 import 'package:aurora_music/shared/widgets/artwork.dart';
+import 'package:aurora_music/features/playback/presentation/mini_player/mini_download_button.dart';
 import 'package:aurora_music/features/playback/presentation/mini_player/mini_player_desktop_controls.dart'
     show MiniPlayerInfoTap;
 import 'package:aurora_music/shared/widgets/mini_player_model.dart';
@@ -249,6 +250,11 @@ class ModernMiniBar extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
+        MiniDownloadButton(
+          state: state,
+          actions: actions,
+          color: Cristal.of(context).text2,
+        ),
         _heart(context),
         if (chip && signal != null) ...[
           const SizedBox(width: 10),

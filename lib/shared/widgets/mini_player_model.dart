@@ -51,6 +51,7 @@ class MiniPlayerState {
     required this.buffering,
     required this.hasError,
     required this.liked,
+    this.download = MiniDownload.unavailable,
     required this.hasNext,
     required this.hasPrevious,
     required this.jamActive,
@@ -104,6 +105,7 @@ class MiniPlayerState {
   /// El motor de audio informa de un fallo en la pista actual.
   final bool hasError;
   final bool liked;
+  final MiniDownload download;
   final bool hasNext, hasPrevious;
   final bool jamActive;
 
@@ -209,6 +211,7 @@ class MiniPlayerState {
       buffering: (c.busy && !jamAudio) || c.audio.isBuffering,
       hasError: c.audio.lastError != null,
       liked: track != null && c.favoriteIds.contains(track.id),
+      download: MiniDownload.of(c, track),
       hasNext: hasNext,
       hasPrevious: track != null && !jamOwns,
       jamActive: jamOwns,
@@ -248,6 +251,24 @@ class MiniPlayerState {
                 ),
             ],
     );
+  }
+}
+
+enum MiniDownload {
+  available,
+  downloading,
+  downloaded,
+  unavailable;
+
+  static MiniDownload of(AppController c, Track? track) {
+    if (track == null) return unavailable;
+    if (track.isLocal) return downloaded;
+    for (final job in c.downloads) {
+      if (job.track.id != track.id) continue;
+      if (job.isActive) return downloading;
+      if (job.status == DownloadStatus.completed) return downloaded;
+    }
+    return c.canDownloadTrack(track) ? available : unavailable;
   }
 }
 
@@ -295,6 +316,7 @@ class MiniPlayerActions {
     required this.next,
     required this.previous,
     required this.toggleLike,
+    this.download,
     this.seek = _ignoreSeek,
     this.setVolume = _ignoreSeek,
     this.toggleMute = _ignoreVoid,
@@ -315,6 +337,7 @@ class MiniPlayerActions {
   final VoidCallback? openJam;
 
   final VoidCallback openPlayer, togglePlay, next, previous, toggleLike;
+  final VoidCallback? download;
 
   /// Fracción 0..1 de la pista; solo tiene efecto si `MiniPlayerState.canSeek`.
   final ValueChanged<double> seek;
@@ -383,6 +406,10 @@ class MiniPlayerActions {
       toggleLike: () {
         final track = c.nowTrack;
         if (track != null) unawaited(c.toggleFavorite(track));
+      },
+      download: () {
+        final track = c.nowTrack;
+        if (track != null) unawaited(c.downloadTrack(track));
       },
       setVolume: c.setVolume,
       toggleMute: () => (mute ?? MuteMemory()).toggle(c),

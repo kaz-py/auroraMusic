@@ -7,6 +7,7 @@ import 'package:aurora_music/shared/theme/atelier_theme.dart';
 import 'package:aurora_music/shared/widgets/atelier_widgets.dart';
 import 'package:aurora_music/shared/widgets/studio_symbols.dart';
 import 'package:aurora_music/features/playback/presentation/mini_player/mini_player_desktop_controls.dart';
+import 'package:aurora_music/features/playback/presentation/mini_player/mini_download_button.dart';
 import 'package:aurora_music/shared/widgets/mini_player_model.dart';
 import 'package:aurora_music/features/playback/presentation/mini_player/mini_player_theme.dart';
 
@@ -196,6 +197,11 @@ class _Strip extends StatelessWidget {
                           ),
                         ),
                       ),
+                      MiniDownloadButton(
+                        state: state,
+                        actions: actions,
+                        color: t.ink2,
+                      ),
                       if (showHeart)
                         _Quiet(
                           tooltip: state.liked
@@ -299,6 +305,11 @@ class _Bar extends StatelessWidget {
                                     ],
                                   ),
                                 ),
+                              ),
+                              MiniDownloadButton(
+                                state: state,
+                                actions: actions,
+                                color: t.ink2,
                               ),
                               _Quiet(
                                 tooltip: state.liked

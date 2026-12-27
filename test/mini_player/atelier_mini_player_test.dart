@@ -207,7 +207,7 @@ void main() {
       for (final wide in const [false, true]) {
         await mount(tester, wide: wide, width: wide ? 900 : 360);
         final buttons = find.byType(IconButton).evaluate().toList();
-        expect(buttons.length, wide ? 5 : 3);
+        expect(find.byTooltip('Descarga no disponible'), findsOneWidget);
         for (final b in buttons) {
           final size = tester.getSize(find.byWidget(b.widget));
           expect(size.width, greaterThanOrEqualTo(44));

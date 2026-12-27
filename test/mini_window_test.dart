@@ -89,6 +89,7 @@ void main() {
         'Anterior',
         'Siguiente',
         'Salir del mini reproductor',
+        'Descarga no disponible',
       ]) {
         expect(find.byTooltip(tip), findsOneWidget, reason: tip);
       }

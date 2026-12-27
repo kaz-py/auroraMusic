@@ -100,6 +100,7 @@ void main() {
       WidgetTester tester, {
       int section = 0,
       bool rail = false,
+      bool realThemes = false,
       MiniPlayerPlacement placement = MiniPlayerPlacement.body,
       ThemeData? theme,
       double scale = 1,
@@ -125,7 +126,7 @@ void main() {
                     section: section,
                     rail: rail,
                     placement: placement,
-                    themes: _themes(seen),
+                    themes: realThemes ? miniPlayerThemes : _themes(seen),
                     onOpenPlayer: () => counts.open++,
                     onTogglePlay: () => counts.toggle++,
                     onOpenQueue: () => counts.queue++,
@@ -154,6 +155,62 @@ void main() {
         controller.queueIndex = 0;
       }
     }
+
+    testWidgets('phone and desktop expose the current track download state', (
+      tester,
+    ) async {
+      await setup(tester);
+      const item = Track(
+        id: 'remote',
+        title: 'Road',
+        artist: 'Artist',
+        pageUrl: 'https://youtu.be/abcdefghijk',
+      );
+      controller.queue = [item];
+      for (final (theme, slush) in [
+        (null, false),
+        (brasaTheme(Brightness.dark, Colors.orange), false),
+        (modernTheme(Brightness.light, Colors.teal), false),
+        (slushTheme(Brightness.light, Colors.teal), true),
+      ]) {
+        for (final wide in [false, true]) {
+          Future<void> show() => mount(
+            tester,
+            theme: theme,
+            realThemes: true,
+            rail: wide,
+            placement: MiniPlayerHost.placementFor(slush: slush, rail: wide),
+            size: Size(wide ? 1000 : 320, 740),
+          );
+          controller.downloads = [];
+          await show();
+          expect(find.byTooltip('Descargar canción'), findsOneWidget);
+          final job = DownloadJob(id: 'job', track: item);
+          controller.downloads = [job];
+          await show();
+          expect(find.byTooltip('Descargando'), findsOneWidget);
+          job.status = DownloadStatus.completed;
+          await show();
+          expect(find.byTooltip('Descargada'), findsOneWidget);
+          controller.queue = [item.copyWith(spotifyMatchPending: true)];
+          controller.downloads = [];
+          await show();
+          expect(find.byTooltip('Descarga no disponible'), findsOneWidget);
+          controller.queue = [item];
+        }
+      }
+      await mount(tester, realThemes: true);
+      await tester.runAsync(() async {
+        await tester.tap(find.byTooltip('Descargar canción'));
+        for (var i = 0; i < 100 && !controller.queue.single.isLocal; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(controller.queue.single.isLocal, isTrue);
+      expect(find.byTooltip('Descargada'), findsOneWidget);
+      expect(counts.open, 0);
+    });
 
     testWidgets('sin pista no se construye el tema', (tester) async {
       await setup(tester, playing: false);
