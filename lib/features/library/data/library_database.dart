@@ -210,6 +210,7 @@ class LibraryDatabase {
       'error': job.error,
       'localPath': job.localPath,
       'destinationRoot': job.destinationRoot,
+      'playlistId': job.playlistId,
     }),
   );
 
@@ -230,6 +231,7 @@ class LibraryDatabase {
               : data['error'] as String?,
           localPath: data['localPath'] as String?,
           destinationRoot: data['destinationRoot'] as String?,
+          playlistId: data['playlistId'] as String?,
         );
       }).toList();
 

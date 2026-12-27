@@ -28,6 +28,39 @@ class _YoutubeSource extends FakeSource {
 }
 
 void main() {
+  test('playlist queue resolves Spotify and skips an unmatched song', () async {
+    const tracks = [
+      Track(
+        id: 'missing',
+        title: 'Missing',
+        artist: 'Nobody',
+        spotifyMatchPending: true,
+      ),
+      Track(
+        id: 'hit',
+        title: 'Hit Song',
+        artist: 'Artist',
+        spotifyMatchPending: true,
+      ),
+    ];
+    final c = await createTestController(
+      source: _YoutubeSource(),
+      tracks: tracks,
+    );
+    addTearDown(() => closeTestController(c));
+    await c.downloadPlaylist('spotify', tracks);
+    while (c.downloads.any((j) => j.isActive)) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(c.downloads.last.status, DownloadStatus.failed);
+    expect(c.downloads.last.error, contains('coincidencia'));
+    final hit = c.downloads.first;
+    expect(hit.status, DownloadStatus.completed);
+    expect(hit.track.pageUrl, 'https://www.youtube.com/watch?v=abcdefghijk');
+    expect(hit.track.isPendingSpotifyMatch, isFalse);
+    expect(c.tracks.singleWhere((t) => t.isLocal).id, 'hit');
+  });
+
   test('lo importado de Spotify se empareja solo con YouTube', () async {
     final c = await createTestController(source: _YoutubeSource());
     addTearDown(() => closeTestController(c));

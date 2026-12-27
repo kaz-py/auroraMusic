@@ -210,6 +210,17 @@ void main() {
     final controller = harness.controller;
     await tester.runAsync(() => controller.createPlaylist('Nombre anterior'));
     final selected = controller.playlists.single;
+    await tester.runAsync(
+      () => controller.addToPlaylist(
+        selected,
+        const Track(
+          id: 'playlist-track',
+          title: 'Uno',
+          artist: 'Artist',
+          pageUrl: 'https://youtu.be/abcdefghijk',
+        ),
+      ),
+    );
     await harness.mount(tester, const Size(320, 800), scale: 2);
     await tester.tap(find.byIcon(Icons.library_music_outlined).last);
     await tester.pumpAndSettle();
@@ -226,6 +237,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Nombre anterior'));
     await tester.pumpAndSettle();
+    expect(find.text('Descargar lista'), findsOneWidget);
     await tester.runAsync(
       () => controller.renamePlaylist(selected, 'Nombre actualizado'),
     );

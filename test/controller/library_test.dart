@@ -46,6 +46,51 @@ void main() {
   );
 
   test(
+    'playlist download skips local files and duplicates, cancels and retries',
+    () async {
+      final source = FakeSource()..downloadGate = Completer<void>();
+      final c = await createTestController(
+        source: source,
+        tracks: [first, second],
+      );
+      addTearDown(() => closeTestController(c));
+      final local = Track(
+        id: 'local',
+        title: 'Local',
+        artist: 'Artist',
+        localPath: '${c.supportDirectory.path}/local.mp3',
+      );
+      await File(local.localPath!).writeAsBytes([1]);
+      final tracks = [first, local, first, second];
+      await c.downloadPlaylist('list', tracks);
+      while (source.activeDownloads == 0) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(c.downloads.map((j) => j.track.id), ['two', 'one']);
+      expect(c.downloads.first.status, DownloadStatus.queued);
+      expect(c.downloads.last.status, DownloadStatus.downloading);
+      await c.cancelPlaylistDownload('list');
+      expect(
+        c.downloads.every((j) => j.status == DownloadStatus.cancelled),
+        isTrue,
+      );
+      source.downloadGate!.complete();
+      await c.downloadPlaylist('list', tracks);
+      while (c.downloads.any((j) => j.isActive)) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(source.maxActiveDownloads, 1);
+      expect(
+        c.downloads.where((j) => j.status == DownloadStatus.completed),
+        hasLength(2),
+      );
+      await c.downloadPlaylist('list', tracks);
+      expect(c.downloads, hasLength(4));
+      expect(await File(local.localPath!).readAsBytes(), [1]);
+    },
+  );
+
+  test(
     'downloads run serially and become playable local library files',
     () async {
       final source = FakeSource()..downloadGate = Completer<void>();

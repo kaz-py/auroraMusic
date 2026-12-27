@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/features/library/presentation/playlist_download_button.dart';
 import 'package:aurora_music/features/library/presentation/playlist_views/playlist_photo_menu.dart';
 import 'package:aurora_music/features/shell/presentation/library_page_data.dart';
 import 'package:aurora_music/features/shell/presentation/themes/modern/modern_library_actions.dart';
@@ -119,11 +120,15 @@ class ModernPlaylistHeader extends StatelessWidget {
                   ? null
                   : () => playShuffled(c, visible),
             ),
-            ModernOutlineButton(
-              label: 'Descargar',
-              icon: Icons.file_download_outlined,
-              height: 48,
-              onPressed: tracks.isEmpty ? null : () => downloadAll(c, tracks),
+            PlaylistDownloadButton(
+              controller: c,
+              playlistId:
+                  playlist?.id ??
+                  (data.likesSelected
+                      ? 'likes'
+                      : 'album:$title:${tracks.firstOrNull?.artist}'),
+              tracks: tracks,
+              modern: true,
             ),
             if (playlist != null) _SendButton(data: data, playlist: playlist!),
             _MoreMenu(

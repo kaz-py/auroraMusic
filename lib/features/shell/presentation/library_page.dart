@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
 import 'package:aurora_music/app/app_controller.dart';
-import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/core/source_backend.dart';
 import 'package:aurora_music/shared/theme/slush_theme.dart';
 import 'package:aurora_music/shared/widgets/slush_pages.dart';
 import 'package:aurora_music/shared/widgets/follow_widgets.dart';
 import 'package:aurora_music/features/library/presentation/playlist_detail_tools.dart';
+import 'package:aurora_music/features/library/presentation/playlist_download_button.dart';
 import 'package:aurora_music/features/library/presentation/playlist_shelf.dart';
 import 'package:aurora_music/shared/widgets/playlist_cover.dart';
 import 'package:aurora_music/features/library/presentation/playlist_views/playlist_photo_menu.dart';
@@ -133,12 +133,7 @@ class LibraryDefaultLayout extends StatelessWidget {
     }
     final items = data.likesSelected
         ? c.tracks.where((track) => c.favoriteIds.contains(track.id)).toList()
-        : current!.trackIds
-              .map(
-                (id) => c.tracks.where((track) => track.id == id).firstOrNull,
-              )
-              .whereType<Track>()
-              .toList();
+        : playlistTracksOf(c, current!);
     final header = Padding(
       padding: const EdgeInsets.symmetric(vertical: 16),
       child: Wrap(
@@ -153,6 +148,12 @@ class LibraryDefaultLayout extends StatelessWidget {
           if (data.likesSelected)
             Text('Me gusta', style: Theme.of(context).textTheme.titleMedium),
           if (items.isNotEmpty) TrackBatchButtons(controller: c, tracks: items),
+          if (items.isNotEmpty)
+            PlaylistDownloadButton(
+              controller: c,
+              playlistId: current?.id ?? 'likes',
+              tracks: items,
+            ),
           if (current != null) ...[
             PlaylistPhotoMenu(
               controller: c,

@@ -12,7 +12,14 @@ import 'package:aurora_music/app/playback_lifecycle.dart';
 
 /// Download queue, worker and destination folder management.
 class DownloadsCoordinator {
-  DownloadsCoordinator(this.ctx, this.library, this.lifecycle);
+  DownloadsCoordinator(
+    this.ctx,
+    this.library,
+    this.lifecycle,
+    this.resolveSpotify,
+  );
+
+  final Future<Track?> Function(Track) resolveSpotify;
 
   final AppContext ctx;
   final LibraryStore library;
@@ -50,39 +57,69 @@ class DownloadsCoordinator {
       ctx.report(StateError('Esta canción no tiene una fuente descargable.'));
       return;
     }
-    if (state.downloads.any(
-      (job) =>
-          job.track.id == track.id &&
-          (job.status == DownloadStatus.queued ||
-              job.status == DownloadStatus.downloading ||
-              job.status == DownloadStatus.completed),
-    )) {
-      return;
-    }
-    late final String destinationRoot;
+    await _enqueue([track]);
+  }
+
+  Future<void> downloadPlaylist(String id, List<Track> tracks) =>
+      _enqueue(tracks, playlistId: id);
+
+  Future<void> _enqueue(List<Track> tracks, {String? playlistId}) async {
+    final root = downloadsDirectoryPath;
     try {
-      final directory = Directory(downloadsDirectoryPath);
-      if (downloadsDirectoryPath ==
-          p.join(ctx.supportDirectory.path, 'downloads')) {
-        await directory.create(recursive: true);
+      if (root == p.join(ctx.supportDirectory.path, 'downloads')) {
+        await Directory(root).create(recursive: true);
       }
-      destinationRoot = await canonicalDownloadRoot(downloadsDirectoryPath);
-      await library.remember(track);
+      final destinationRoot = await canonicalDownloadRoot(root);
+      if (state.disposed) return;
+      if (playlistId == null) {
+        final track = tracks.single;
+        if (state.downloads.any(
+          (j) =>
+              j.track.id == track.id &&
+              (j.isActive || j.status == DownloadStatus.completed),
+        )) {
+          return;
+        }
+        await library.remember(track);
+      }
+      if (state.disposed) return;
+      final seen = {
+        for (final job in state.downloads)
+          if (job.isActive || job.status == DownloadStatus.completed)
+            job.track.id,
+      };
+      final stamp = DateTime.now().microsecondsSinceEpoch;
+      final jobs = <DownloadJob>[];
+      for (final track in tracks) {
+        if (track.isLocal || !seen.add(track.id)) continue;
+        jobs.add(
+          DownloadJob(
+            id: 'job_${stamp}_${jobs.length}',
+            playlistId: playlistId,
+            track: track,
+            destinationRoot: destinationRoot,
+          ),
+        );
+      }
+      if (jobs.isEmpty) return;
+      state.downloads.insertAll(0, jobs.reversed);
+      for (final job in jobs) {
+        if (state.disposed) return;
+        try {
+          await ctx.database.saveDownload(job);
+        } catch (exception) {
+          job.status = DownloadStatus.failed;
+          job.error = exception.toString();
+          ctx.report(exception);
+        }
+      }
+      ctx.notify();
+      if (!state.processingDownloads) {
+        state.downloadWorker = processDownloads();
+        unawaited(state.downloadWorker);
+      }
     } catch (exception) {
       ctx.report(exception);
-      return;
-    }
-    final job = DownloadJob(
-      id: 'job_${DateTime.now().microsecondsSinceEpoch}',
-      track: track,
-      destinationRoot: destinationRoot,
-    );
-    state.downloads.insert(0, job);
-    await ctx.database.saveDownload(job);
-    ctx.notify();
-    if (!state.processingDownloads) {
-      state.downloadWorker = processDownloads();
-      unawaited(state.downloadWorker);
     }
   }
 
@@ -102,6 +139,18 @@ class DownloadsCoordinator {
         if (job.status == DownloadStatus.cancelled) continue;
         ctx.notify();
         try {
+          if (job.track.isPendingSpotifyMatch) {
+            final resolved = await resolveSpotify(job.track);
+            if (state.disposed) return;
+            if (!job.isActive) continue;
+            if (resolved == null || resolved.isPendingSpotifyMatch) {
+              throw StateError('Elige una coincidencia de audio y reintenta.');
+            }
+            job.track = resolved;
+          }
+          if (!canDownloadTrack(job.track)) {
+            throw StateError('Esta canción no tiene una fuente descargable.');
+          }
           final directory = Directory(job.destinationRoot!);
           await directory.create(recursive: true);
           if (state.disposed) return;
@@ -118,6 +167,8 @@ class DownloadsCoordinator {
               );
             }
           }
+          if (state.disposed) return;
+          if (!job.isActive) continue;
           final saved = await ctx.source.download(
             job.track,
             destination,
@@ -168,15 +219,27 @@ class DownloadsCoordinator {
     }
   }
 
+  Future<void> cancelPlaylistDownload(String id) async {
+    await Future.wait([
+      for (final job in state.downloads)
+        if (job.playlistId == id && job.isActive) cancelDownload(job),
+    ]);
+  }
+
   Future<void> cancelDownload(DownloadJob job) async {
-    if (job.status != DownloadStatus.queued &&
-        job.status != DownloadStatus.downloading) {
-      return;
-    }
+    if (!job.isActive) return;
+    final running = job.status == DownloadStatus.downloading;
     job.status = DownloadStatus.cancelled;
-    await ctx.source.cancel(job.id);
-    await ctx.database.saveDownload(job);
-    ctx.notify();
+    try {
+      if (running) await ctx.source.cancel(job.id);
+    } catch (exception) {
+      ctx.report(exception);
+    } finally {
+      if (!state.disposed) {
+        await ctx.database.saveDownload(job);
+        ctx.notify();
+      }
+    }
   }
 
   Future<void> retryDownload(DownloadJob job) async {
@@ -184,7 +247,12 @@ class DownloadsCoordinator {
         job.status != DownloadStatus.cancelled) {
       return;
     }
-    await downloadTrack(job.track);
+    final playlistId = job.playlistId;
+    if (playlistId == null) {
+      await downloadTrack(job.track);
+    } else {
+      await downloadPlaylist(playlistId, [job.track]);
+    }
   }
 
   Future<void> removeDownload(DownloadJob job) async {

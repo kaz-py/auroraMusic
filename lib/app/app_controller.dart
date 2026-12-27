@@ -117,7 +117,12 @@ class AppController extends ChangeNotifier {
       _playback,
       _queue,
     );
-    _downloads = DownloadsCoordinator(_context, _library, _lifecycle);
+    _downloads = DownloadsCoordinator(
+      _context,
+      _library,
+      _lifecycle,
+      _spotify.resolveForDownload,
+    );
     _tools = ToolsCoordinator(_context);
   }
 
@@ -536,6 +541,10 @@ class AppController extends ChangeNotifier {
 
   bool canDownloadTrack(Track track) => _downloads.canDownloadTrack(track);
   Future<void> downloadTrack(Track track) => _downloads.downloadTrack(track);
+  Future<void> downloadPlaylist(String id, List<Track> tracks) =>
+      _downloads.downloadPlaylist(id, tracks);
+  Future<void> cancelPlaylistDownload(String id) =>
+      _downloads.cancelPlaylistDownload(id);
   Future<void> cancelDownload(DownloadJob job) =>
       _downloads.cancelDownload(job);
   Future<void> retryDownload(DownloadJob job) => _downloads.retryDownload(job);

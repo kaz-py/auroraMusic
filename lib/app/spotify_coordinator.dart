@@ -49,6 +49,41 @@ class SpotifyCoordinator {
     notify: ctx.notify,
   );
   bool _spotifyMatchCancelled = false;
+  final _searches = <String, Future<YoutubeMatch?>>{};
+  Completer<void>? _searchSlot;
+
+  YoutubeMatcher get _matcher => state.importMatcher ??= YoutubeMatcher(
+    search: (q, k) => ctx.source.searchPage(q, k).then((p) => p.tracks),
+    cacheKey: 'ytImportMatchCache',
+  );
+
+  Future<YoutubeMatch?> _searchMatch(Track track) async {
+    while (_searches.length >= _matchConcurrency &&
+        !_searches.containsKey(track.id)) {
+      await (_searchSlot ??= Completer<void>()).future;
+    }
+    if (state.disposed) return null;
+    return _searches.putIfAbsent(
+      track.id,
+      () => _matcher.match(track, lenient: true).whenComplete(() {
+        _searches.remove(track.id);
+        _searchSlot?.complete();
+        _searchSlot = null;
+      }),
+    );
+  }
+
+  Future<Track?> resolveForDownload(Track track) async {
+    Track? latest() => state.tracks.where((t) => t.id == track.id).firstOrNull;
+    final current = latest();
+    if (current == null || !current.isPendingSpotifyMatch) return current;
+    final match = await _searchMatch(current);
+    if (state.disposed) return null;
+    if (match != null && match.confidence >= _matcher.threshold) {
+      await matchSpotifyTrack(track.id, match.track);
+    }
+    return latest();
+  }
 
   /// At most two YouTube searches run at once so the source is not hammered.
   static const _matchConcurrency = 2;
@@ -314,17 +349,14 @@ class SpotifyCoordinator {
     state.spotifyImportDoubtful = 0;
     state.spotifyImportMissing = 0;
     ctx.notify();
-    final matcher = state.importMatcher ??= YoutubeMatcher(
-      search: (q, k) => ctx.source.searchPage(q, k).then((p) => p.tracks),
-      cacheKey: 'ytImportMatchCache',
-    );
+    final matcher = _matcher;
     var matched = 0, doubtful = 0, missing = 0, next = 0;
     bool cancelled() => _spotifyMatchCancelled || state.disposed;
     Future<void> worker() async {
       while (next < queue.length && !cancelled()) {
         final track = queue[next++];
         try {
-          final match = await matcher.match(track, lenient: true);
+          final match = await _searchMatch(track);
           if (cancelled()) break;
           if (match == null) {
             missing++;

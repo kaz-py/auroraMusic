@@ -144,10 +144,14 @@ class DownloadJob {
     this.error,
     this.localPath,
     this.destinationRoot,
+    this.playlistId,
   });
   final String id;
-  final Track track;
+  final String? playlistId;
+  Track track;
   DownloadStatus status;
+  bool get isActive =>
+      status == DownloadStatus.queued || status == DownloadStatus.downloading;
   double progress;
   String? error;
   String? localPath;

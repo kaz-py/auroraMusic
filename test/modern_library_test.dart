@@ -3,6 +3,7 @@ import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/features/library/application/follow_service.dart';
 import 'package:aurora_music/features/library/data/follow_repository.dart';
 import 'package:aurora_music/features/library/domain/follow_models.dart';
+import 'package:aurora_music/features/library/presentation/playlist_download_button.dart';
 import 'package:aurora_music/features/shell/presentation/library_page_data.dart';
 import 'package:aurora_music/features/shell/presentation/themes/modern/modern_library_page.dart';
 import 'package:flutter/material.dart';
@@ -112,7 +113,10 @@ void main() {
     expect(find.text('Importada de Spotify'), findsOneWidget);
     expect(find.text('Álbum de Marea'), findsOneWidget);
     expect(find.text('Isla'), findsNothing);
-    expect(find.text('Última: ${controller.tracks.last.title}'), findsOneWidget);
+    expect(
+      find.text('Última: ${controller.tracks.last.title}'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Álbumes'));
     await tester.pump();
@@ -123,6 +127,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Primera'), findsOneWidget);
     expect(find.text('Segunda'), findsOneWidget);
+  });
+
+  testWidgets('playlist progress and cancellation are scoped to the list', (
+    tester,
+  ) async {
+    await mount(tester);
+    final active = DownloadJob(
+      id: 'active',
+      track: controller.tracks.first,
+      playlistId: 'one',
+      status: DownloadStatus.downloading,
+      progress: .5,
+    );
+    final other = DownloadJob(
+      id: 'other',
+      track: controller.tracks.last,
+      playlistId: 'two',
+    );
+    controller.downloads = [active, other];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) => PlaylistDownloadButton(
+              controller: controller,
+              playlistId: 'one',
+              tracks: [active.track],
+              modern: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Cancelar · 0/1 (50%)'));
+    await tester.pumpAndSettle();
+    expect(active.status, DownloadStatus.cancelled);
+    expect(other.status, DownloadStatus.queued);
+    expect(find.text('Reintentar lista'), findsOneWidget);
   });
 
   testWidgets('news of followed artists can be marked as seen', (tester) async {

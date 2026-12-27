@@ -20,13 +20,6 @@ Future<void> playShuffled(AppController c, List<Track> tracks) async {
   await c.playTrack(tracks[Random().nextInt(tracks.length)], context: tracks);
 }
 
-/// Starts the download of every track that can still be downloaded.
-void downloadAll(AppController c, List<Track> tracks) {
-  for (final t in tracks) {
-    if (c.canDownloadTrack(t)) c.downloadTrack(t);
-  }
-}
-
 /// `1 h 38 min` / `42 min` summary of the total duration.
 String totalDurationLabel(List<Track> tracks) {
   final minutes = tracks
