@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/shared/widgets/artist_text.dart';
 import 'package:aurora_music/features/jam/application/jam_controller.dart';
 import 'package:aurora_music/shared/theme/accent_transition.dart';
 import 'package:aurora_music/shared/theme/slush_theme.dart';
@@ -84,12 +85,13 @@ class SlushPlayerScreen extends StatelessWidget {
           final extra = album && t != null && (t.album ?? '').isNotEmpty
               ? ' · ${t.album}'
               : '';
-          return Text(
-            t == null
+          return ArtistText(
+            t?.artist ?? '',
+            onOpen: controller.openArtist,
+            label: t == null
                 ? 'Elige una canción de tu biblioteca'
                 : '${playerArtistLine(controller, jam, t)}$extra',
             maxLines: 2,
-            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontFamily: 'Inter',
               fontSize: 16,

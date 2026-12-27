@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/core/source_backend.dart';
 import 'package:aurora_music/app/app_context.dart';
 import 'package:aurora_music/app/app_state.dart';
@@ -102,8 +103,8 @@ class SearchCoordinator {
   }
 
   void openArtist(String name) {
-    final n = name.split(RegExp(r'\s*(?:,|&| x | feat\.?| ft\.?)\s*')).first;
-    if (n.trim().isNotEmpty) unawaited(state.artistNavigator?.call(n.trim()));
+    final artist = primaryArtist(name);
+    if (artist.isNotEmpty) unawaited(state.artistNavigator?.call(artist));
   }
 
   /// Searches for the artist by name and opens its profile with all its songs.

@@ -2,6 +2,7 @@ import 'package:aurora_music/features/friends/presentation/friends_page.dart';
 import 'package:flutter/material.dart';
 import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/shared/widgets/artist_text.dart';
 import 'package:aurora_music/features/jam/application/jam_controller.dart';
 import 'package:aurora_music/features/shortcuts/application/shortcut_service.dart';
 import 'package:aurora_music/shared/theme/brasa_theme.dart';
@@ -146,32 +147,19 @@ class _StudioTransportState extends State<StudioTransport> {
                             ),
                     ),
                     if (track != null)
-                      MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => c.openArtist(track.artist),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(minHeight: 40),
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                jamAudio
-                                    ? '${track.artist} · Jam'
-                                    : track.artist,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: brasa
-                                      ? Brasa.steel
-                                      : modern && !isSlush(context)
-                                      ? Tracky.slate
-                                      : colors.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          ),
+                      ArtistText(
+                        track.artist,
+                        onOpen: c.openArtist,
+                        label: jamAudio
+                            ? '${track.artist} · Jam'
+                            : track.artist,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: brasa
+                              ? Brasa.steel
+                              : modern && !isSlush(context)
+                              ? Tracky.slate
+                              : colors.onSurfaceVariant,
                         ),
                       ),
                   ],

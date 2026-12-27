@@ -44,8 +44,22 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.ensureVisible(rows.at(0));
       await tester.pumpAndSettle();
+      final opened = <String>[];
+      final navigator = controller.artistNavigator;
+      controller.artistNavigator = (artist) async => opened.add(artist);
+      final credit = find.descendant(
+        of: rows,
+        matching: find.textContaining(two.artist),
+      );
+      await tester.tapAt(tester.getTopLeft(credit) + const Offset(5, 8));
+      await tester.pumpAndSettle();
+      expect(opened, [two.artist]);
+      expect(controller.queueIndex, 0);
+      controller.artistNavigator = navigator;
       await tester.runAsync(() async {
-        await tester.tap(rows.at(0));
+        await tester.tap(
+          find.descendant(of: rows, matching: find.text(two.title)),
+        );
         for (var attempt = 0; attempt < 200 && controller.busy; attempt++) {
           await Future<void>.delayed(const Duration(milliseconds: 10));
         }

@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 
 import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/shared/widgets/artist_text.dart';
 import 'package:aurora_music/shared/theme/slush_theme.dart';
 import 'package:aurora_music/shared/theme/slush_widgets.dart';
 import 'package:aurora_music/shared/widgets/artwork.dart';
@@ -521,10 +522,10 @@ class _QueueCardState extends State<SlushQueueCard> {
                                     fontSize: 14,
                                   ),
                                 ),
-                                Text(
+                                ArtistText(
                                   t.artist,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                  onOpen: c.openArtist,
+                                  inline: true,
                                   style: const TextStyle(fontSize: 12),
                                 ),
                               ],

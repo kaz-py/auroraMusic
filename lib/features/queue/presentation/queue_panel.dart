@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/shared/widgets/artist_text.dart';
 import 'package:aurora_music/shared/widgets/artwork.dart';
 import 'package:aurora_music/shared/widgets/right_panel_theme.dart';
 import 'package:aurora_music/shared/widgets/track_actions.dart';
@@ -86,10 +87,10 @@ class _CurrentTrack extends StatelessWidget {
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 5),
-          Text(
-            track?.artist ?? 'Elige una canci\u00f3n de tu biblioteca',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          ArtistText(
+            track?.artist ?? '',
+            label: track?.artist ?? 'Elige una canción de tu biblioteca',
+            onOpen: controller.openArtist,
             style: theme.artistStyle(context),
           ),
           const SizedBox(height: 12),
@@ -253,11 +254,14 @@ class _QueueList extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: theme.tileTitleStyle,
       ),
-      subtitle: Text(
-        '${controller.autoAddedIds.contains(track.id) ? 'Sugerida · ' : ''}'
-        '${track.artist} · ${_time(track.duration)}',
+      subtitle: ArtistText(
+        track.artist,
+        onOpen: controller.openArtist,
+        inline: true,
+        label:
+            '${controller.autoAddedIds.contains(track.id) ? 'Sugerida · ' : ''}'
+            '${track.artist} · ${_time(track.duration)}',
         maxLines: 2,
-        overflow: TextOverflow.ellipsis,
         style: theme.tileSubtitleStyle,
       ),
       trailing: Row(

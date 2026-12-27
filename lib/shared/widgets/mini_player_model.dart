@@ -317,6 +317,7 @@ class MiniPlayerActions {
     required this.previous,
     required this.toggleLike,
     this.download,
+    this.openArtist,
     this.seek = _ignoreSeek,
     this.setVolume = _ignoreSeek,
     this.toggleMute = _ignoreVoid,
@@ -338,6 +339,7 @@ class MiniPlayerActions {
 
   final VoidCallback openPlayer, togglePlay, next, previous, toggleLike;
   final VoidCallback? download;
+  final ValueChanged<String>? openArtist;
 
   /// Fracción 0..1 de la pista; solo tiene efecto si `MiniPlayerState.canSeek`.
   final ValueChanged<double> seek;
@@ -407,6 +409,7 @@ class MiniPlayerActions {
         final track = c.nowTrack;
         if (track != null) unawaited(c.toggleFavorite(track));
       },
+      openArtist: c.openArtist,
       download: () {
         final track = c.nowTrack;
         if (track != null) unawaited(c.downloadTrack(track));

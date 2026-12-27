@@ -97,6 +97,16 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('the compact window routes artist taps to the shell', (
+      tester,
+    ) async {
+      final c = await mount(tester);
+      final opened = <String>[];
+      c.artistNavigator = (name) async => opened.add(name);
+      await tester.tap(find.text(_songs.first.artist));
+      expect(opened, [_songs.first.artist]);
+    });
+
     testWidgets('play y salir llaman a sus acciones', (tester) async {
       var plays = 0, exits = 0;
       await mount(tester, onTogglePlay: () => plays++, onExit: () => exits++);

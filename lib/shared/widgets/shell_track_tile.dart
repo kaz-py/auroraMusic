@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/shared/widgets/artist_text.dart';
 import 'package:aurora_music/shared/theme/slush_theme.dart';
 import 'package:aurora_music/shared/theme/slush_widgets.dart';
 import 'package:aurora_music/shared/widgets/artwork.dart';
@@ -98,12 +99,13 @@ class ShellTrackTile extends StatelessWidget {
               fontWeight: active ? FontWeight.w700 : FontWeight.w500,
             ),
           ),
-          subtitle: Text(
-            t.isPendingSpotifyMatch
+          subtitle: ArtistText(
+            t.artist,
+            onOpen: c.openArtist,
+            inline: true,
+            label: t.isPendingSpotifyMatch
                 ? '${t.artist} · Elige una coincidencia de YouTube'
                 : '${t.artist}${t.isLocal ? ' · Disponible sin conexión' : ''}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
           ),
           onTap: t.isPendingSpotifyMatch
               ? () => onSelectMatch(t)

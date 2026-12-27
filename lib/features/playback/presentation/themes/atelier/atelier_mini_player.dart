@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/shared/theme/atelier_theme.dart';
+import 'package:aurora_music/shared/widgets/artist_text.dart';
 import 'package:aurora_music/shared/widgets/atelier_widgets.dart';
 import 'package:aurora_music/shared/widgets/studio_symbols.dart';
 import 'package:aurora_music/features/playback/presentation/mini_player/mini_player_desktop_controls.dart';
@@ -112,13 +113,20 @@ Widget _line(String s, TextStyle style) =>
 Widget _titleBlock(
   BuildContext context,
   MiniPlayerState state,
+  MiniPlayerActions actions,
   Track track, {
   required double size,
 }) {
   final t = AtelierTokens.of(context);
   final error = miniSubtitleIsError(state);
   final color = error ? Theme.of(context).colorScheme.error : t.ink2;
-  final sub = _line(miniSubtitle(state), t.ui(12.5, color: color, height: 1.2));
+  final sub = ArtistText(
+    track.artist,
+    inline: true,
+    label: miniSubtitle(state),
+    onOpen: error ? null : actions.openArtist,
+    style: t.ui(12.5, color: color, height: 1.2),
+  );
   return Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -188,6 +196,7 @@ class _Strip extends StatelessWidget {
                                   child: _titleBlock(
                                     context,
                                     state,
+                                    actions,
                                     track,
                                     size: 16.5,
                                   ),
@@ -298,6 +307,7 @@ class _Bar extends StatelessWidget {
                                         child: _titleBlock(
                                           context,
                                           state,
+                                          actions,
                                           track,
                                           size: 17,
                                         ),

@@ -230,6 +230,8 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
     final controller = ref.read(controllerProvider);
     controller.followedArtistKeys = () => follow.followedArtistKeys;
     controller.artistNavigator = (name) async {
+      if (_miniWindow) await _setMiniWindow(false);
+      if (!mounted) return;
       await _navigate(1);
       if (mounted) await controller.openArtistProfile(name);
     };

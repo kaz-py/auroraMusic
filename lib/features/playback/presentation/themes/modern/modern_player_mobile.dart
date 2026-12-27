@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 
 import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/shared/widgets/artist_text.dart';
 import 'package:aurora_music/features/jam/application/jam_controller.dart';
 import 'package:aurora_music/features/jam/application/jam_service.dart';
 import 'package:aurora_music/shared/theme/modern_cristal.dart';
@@ -249,26 +250,13 @@ class _MobilePlayer extends StatelessWidget {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     spacing: 8,
                     children: [
-                      InkWell(
-                        onTap: t == null ? null : () => c.openArtist(t.artist),
-                        borderRadius: BorderRadius.circular(8),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 40),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            widthFactor: 1,
-                            child: Text(
-                              t?.artist ?? 'Elige una canción de tu biblioteca',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: Cristal.ui(
-                                15,
-                                weight: 500,
-                                color: p.text2,
-                              ),
-                            ),
-                          ),
-                        ),
+                      ArtistText(
+                        t?.artist ?? '',
+                        label:
+                            t?.artist ?? 'Elige una canción de tu biblioteca',
+                        onOpen: c.openArtist,
+                        maxLines: 2,
+                        style: Cristal.ui(15, weight: 500, color: p.text2),
                       ),
                       if (scope.follow != null && t != null && name.isNotEmpty)
                         FollowButton(service: scope.follow!, name: name),

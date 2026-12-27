@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:aurora_music/shared/theme/brasa_theme.dart';
 import 'package:aurora_music/shared/theme/brasa_widgets.dart';
+import 'package:aurora_music/shared/widgets/artist_text.dart';
 import 'package:aurora_music/shared/widgets/artwork.dart';
 import 'package:aurora_music/features/playback/presentation/themes/brasa/brasa_mini_controls.dart';
 import 'package:aurora_music/features/playback/presentation/mini_player/mini_player_desktop_controls.dart'
@@ -160,7 +161,12 @@ class _Desktop extends StatelessWidget {
                     Expanded(
                       child: MiniPlayerInfoTap(
                         actions: actions,
-                        child: _Info(state: state, cover: 56, titleSize: 14),
+                        child: _Info(
+                          state: state,
+                          actions: actions,
+                          cover: 56,
+                          titleSize: 14,
+                        ),
                       ),
                     ),
                     MiniDownloadButton(
@@ -336,7 +342,12 @@ class _Mobile extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(
-                    child: _Info(state: state, cover: 52, titleSize: 14),
+                    child: _Info(
+                      state: state,
+                      actions: actions,
+                      cover: 52,
+                      titleSize: 14,
+                    ),
                   ),
                   MiniDownloadButton(
                     state: state,
@@ -375,11 +386,13 @@ class _Mobile extends StatelessWidget {
 class _Info extends StatelessWidget {
   const _Info({
     required this.state,
+    required this.actions,
     required this.cover,
     required this.titleSize,
   });
 
   final MiniPlayerState state;
+  final MiniPlayerActions actions;
   final double cover, titleSize;
 
   @override
@@ -413,10 +426,11 @@ class _Info extends StatelessWidget {
                   height: 1.3,
                 ),
               ),
-              Text(
-                subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              ArtistText(
+                track.artist,
+                label: subtitle,
+                inline: true,
+                onOpen: miniSubtitleIsError(state) ? null : actions.openArtist,
                 style: Brasa.sans(
                   12,
                   color: miniSubtitleIsError(state) ? _error : Brasa.cloud,

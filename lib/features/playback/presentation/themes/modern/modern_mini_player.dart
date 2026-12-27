@@ -231,7 +231,7 @@ class _Body extends StatelessWidget {
                     Expanded(
                       child: Align(
                         alignment: Alignment.centerLeft,
-                        child: ModernMiniText(state: state),
+                        child: ModernMiniText(state: state, actions: actions),
                       ),
                     ),
                     const SizedBox(width: 4),

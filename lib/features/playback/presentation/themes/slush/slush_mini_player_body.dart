@@ -93,6 +93,7 @@ class SlushMiniBody extends StatelessWidget {
                               child: swap(
                                 SlushMiniTitles(
                                   state: state,
+                                  actions: actions,
                                   track: track,
                                   look: look,
                                   wide: wide,

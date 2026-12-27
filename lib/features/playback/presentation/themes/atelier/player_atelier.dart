@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 
 import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/shared/widgets/artist_text.dart';
 import 'package:aurora_music/shared/theme/atelier_theme.dart';
 import 'package:aurora_music/shared/widgets/follow_widgets.dart';
 import 'package:aurora_music/features/playback/presentation/mini_player/song_card.dart';
@@ -199,30 +200,17 @@ Widget _artistLine(
     spacing: 12,
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
-      MouseRegion(
-        cursor: track == null ? MouseCursor.defer : SystemMouseCursors.click,
-        child: GestureDetector(
-          onTap: track == null ? null : () => c.openArtist(track.artist),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              widthFactor: 1,
-              child: Text(
-                track == null
-                    ? 'Elige una canción de tu biblioteca'
-                    : [
-                        track.artist,
-                        if (track.album?.trim().isNotEmpty == true)
-                          track.album!.trim(),
-                      ].join(' · '),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: t.serif(size, italic: true, color: t.ink2),
-              ),
-            ),
-          ),
-        ),
+      ArtistText(
+        track?.artist ?? '',
+        onOpen: c.openArtist,
+        label: track == null
+            ? 'Elige una canción de tu biblioteca'
+            : [
+                track.artist,
+                if (track.album?.trim().isNotEmpty == true) track.album!.trim(),
+              ].join(' · '),
+        maxLines: 2,
+        style: t.serif(size, italic: true, color: t.ink2),
       ),
       if (scope.follow != null &&
           track != null &&

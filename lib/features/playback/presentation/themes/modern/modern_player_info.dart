@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/shared/widgets/artist_text.dart';
 import 'package:aurora_music/shared/theme/modern_cristal.dart';
 import 'package:aurora_music/shared/widgets/track_actions.dart';
 
@@ -61,22 +62,12 @@ class ModernPlayerInfo extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 8,
           children: [
-            MouseRegion(
-              cursor: t == null ? MouseCursor.defer : SystemMouseCursors.click,
-              child: GestureDetector(
-                onTap: t == null ? null : () => controller.openArtist(t.artist),
-                child: Text(
-                  t?.artist ?? 'Elige una canción de tu biblioteca',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Cristal.ui(
-                    20,
-                    weight: 600,
-                    color: p.text,
-                    height: 1.3,
-                  ),
-                ),
-              ),
+            ArtistText(
+              t?.artist ?? '',
+              label: t?.artist ?? 'Elige una canción de tu biblioteca',
+              onOpen: controller.openArtist,
+              maxLines: 2,
+              style: Cristal.ui(20, weight: 600, color: p.text, height: 1.3),
             ),
             if (followButton != null && t != null) followButton!,
           ],

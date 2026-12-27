@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/shared/theme/slush_theme.dart';
 import 'package:aurora_music/shared/theme/slush_widgets.dart';
+import 'package:aurora_music/shared/widgets/artist_text.dart';
 import 'package:aurora_music/shared/widgets/artwork.dart';
 import 'package:aurora_music/shared/widgets/mini_player_model.dart';
 import 'package:aurora_music/features/playback/presentation/themes/slush/slush_mini_player_look.dart';
@@ -37,12 +38,14 @@ class SlushMiniTitles extends StatelessWidget {
   const SlushMiniTitles({
     super.key,
     required this.state,
+    required this.actions,
     required this.track,
     required this.look,
     required this.wide,
   });
 
   final MiniPlayerState state;
+  final MiniPlayerActions actions;
   final Track track;
   final SlushMiniPlayerLook look;
   final bool wide;
@@ -62,10 +65,11 @@ class SlushMiniTitles extends StatelessWidget {
         color: look.fg,
       ),
     );
-    final artist = Text(
-      miniSubtitle(state),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
+    final artist = ArtistText(
+      track.artist,
+      label: miniSubtitle(state),
+      inline: true,
+      onOpen: actions.openArtist,
       style: TextStyle(
         fontSize: subSize,
         height: 1.25,

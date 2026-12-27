@@ -124,10 +124,6 @@ PlayerTheme playerThemeFor(AuroraThemeKind kind) => playerThemes[kind]!;
 PlayerTheme playerThemeOf(BuildContext context) =>
     playerThemeFor(themeKindOf(context));
 
-/// Primer artista de «A, B feat. C» (YouTube Music los lista juntos).
-String primaryArtist(String artist) =>
-    artist.split(RegExp(r'\s*(?:,|&|;|\sfeat\.?\s|\sft\.?\s)\s*')).first.trim();
-
 String playerTime(Duration value) {
   final seconds = value.inSeconds;
   return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';

@@ -4,6 +4,7 @@ import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/features/library/domain/library_collections.dart';
 import 'package:aurora_music/shared/theme/modern_cristal.dart';
+import 'package:aurora_music/shared/widgets/artist_text.dart';
 import 'package:aurora_music/shared/widgets/artwork.dart';
 import 'package:aurora_music/shared/widgets/shell_track_tile.dart';
 import 'package:aurora_music/shared/widgets/track_actions.dart';
@@ -188,10 +189,11 @@ class _ModernTrackRowState extends State<ModernTrackRow> {
                         ),
                       ),
                       const SizedBox(height: 3),
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      ArtistText(
+                        t.artist,
+                        label: subtitle,
+                        onOpen: c.openArtist,
+                        inline: true,
                         style: Cristal.ui(13, weight: 500, color: pal.text2),
                       ),
                     ],

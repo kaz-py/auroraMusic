@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/shared/widgets/artist_text.dart';
 import 'package:aurora_music/shared/theme/brasa_theme.dart';
 import 'package:aurora_music/shared/theme/brasa_widgets.dart';
 import 'package:aurora_music/shared/widgets/artwork.dart';
@@ -177,24 +178,12 @@ Widget brasaArtistLine(
   runSpacing: 0,
   crossAxisAlignment: WrapCrossAlignment.center,
   children: [
-    MouseRegion(
-      cursor: track == null ? MouseCursor.defer : SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: track == null ? null : () => c.openArtist(track.artist),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            widthFactor: 1,
-            child: Text(
-              track?.artist ?? 'Elige una canci\u00f3n de tu biblioteca',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: Brasa.sans(size, color: Brasa.cloud),
-            ),
-          ),
-        ),
-      ),
+    ArtistText(
+      track?.artist ?? '',
+      label: track?.artist ?? 'Elige una canción de tu biblioteca',
+      onOpen: c.openArtist,
+      maxLines: 2,
+      style: Brasa.sans(size, color: Brasa.cloud),
     ),
     if (scope.follow != null &&
         track != null &&

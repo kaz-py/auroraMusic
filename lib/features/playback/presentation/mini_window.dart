@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/window_controls.dart';
 import 'package:aurora_music/features/jam/application/jam_controller.dart';
+import 'package:aurora_music/shared/widgets/artist_text.dart';
 import 'package:aurora_music/shared/widgets/artwork.dart';
 import 'package:aurora_music/features/playback/presentation/mini_player/mini_download_button.dart';
 import 'package:aurora_music/features/playback/presentation/mini_player/mini_player_desktop_controls.dart'
@@ -192,10 +193,13 @@ class _MiniWindowViewState extends State<MiniWindowView> {
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
-                                    Text(
-                                      miniSubtitle(state),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
+                                    ArtistText(
+                                      track.artist,
+                                      label: miniSubtitle(state),
+                                      inline: true,
+                                      onOpen: miniSubtitleIsError(state)
+                                          ? null
+                                          : actions.openArtist,
                                       style: text.bodySmall?.copyWith(
                                         color: scheme.onSurfaceVariant,
                                       ),

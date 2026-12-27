@@ -212,6 +212,46 @@ void main() {
       expect(counts.open, 0);
     });
 
+    testWidgets(
+      'artist taps navigate without opening the player or song menu',
+      (tester) async {
+        await setup(tester);
+        final opened = <String>[];
+        controller.artistNavigator = (name) async => opened.add(name);
+        for (final (theme, slush) in [
+          (null, false),
+          (brasaTheme(Brightness.dark, Colors.orange), false),
+          (modernTheme(Brightness.light, Colors.teal), false),
+          (slushTheme(Brightness.light, Colors.teal), true),
+        ]) {
+          for (final wide in [false, true]) {
+            final credit = wide ? 'Marea feat. Sur' : 'A, B';
+            controller.queue = [
+              Track(id: 'song', title: 'Road', artist: credit),
+            ];
+            await mount(
+              tester,
+              theme: theme,
+              realThemes: true,
+              rail: wide,
+              placement: MiniPlayerHost.placementFor(slush: slush, rail: wide),
+              size: Size(wide ? 1200 : 390, 740),
+            );
+            opened.clear();
+            await tester.tap(find.text(credit));
+            await tester.pumpAndSettle();
+            expect(opened, [wide ? 'Marea' : 'A']);
+            final rect = tester.getRect(find.text(credit));
+            await tester.tapAt(rect.centerRight - const Offset(4, 0));
+            await tester.pumpAndSettle();
+            expect(opened, wide ? ['Marea', 'Sur'] : ['A', 'B']);
+            expect(counts.open, 0);
+            expect(find.text('Compartir'), findsNothing);
+          }
+        }
+      },
+    );
+
     testWidgets('sin pista no se construye el tema', (tester) async {
       await setup(tester, playing: false);
       await mount(tester);

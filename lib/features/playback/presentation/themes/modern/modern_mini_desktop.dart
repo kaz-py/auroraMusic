@@ -244,7 +244,13 @@ class ModernMiniBar extends StatelessWidget {
               children: [
                 SizedBox.square(dimension: _cover, child: art),
                 const SizedBox(width: 12),
-                Flexible(child: ModernMiniText(state: state, titleSize: 15)),
+                Flexible(
+                  child: ModernMiniText(
+                    state: state,
+                    actions: actions,
+                    titleSize: 15,
+                  ),
+                ),
               ],
             ),
           ),

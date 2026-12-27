@@ -5,6 +5,7 @@ import 'package:aurora_music/shared/theme/modern_cristal.dart';
 import 'package:aurora_music/shared/theme/modern_glyph.dart';
 import 'package:aurora_music/shared/widgets/cover_backdrop_source.dart';
 import 'package:aurora_music/shared/widgets/cover_tone.dart' show coverContrast;
+import 'package:aurora_music/shared/widgets/artist_text.dart';
 import 'package:aurora_music/shared/widgets/mini_player_model.dart';
 
 /// Piezas compartidas del mini reproductor de Modern (barra flotante de
@@ -87,11 +88,13 @@ class ModernMiniText extends StatelessWidget {
   const ModernMiniText({
     super.key,
     required this.state,
+    required this.actions,
     this.titleSize = 14.5,
     this.titleLines = 1,
   });
 
   final MiniPlayerState state;
+  final MiniPlayerActions actions;
   final double titleSize;
   final int titleLines;
 
@@ -146,10 +149,11 @@ class ModernMiniText extends StatelessWidget {
             ],
           )
         else
-          Text(
-            miniSubtitle(state),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          ArtistText(
+            state.track!.artist,
+            label: miniSubtitle(state),
+            inline: true,
+            onOpen: actions.openArtist,
             style: secondary,
           ),
       ],

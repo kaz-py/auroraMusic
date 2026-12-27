@@ -2,6 +2,15 @@ enum RepeatMode { off, all, one }
 
 enum DownloadStatus { queued, downloading, completed, failed, cancelled }
 
+final artistSeparator = RegExp(
+  r'\s*[,;&]\s*|\s+(?:x\s+|(?:feat(?:uring)?|ft)(?:\.\s*|\s+))',
+  caseSensitive: false,
+);
+
+/// Primer artista de «A, B feat. C» (YouTube Music los lista juntos).
+String primaryArtist(String artist) =>
+    artist.substring(0, artistSeparator.firstMatch(artist)?.start).trim();
+
 class Track {
   const Track({
     required this.id,
