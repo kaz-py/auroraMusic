@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 
 import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/features/fmtracker/presentation/fmtracker_save.dart';
 import 'package:aurora_music/features/friends/application/friends_providers.dart';
 import 'package:aurora_music/features/friends/application/friends_service.dart';
 import 'package:aurora_music/features/friends/presentation/friends_page.dart';
+import 'package:aurora_music/shared/widgets/track_actions.dart';
 import 'package:aurora_music/shared/widgets/undo_snackbar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -115,10 +115,8 @@ Future<void> showPlaylistPhotoMenu(
     await changePlaylistPhoto(context, controller, latest);
   } else if (choice == 'remove') {
     await controller.setPlaylistPhoto(latest, null);
-  } else if (choice == 'fmtracker' && fm != null) {
-    await showFmTrackerPlaylist(
-      context,
-      fm,
+  } else if (choice == 'fmtracker') {
+    await TrackActions(context, controller).sendPlaylistToFmTracker(
       latest.name,
       playlistTracksOf(controller, latest),
     );

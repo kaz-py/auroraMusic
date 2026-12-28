@@ -154,6 +154,11 @@ class TrackActions {
     );
   }
 
+  Future<void> sendPlaylistToFmTracker(String name, List<Track> tracks) async {
+    final fm = app.fmtracker;
+    if (fm != null) await showFmTrackerPlaylist(context, fm, name, tracks);
+  }
+
   /// Añade a la Jam activa (lotes y límites los gestiona JamController).
   void addToJam(List<Track> tracks) {
     final jam = activeJam;

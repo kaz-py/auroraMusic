@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/features/fmtracker/presentation/fmtracker_save.dart';
 import 'package:aurora_music/features/library/presentation/playlist_download_button.dart';
 import 'package:aurora_music/features/library/presentation/playlist_views/playlist_photo_menu.dart';
 import 'package:aurora_music/features/shell/presentation/library_page_data.dart';
@@ -250,14 +249,11 @@ class _MoreMenu extends StatelessWidget {
     final p = playlist;
     switch (action) {
       case _MoreAction.fmtracker:
-        final fm = c.fmtracker;
-        if (p != null && fm != null) {
-          await showFmTrackerPlaylist(
+        if (p != null) {
+          await TrackActions(
             context,
-            fm,
-            p.name,
-            playlistTracksOf(c, p),
-          );
+            c,
+          ).sendPlaylistToFmTracker(p.name, playlistTracksOf(c, p));
         }
       case _MoreAction.tools:
         onShowTools();
