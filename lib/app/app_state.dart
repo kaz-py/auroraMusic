@@ -196,6 +196,8 @@ class AppState {
   /// Called when a matching run finishes: how many matched out of how many.
   void Function(int matched, int total)? onSpotifyMatchFinished;
 
+  void Function(Track track, String? playlist)? onTrackSaved;
+
   // Playlist photos: id -> path, stored in preferences.
   Map<String, String> playlistPhotos = {};
 

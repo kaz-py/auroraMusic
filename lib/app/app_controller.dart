@@ -109,6 +109,7 @@ class AppController extends ChangeNotifier {
       _dj,
       _settings,
       _lifecycle,
+      (track) => _spotify.resolveAudioMatch(track),
     );
     _queue = QueueEditing(_context, _library, _sessions, _playback);
     _search = SearchCoordinator(_context, _engine);
@@ -124,7 +125,7 @@ class AppController extends ChangeNotifier {
       _context,
       _library,
       _lifecycle,
-      _spotify.resolveForDownload,
+      _spotify.resolveAudioMatch,
     );
     _tools = ToolsCoordinator(_context);
   }
@@ -204,6 +205,8 @@ class AppController extends ChangeNotifier {
       _state.artistNavigator = value;
 
   bool isNativePlayable(Track track) => _library.isNativePlayable(track);
+  bool canMatchAudio(Track track) =>
+      track.isPendingSpotifyMatch || _library.needsSharedMatch(track);
 
   bool get ready => _state.ready;
   set ready(bool value) => _state.ready = value;
@@ -513,6 +516,9 @@ class AppController extends ChangeNotifier {
       _queue.reorderQueue(oldIndex, newIndex);
   void setShuffle(bool value) => _queue.setShuffle(value);
   void cycleRepeat() => _queue.cycleRepeat();
+  set onTrackSaved(void Function(Track, String?)? callback) =>
+      _state.onTrackSaved = callback;
+
   Future<void> toggleFavorite(Track track) => _queue.toggleFavorite(track);
 
   Future<void> createPlaylist(String name) => _playlists.createPlaylist(name);

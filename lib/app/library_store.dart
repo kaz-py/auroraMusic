@@ -11,6 +11,19 @@ class LibraryStore {
   bool isNativePlayable(Track track) =>
       !track.isPendingSpotifyMatch && (track.isLocal || track.pageUrl != null);
 
+  // Legacy shares of matched imports retained their library ID, not the video ID.
+  bool needsSharedMatch(Track track) =>
+      !track.isLocal &&
+      track.pageUrl == null &&
+      !track.isPendingSpotifyMatch &&
+      (track.id.startsWith('spotify_') ||
+          track.id.startsWith('spotify:track:') ||
+          ctx.state.playlists.any(
+            (p) =>
+                p.origin == PlaylistOrigin.friend &&
+                p.trackIds.contains(track.id),
+          ));
+
   /// Resolves stored ids to tracks, skipping unknown ones.
   List<Track> lookup(List<String> ids) {
     final byId = {for (final track in ctx.state.tracks) track.id: track};
@@ -26,8 +39,10 @@ class LibraryStore {
     final existing = index < 0 ? null : state.tracks[index];
     final inLibrary = addToLibrary || (existing ?? track).inLibrary;
     if (track.inLibrary != inLibrary ||
-        (track.localPath == null && existing?.localPath != null)) {
+        (track.localPath == null && existing?.localPath != null) ||
+        (track.pageUrl == null && existing?.pageUrl != null)) {
       track = track.copyWith(
+        pageUrl: track.pageUrl ?? existing?.pageUrl,
         localPath: track.localPath ?? existing?.localPath,
         inLibrary: inLibrary,
       );

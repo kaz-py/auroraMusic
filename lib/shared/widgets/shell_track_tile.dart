@@ -41,10 +41,8 @@ class ShellTrackTile extends StatelessWidget {
     final active = c.currentTrack?.id == t.id;
     final playlistIndex = playlist?.trackIds.indexOf(t.id) ?? -1;
     final extras = <TrackMenuExtra>[
-      if (t.isPendingSpotifyMatch)
+      if (c.canMatchAudio(t))
         (label: 'Elegir coincidencia de YouTube', run: () => onSelectMatch(t)),
-      if (c.canDownloadTrack(t))
-        (label: 'Descargar audio', run: () => c.downloadTrack(t)),
       if (playlist != null && playlistIndex > 0)
         (
           label: 'Subir en la lista',

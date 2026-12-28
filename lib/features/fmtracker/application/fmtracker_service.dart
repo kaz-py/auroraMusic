@@ -12,6 +12,10 @@ import 'package:aurora_music/features/dj/application/fmtracker_recs.dart';
 import 'package:aurora_music/features/fmtracker/application/fmtracker_stats.dart';
 import 'package:aurora_music/features/fmtracker/data/fmtracker_storage.dart';
 import 'package:aurora_music/features/fmtracker/application/scrobbler.dart';
+import 'package:aurora_music/features/fmtracker/application/listen.dart';
+
+typedef FmSong = ({int id, String user, bool loved});
+typedef FmPlaylist = ({int id, String title, bool hasTrack});
 
 enum FmStatus { idle, working, ok, invalid, error }
 
@@ -249,6 +253,138 @@ class FmTrackerService extends ChangeNotifier {
       }
     }
     _set(FmStatus.idle, 'Cuenta desconectada. Sesión y cola borradas.');
+  }
+
+  void _checkAccount(String user) {
+    if (_disposed ||
+        !connected ||
+        username != user ||
+        status == FmStatus.working) {
+      throw const FmTrackerException(
+        'Vuelve a conectar tu cuenta de FMTracker.',
+      );
+    }
+  }
+
+  Future<String> _libraryToken(String user) async {
+    final token = await _readSession();
+    _checkAccount(user);
+    if (token == null) {
+      throw const FmTrackerException('No se pudo leer la sesión de FMTracker.');
+    }
+    return token;
+  }
+
+  // Explicit saves are independent of the listening-history preference.
+  Future<FmSong> librarySong(Track track) async {
+    final user = username ?? '';
+    final artist = listenArtist(track.artist);
+    final title = listenTitle(track.title);
+    if (artist == null || title == null) {
+      throw const FmTrackerException(
+        'Falta el artista o el título de la canción.',
+      );
+    }
+    try {
+      final data = await client.request(
+        'tracks',
+        await _libraryToken(user),
+        query: {'artist': artist, 'title': title},
+      );
+      _checkAccount(user);
+      if (data case {'id': final int id} when id > 0) {
+        final you = data['you'];
+        return (id: id, user: user, loved: you is Map && you['loved'] == true);
+      }
+      throw const FmTrackerException('Respuesta no válida de FMTracker.');
+    } on FmTrackerException catch (e) {
+      if (e.status != 404) rethrow;
+      throw const FmTrackerException(
+        'FMTracker aún no tiene esta canción en su catálogo.',
+      );
+    }
+  }
+
+  Future<void> setLoved(FmSong song, bool loved) async {
+    await client.request(
+      'me/loves/tracks/${song.id}',
+      await _libraryToken(song.user),
+      method: loved ? 'PUT' : 'DELETE',
+    );
+  }
+
+  // Only a first-party login session can edit playlists. Never persist it
+  // or replace the player token used for scrobbling.
+  Future<String?> addToPlaylist(
+    FmSong song,
+    String password,
+    Future<FmPlaylist?> Function(List<FmPlaylist>) choose,
+  ) async {
+    _checkAccount(song.user);
+    final login = await client.request(
+      'auth/login',
+      null,
+      method: 'POST',
+      body: {'username': song.user, 'password': password},
+    );
+    final token = login['token'];
+    if (token is! String || token.isEmpty) {
+      throw const FmTrackerException(
+        'FMTracker no devolvió una sesión válida.',
+      );
+    }
+    String? added;
+    try {
+      _checkAccount(song.user);
+      final user = login['user'];
+      if (user is! Map || user['username'] != song.user) {
+        throw const FmTrackerException('La sesión no corresponde a tu cuenta.');
+      }
+      final data = await client.request(
+        'me/playlists',
+        token,
+        query: {'track': '${song.id}'},
+      );
+      final items = data['items'];
+      if (items is! List) {
+        throw const FmTrackerException('FMTracker no devolvió tus playlists.');
+      }
+      final playlists = <FmPlaylist>[];
+      for (final item in items) {
+        if (item case {
+          'id': final int id,
+          'title': final String title,
+          'has': final bool has,
+        } when id > 0 && title.trim().isNotEmpty) {
+          playlists.add((id: id, title: title, hasTrack: has));
+        } else {
+          throw const FmTrackerException('Playlist de FMTracker no válida.');
+        }
+      }
+      _checkAccount(song.user);
+      final list = await choose(playlists);
+      if (list != null && !list.hasTrack && playlists.contains(list)) {
+        _checkAccount(song.user);
+        await client.request(
+          'playlists/${list.id}/tracks/${song.id}',
+          token,
+          method: 'PUT',
+        );
+        added = list.title;
+      }
+    } finally {
+      try {
+        await client.request('auth/logout', token, method: 'POST');
+      } on FmTrackerException catch (e) {
+        if (e.status != 401) {
+          final result = added == null ? '' : 'Añadida a «$added». ';
+          throw FmTrackerException(
+            '${result}No se pudo confirmar el cierre de la sesión temporal de FMTracker.',
+          );
+        }
+      }
+    }
+    return added;
   }
 
   Future<List<String>> artistTags(String artist) async {

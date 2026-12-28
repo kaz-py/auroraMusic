@@ -89,7 +89,7 @@ class FmTrackerClient {
 
   Future<Map<String, dynamic>> request(
     String path,
-    String token, {
+    String? token, {
     String method = 'GET',
     Map<String, String>? query,
     Map<String, Object>? body,
@@ -98,7 +98,7 @@ class FmTrackerClient {
     try {
       final response = await _transport(
         FmRequest(method, uri, {
-          'Authorization': 'Bearer $token',
+          if (token != null) 'Authorization': 'Bearer $token',
           'Accept': 'application/json',
           if (body != null) 'Content-Type': 'application/json',
         }, body == null ? null : jsonEncode(body)),
@@ -109,6 +109,8 @@ class FmTrackerClient {
         final wait = int.tryParse(response.headers['retry-after'] ?? '');
         throw FmTrackerException(
           switch (status) {
+            401 when path == 'auth/login' =>
+              'Contraseña de FMTracker incorrecta.',
             401 => 'Token de FMTracker no válido o revocado.',
             403 => 'El token no tiene permiso para esta operación.',
             429 =>

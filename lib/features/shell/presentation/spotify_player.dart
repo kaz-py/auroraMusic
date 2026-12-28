@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:aurora_music/features/fmtracker/application/fmtracker_service.dart';
+import 'package:aurora_music/features/fmtracker/presentation/fmtracker_save.dart';
 import 'package:aurora_music/features/sources/application/spotify_connect.dart';
 import 'package:aurora_music/features/sources/domain/spotify_models.dart';
 
@@ -240,6 +241,15 @@ class SpotifyPlayerState extends State<SpotifyPlayer> {
                     ],
                   ),
                 ),
+                if (item?.track case final track?
+                    when state?.privateSession != true &&
+                        widget.fmtracker?.connected == true)
+                  IconButton(
+                    tooltip: 'Guardar en FMTracker',
+                    icon: const Icon(Icons.library_add_outlined),
+                    onPressed: () =>
+                        showFmTrackerSave(context, widget.fmtracker!, track),
+                  ),
                 if (state != null)
                   IconButton(
                     tooltip: 'Anterior',

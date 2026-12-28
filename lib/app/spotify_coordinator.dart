@@ -73,10 +73,14 @@ class SpotifyCoordinator {
     );
   }
 
-  Future<Track?> resolveForDownload(Track track) async {
+  Future<Track?> resolveAudioMatch(Track track) async {
     Track? latest() => state.tracks.where((t) => t.id == track.id).firstOrNull;
     final current = latest();
-    if (current == null || !current.isPendingSpotifyMatch) return current;
+    if (current == null ||
+        (!current.isPendingSpotifyMatch &&
+            !library.needsSharedMatch(current))) {
+      return current;
+    }
     final match = await _searchMatch(current);
     if (state.disposed) return null;
     if (match != null && match.confidence >= _matcher.threshold) {
@@ -588,7 +592,12 @@ class SpotifyCoordinator {
     bool play = false,
   }) async {
     final index = state.tracks.indexWhere((track) => track.id == trackId);
-    if (index < 0 || !state.tracks[index].isPendingSpotifyMatch) return false;
+    if (index < 0) return false;
+    final original = state.tracks[index];
+    if (!original.isPendingSpotifyMatch &&
+        !library.needsSharedMatch(original)) {
+      return false;
+    }
     final localMatch = match.isLocal && File(match.localPath!).existsSync();
     if (!localMatch && (match.pageUrl == null || match.pageUrl!.isEmpty)) {
       ctx.report(
@@ -596,7 +605,6 @@ class SpotifyCoordinator {
       );
       return false;
     }
-    final original = state.tracks[index];
     final updated = original.copyWith(
       pageUrl: match.pageUrl,
       artworkUrl: match.artworkUrl,

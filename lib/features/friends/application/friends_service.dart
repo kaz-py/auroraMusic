@@ -8,6 +8,7 @@ import 'package:aurora_music/features/account/data/cloud_api.dart';
 import 'package:aurora_music/features/jam/application/jam_models.dart'
     show jamNormalizeCode;
 import 'package:aurora_music/features/friends/data/friends_data.dart';
+import 'package:aurora_music/features/sources/data/yt_dlp/ytdlp_urls.dart';
 
 class FriendUser {
   const FriendUser({required this.id, required this.username, this.avatarUrl});
@@ -665,6 +666,7 @@ class FriendsService extends ChangeNotifier {
 /// JSON mínimo que viaja: sin ruta local ni estado interno.
 Map<String, Object?> trackForShare(Track t) => {
   'id': t.id,
+  if (!t.id.startsWith('yt:')) 'videoId': ?YtDlpUrls.shareId(t),
   'title': _cut(t.title, 200),
   'artist': _cut(t.artist, 200),
   'durationMs': t.duration.inMilliseconds,
@@ -705,18 +707,23 @@ Track? trackFromShared(Object? json) {
   if (id is! String || title is! String || artist is! String) return null;
   if (id.isEmpty || id.length > 64 || title.isEmpty) return null;
   final ms = json['durationMs'];
+  final artwork = json['artworkUrl'];
+  final genres = json['genres'];
   return Track(
     id: id,
+    pageUrl: YtDlpUrls.sharedPage(id, json['videoId']),
     title: _cut(title, 200),
     artist: _cut(artist, 200),
     duration: Duration(
-      milliseconds: ms is num ? ms.toInt().clamp(0, 86400000) : 0,
+      milliseconds: ms is num && ms.isFinite
+          ? ms.toInt().clamp(0, 86400000)
+          : 0,
     ),
-    artworkUrl: _httpOrNull(json['artworkUrl'] as String?),
+    artworkUrl: artwork is String ? _httpOrNull(artwork) : null,
     album: json['album'] is String ? _cut(json['album'] as String, 200) : null,
-    genres:
-        (json['genres'] as List?)?.whereType<String>().take(5).toList() ??
-        const [],
+    genres: genres is List
+        ? genres.whereType<String>().take(5).map((g) => _cut(g, 40)).toList()
+        : const [],
   );
 }
 

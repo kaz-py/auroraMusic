@@ -9,6 +9,30 @@ Map<String, Object?> _shared(String? artwork) => {
 };
 
 void main() {
+  test(
+    'shared audio cannot point at arbitrary URLs, files or malformed IDs',
+    () {
+      for (final value in [
+        'https://localhost',
+        '../secret',
+        'bad&v=12345',
+        42,
+        ['x'],
+      ]) {
+        final song = trackFromShared({
+          ..._shared(null),
+          'videoId': value,
+          'pageUrl': 'https://127.0.0.1/private',
+          'localPath': '/private',
+          'artworkUrl': 42,
+          'genres': 'malformed',
+        })!;
+        expect(song.pageUrl, isNull);
+        expect(song.localPath, isNull);
+      }
+    },
+  );
+
   test('a shared track keeps artwork from a public https host', () {
     expect(
       trackFromShared(_shared('https://i.ytimg.com/vi/abc/hq.jpg'))?.artworkUrl,

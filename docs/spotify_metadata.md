@@ -13,6 +13,10 @@ Para volver a YouTube Music, desactiva el interruptor en **Ajustes**. **Desconec
 
 En **Ajustes · FMTracker** puedes conectar tu cuenta y activar el envío. Se respeta la misma preferencia que en YouTube Music. Solo con el envío activo, Aurora publica lo que suena y registra las escuchas confirmadas por Spotify Connect. Excluye las sesiones que Spotify marca como privadas y los episodios de pódcast. No importa el historial anterior ni envía tus credenciales de Spotify. Si el sistema suspende Aurora, puede faltar parte del tiempo de escucha.
 
+Con la cuenta conectada, usa **Guardar en FMTracker** en el menú de una canción o en Spotify Connect. También puedes elegir **FMTracker** en el aviso al dar Me gusta o añadir una canción a una playlist. Elige **Me gusta** o una playlist de FMTracker: no se copian tus cambios automáticamente ni se activa el envío del historial. La canción debe existir en el catálogo de FMTracker.
+
+Para editar playlists, FMTracker exige iniciar sesión. Aurora envía la contraseña solo a FMTracker, no la guarda y solicita cerrar la sesión temporal al terminar o cancelar. El token de reproductor y OAuth sirven para Me gusta, pero no permiten editar playlists.
+
 ## Configuración
 
 1. Crea una aplicación con Web API en el [panel de Spotify for Developers](https://developer.spotify.com/dashboard). Registra exactamente esta URI de redirección: `http://127.0.0.1:53683/callback`. No sustituyas la IP por `localhost`.

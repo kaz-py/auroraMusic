@@ -168,6 +168,7 @@ class QueueEditing {
       await ctx.database.setFavorite(track.id, selected);
       if (selected) {
         state.favoriteIds.add(track.id);
+        state.onTrackSaved?.call(track, null);
       } else {
         state.favoriteIds.remove(track.id);
       }

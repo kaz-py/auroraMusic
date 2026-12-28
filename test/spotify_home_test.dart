@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:aurora_music/app/app_controller.dart';
+import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/features/playback/presentation/mini_player/song_card.dart';
 import 'package:aurora_music/features/fmtracker/application/fmtracker_service.dart';
 import 'package:aurora_music/features/fmtracker/data/fmtracker_client.dart';
 import 'package:aurora_music/features/fmtracker/data/fmtracker_storage.dart';
@@ -104,6 +106,174 @@ void main() {
       await tester.pumpAndSettle();
     }
     return controller;
+  }
+
+  for (final spotify in [true, false]) {
+    testWidgets(
+      '${spotify ? 'Spotify' : 'YouTube Music'} saves to FMTracker only on request',
+      (tester) async {
+        final http = OfflineSpotify()
+          ..onQuery = (call) => switch (call.uri.path) {
+            '/v1/me/player' => response(null, status: 204),
+            '/v1/me/playlists' => response({
+              'items': [
+                {'uri': playlistUri, 'name': 'Weekend'},
+              ],
+            }),
+            '/v1/me/library/contains' => response([false]),
+            '/v1/me/library' => response(null, status: 204),
+            _ when call.method == 'GET' => response({
+              'items': [
+                {'item': trackData()},
+              ],
+            }),
+            _ => response({'snapshot_id': 'rev'}),
+          };
+        SharedPreferences.setMockInitialValues({});
+        final requests = <FmRequest>[];
+        final tracker = FmTrackerService(
+          preferences: await SharedPreferences.getInstance(),
+          tokenStore: SecureTokenStore(),
+          queueStore: MemoryListenQueueStore(),
+          client: FmTrackerClient(
+            transport: (request) async {
+              if (request.uri.path == '/v1/me') {
+                return const FmResponse(200, '{"username":"ana"}');
+              }
+              requests.add(request);
+              return switch (request.uri.path) {
+                '/v1/tracks' => const FmResponse(
+                  200,
+                  '{"id":42,"you":{"loved":false}}',
+                ),
+                '/v1/auth/login' => const FmResponse(
+                  200,
+                  '{"token":"temporary","user":{"username":"ana"}}',
+                ),
+                '/v1/me/playlists' => const FmResponse(
+                  200,
+                  '{"items":[{"id":5,"title":"Already saved","has":true},{"id":7,"title":"Road trip","has":false}]}',
+                ),
+                _ => const FmResponse(204, ''),
+              };
+            },
+          ),
+        );
+        await tracker.init();
+        await tracker.connect('player');
+        final c = await mount(tester, http, enabled: spotify, tracker: tracker);
+        const track = Track(
+          id: 'yt:abcdefghijk',
+          title: 'Offline song (Official Video)',
+          artist: 'Offline artist - Topic',
+          pageUrl: 'https://music.youtube.com/watch?v=abcdefghijk',
+        );
+        if (spotify) {
+          await tester.tap(find.text('Weekend'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byTooltip('Añadir a Me gusta'));
+        } else {
+          await tester.runAsync(() => c.toggleFavorite(track));
+        }
+        await tester.pumpAndSettle();
+        expect(requests, isEmpty);
+        expect(tracker.enabled, isFalse);
+        await tester.tap(find.widgetWithText(SnackBarAction, 'FMTracker'));
+        await tester.pumpAndSettle();
+        expect(requests.single.uri.queryParameters, {
+          'artist': 'Offline artist',
+          'title': 'Offline song',
+        });
+        expect(requests.single.headers['Authorization'], 'Bearer player');
+        await _capture(
+          tester,
+          spotify ? 'spotify-fmtracker' : 'youtube-fmtracker',
+        );
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.text('Me gusta'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(requests.last.method, 'PUT');
+        expect(requests.last.uri.path, '/v1/me/loves/tracks/42');
+        expect(requests.last.body, isNull);
+        if (spotify) {
+          await tester.tap(find.byTooltip('Opciones de Offline song'));
+          await tester.pumpAndSettle();
+          expect(find.text('Guardar en FMTracker'), findsOneWidget);
+          await tester.tap(find.text('Añadir a playlist'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Weekend').last);
+        } else {
+          await tester.runAsync(() async {
+            await c.createPlaylist('Weekend');
+            await c.addToPlaylist(c.playlists.single, track);
+          });
+        }
+        await tester.pumpAndSettle();
+        expect(requests, hasLength(2));
+        await tester.tap(find.widgetWithText(SnackBarAction, 'FMTracker'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Añadir a playlist'));
+        await tester.pumpAndSettle();
+        final password = find.byType(TextField).last;
+        expect(tester.widget<TextField>(password).obscureText, isTrue);
+        await tester.enterText(password, 'test-only');
+        await tester.tap(find.text('Ver playlists'));
+        await tester.pumpAndSettle();
+        expect(find.text('Ya está en esta lista'), findsOneWidget);
+        expect(
+          tester
+              .widget<ListTile>(find.widgetWithText(ListTile, 'Already saved'))
+              .enabled,
+          isFalse,
+        );
+        expect(requests.last.uri.queryParameters, {'track': '42'});
+        await tester.tap(find.text('Road trip'));
+        await tester.pumpAndSettle();
+        expect(requests.skip(3).map((r) => '${r.method} ${r.uri.path}'), [
+          'POST /v1/auth/login',
+          'GET /v1/me/playlists',
+          'PUT /v1/playlists/7/tracks/42',
+          'POST /v1/auth/logout',
+        ]);
+        expect(requests[3].headers, isNot(contains('Authorization')));
+        expect(
+          requests
+              .skip(4)
+              .every((r) => r.headers['Authorization'] == 'Bearer temporary'),
+          isTrue,
+        );
+        expect(await tracker.tokenStore.read(), 'player');
+        expect(find.text('Añadida a «Road trip» en FMTracker'), findsOneWidget);
+        if (!spotify) {
+          showSongCard(
+            tester.element(find.byType(ShellNav)),
+            c,
+            track,
+            const Offset(24, 64),
+          );
+          await tester.pumpAndSettle();
+          await _capture(tester, 'youtube-song-card');
+          expect(find.text('Descargar audio'), findsOneWidget);
+          await tester.tap(
+            find
+                .descendant(
+                  of: find.byType(Wrap),
+                  matching: find.text('FMTracker'),
+                )
+                .last,
+          );
+          await tester.pumpAndSettle();
+          expect(find.text('Guardar en FMTracker'), findsOneWidget);
+          await tester.tap(find.text('Cancelar'));
+          await tester.pumpAndSettle();
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 
   testWidgets(

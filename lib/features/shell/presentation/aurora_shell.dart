@@ -17,6 +17,7 @@ import 'package:aurora_music/core/source_backend.dart';
 import 'package:aurora_music/core/window_controls.dart';
 import 'package:aurora_music/features/library/application/follow_providers.dart';
 import 'package:aurora_music/features/dj/application/home_recommendations_provider.dart';
+import 'package:aurora_music/features/fmtracker/presentation/fmtracker_save.dart';
 import 'package:aurora_music/features/friends/application/friends_providers.dart';
 import 'package:aurora_music/features/jam/application/jam_controller.dart';
 import 'package:aurora_music/features/jam/application/jam_protocol.dart';
@@ -176,6 +177,16 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
       supportDirectory: app.supportDirectory,
     )..start();
     _syncOwner = app;
+    app.onTrackSaved = (track, playlist) {
+      if (app.fmtracker case final fm? when mounted && fm.connected) {
+        offerFmTrackerSave(
+          context,
+          fm,
+          track,
+          playlist == null ? 'Añadida a favoritos' : 'Añadida a «$playlist»',
+        );
+      }
+    };
     _lyricsSyncService = LyricsService();
     app.lyricsAutoSync = LyricsAutoSync(
       _lyricsSyncService,
@@ -327,6 +338,7 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
     _remote.dispose();
     _voice.dispose();
     _syncOwner.lyricsAutoSync = null;
+    _syncOwner.onTrackSaved = null;
     _lyricsSyncService.dispose();
     WindowControls.onArguments = null;
     _jam?.removeListener(_jamChanged);

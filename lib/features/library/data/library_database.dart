@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'package:aurora_music/bridge/api/database.dart';
 import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/features/sources/data/yt_dlp/ytdlp_urls.dart';
 
 /// Fachada Dart de la base de datos de la biblioteca. El SQL, el esquema y las
 /// migraciones viven en `rust/crates/aurora_database`; aquí solo se codifican y
@@ -89,9 +90,18 @@ class LibraryDatabase {
     onLocalChange?.call();
   }
 
+  // Older friend messages kept the YouTube ID but omitted the audio page.
+  static Track _storedTrack(Map<String, dynamic> data) {
+    final id = data['id'] as String;
+    if (data['localPath'] == null && id.startsWith('yt:')) {
+      data['pageUrl'] ??= YtDlpUrls.sharedPage(id);
+    }
+    return Track.fromJson(data);
+  }
+
   Future<List<Track>> readTracks() async => [
     for (final json in engine.readTracks())
-      Track.fromJson(jsonDecode(json) as Map<String, dynamic>),
+      _storedTrack(jsonDecode(json) as Map<String, dynamic>),
   ];
 
   Future<void> saveTrack(Track track) async =>
@@ -223,7 +233,7 @@ class LibraryDatabase {
             status == DownloadStatus.queued;
         return DownloadJob(
           id: row.id,
-          track: Track.fromJson(data['track'] as Map<String, dynamic>),
+          track: _storedTrack(data['track'] as Map<String, dynamic>),
           status: interrupted ? DownloadStatus.failed : status,
           progress: (data['progress'] as num).toDouble(),
           error: interrupted

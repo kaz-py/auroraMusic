@@ -28,6 +28,56 @@ class _YoutubeSource extends FakeSource {
 }
 
 void main() {
+  test(
+    'legacy friend imports recover audio for playback and playlist retries',
+    () async {
+      const song = Track(
+        id: 'spotify_list_old',
+        title: 'Hit Song',
+        artist: 'Artist',
+      );
+      const imported = Track(
+        id: 'old-import',
+        title: 'Hit Song',
+        artist: 'Artist',
+      );
+      final c = await createTestController(
+        tracks: [song, imported],
+        source: _YoutubeSource(),
+        playlists: [
+          MusicPlaylist(
+            id: 'friend',
+            name: 'From a friend',
+            origin: PlaylistOrigin.friend,
+            trackIds: [song.id, imported.id],
+          ),
+        ],
+      );
+      addTearDown(() => closeTestController(c));
+      await c.playTrack(song);
+      expect(c.audio.isPlaying, isTrue);
+      expect(
+        c.currentTrack?.pageUrl,
+        'https://www.youtube.com/watch?v=abcdefghijk',
+      );
+      await c.downloadPlaylist('friend', [song, imported]);
+      while (c.downloads.any((job) => job.isActive)) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(c.downloads, hasLength(2));
+      expect(
+        c.downloads.every((job) => job.status == DownloadStatus.completed),
+        isTrue,
+      );
+      expect(
+        (await c.database.readTracks()).every(
+          (t) => t.pageUrl != null && t.isLocal,
+        ),
+        isTrue,
+      );
+    },
+  );
+
   test('playlist queue resolves Spotify and skips an unmatched song', () async {
     const tracks = [
       Track(

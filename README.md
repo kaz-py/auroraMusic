@@ -46,6 +46,10 @@ Detalles y límites: [docs/youtube_music_audio_engine.md](docs/youtube_music_aud
 - **FMTracker**: cada usuario conecta su cuenta para registrar lo que escucha (scrobbling), ver sus estadísticas en Perfil y alimentar el DJ. En Ajustes → Cuenta → FMTracker, pega un token de reproductor y activa el envío. El token se guarda en el almacén seguro del sistema. Para recomendaciones y perfiles privados, elige «Usar OAuth con código», introduce el ID público de una [aplicación de FMTracker](https://github.com/fmtracker/femme#readme) registrada sin URI de redirección y autoriza el código en el navegador.
 - **Discord y Duvet**: muestran «Escuchando Aurora Music» con canción, artista, tiempo y portada (Windows y Linux); en una Jam indica que escuchas en grupo.
 
+Con FMTracker conectado, tanto en YouTube Music como en Spotify, elige **FMTracker** en el menú de una canción o en el aviso al guardarla en favoritos o en una lista. Puedes añadirla a **Me gusta** o elegir una playlist de FMTracker. Solo se envía si lo pides. Para editar playlists se necesita una [sesión temporal de FMTracker](docs/spotify_metadata.md#fmtracker).
+
+En la tarjeta de una canción o en su menú, **Descargar audio** guarda ese tema para escucharlo sin conexión. Las listas recibidas de amigos conservan la fuente de audio, no los archivos del remitente.
+
 Si activas el envío a FMTracker, también se registran las canciones que Aurora
 observa en Spotify Connect. Puedes cambiar este permiso en **Ajustes · FMTracker**
 del modo Spotify. El DJ usa señales locales y filtros persistentes por artista,

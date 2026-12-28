@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/window_controls.dart';
+import 'package:aurora_music/features/fmtracker/application/fmtracker_service.dart';
+import 'package:aurora_music/features/fmtracker/presentation/fmtracker_save.dart';
 import 'package:aurora_music/features/fmtracker/presentation/fmtracker_settings_panel.dart';
 import 'package:aurora_music/features/online/presentation/online_settings.dart';
 import 'package:aurora_music/features/settings/presentation/spotify_settings_tile.dart';
@@ -210,9 +212,7 @@ class _SpotifyHomeState extends ConsumerState<SpotifyHome> {
                       ExpansionTile(
                         tilePadding: EdgeInsets.zero,
                         title: const Text('FMTracker'),
-                        subtitle: const Text(
-                          'Registro opcional de escuchas de Spotify',
-                        ),
+                        subtitle: const Text('Escuchas, Me gusta y playlists'),
                         children: [FmTrackerSettingsPanel(service: tracker)],
                       ),
                     ExpansionTile(
@@ -233,6 +233,7 @@ class _SpotifyHomeState extends ConsumerState<SpotifyHome> {
                     _revision,
                   )),
                   spotify: _spotify,
+                  fmtracker: _controller.fmtracker,
                   load: _load,
                   favorites: _section == _Section.likes,
                   playlist: detail?.type == SpotifyEntityType.playlist
@@ -373,12 +374,14 @@ class _Collection extends StatefulWidget {
     required this.spotify,
     required this.load,
     required this.onOpen,
+    this.fmtracker,
     this.favorites = false,
     this.playlist,
     this.onPlay,
   });
 
   final SpotifyConnect spotify;
+  final FmTrackerService? fmtracker;
   final Future<SpotifyMetadataPage> Function(int offset) load;
   final ValueChanged<SpotifyMetadataEntity> onOpen;
   final void Function(List<SpotifyMetadataEntity>, int)? onPlay;
@@ -389,7 +392,7 @@ class _Collection extends StatefulWidget {
   State<_Collection> createState() => _CollectionState();
 }
 
-enum _Action { add, remove, open }
+enum _Action { add, remove, open, fmtracker }
 
 class _CollectionState extends State<_Collection> {
   final _items = <SpotifyMetadataEntity>[];
@@ -439,13 +442,24 @@ class _CollectionState extends State<_Collection> {
     setState(() {});
     try {
       final api = widget.spotify;
+      final fm = widget.fmtracker;
       switch (action) {
+        case _Action.fmtracker:
+          await showFmTrackerSave(context, fm!, item.track!);
         case null:
           final liked = !_liked.contains(item.uri);
           await api.setLiked(item.uri, liked);
           if (!mounted) return;
           if (liked) {
             _liked.add(item.uri);
+            if (fm != null && fm.connected) {
+              offerFmTrackerSave(
+                context,
+                fm,
+                item.track!,
+                'Añadida a Me gusta de Spotify',
+              );
+            }
           } else {
             _liked.remove(item.uri);
             if (widget.favorites) _remove(item);
@@ -477,7 +491,13 @@ class _CollectionState extends State<_Collection> {
           );
           if (list == null || !mounted) return;
           await api.changePlaylist(list.uri, item.uri, add: true);
-          if (mounted) _notify(context, 'Añadida a ${list.name}');
+          if (!mounted) return;
+          final message = 'Añadida a ${list.name}';
+          if (fm != null && fm.connected) {
+            offerFmTrackerSave(context, fm, item.track!, message);
+          } else {
+            _notify(context, message);
+          }
         case _Action.remove:
           final remove = await showDialog<bool>(
             context: context,
@@ -563,6 +583,11 @@ class _CollectionState extends State<_Collection> {
                       const PopupMenuItem(
                         value: _Action.add,
                         child: Text('Añadir a playlist'),
+                      ),
+                    if (track && widget.fmtracker?.connected == true)
+                      const PopupMenuItem(
+                        value: _Action.fmtracker,
+                        child: Text('Guardar en FMTracker'),
                       ),
                     if (widget.playlist != null)
                       const PopupMenuItem(

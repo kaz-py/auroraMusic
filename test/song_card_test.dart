@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/main.dart';
@@ -15,7 +17,12 @@ const _songs = [
     title: 'Una canción con un título muy largo para el recorte',
     artist: 'Aurora',
   ),
-  Track(id: 'b', title: 'Segunda', artist: 'Otro'),
+  Track(
+    id: 'b',
+    title: 'Segunda',
+    artist: 'Otro',
+    pageUrl: 'https://youtu.be/abcdefghijk',
+  ),
 ];
 
 /// Entrada de la tarjeta de la canción (no del contenido que queda debajo: el
@@ -160,6 +167,40 @@ void main() {
         expect(r.bottom, lessThanOrEqualTo(640), reason: label);
       }
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('download targets the displayed song, not the playing song', (
+      tester,
+    ) async {
+      final c = await boot(tester);
+      showSongCard(
+        tester.element(find.byType(Scaffold).first),
+        c,
+        _songs.last,
+        const Offset(12, 48),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      final download = inCard('Descargar audio');
+      expect(download, findsOneWidget);
+      await tester.ensureVisible(download);
+      await tester.runAsync(() async {
+        final finished = Completer<void>();
+        void onChange() {
+          if (c.downloads.isNotEmpty && !c.downloads.single.isActive) {
+            c.removeListener(onChange);
+            finished.complete();
+          }
+        }
+
+        c.addListener(onChange);
+        await tester.tap(download);
+        await finished.future.timeout(const Duration(seconds: 5));
+      });
+      await tester.pump(const Duration(seconds: 1));
+      expect(c.downloads.single.track.id, 'b');
+      expect(c.downloads.single.status, DownloadStatus.completed);
+      expect(c.currentTrack?.id, 'a');
+      expect(inCard('Descargar audio'), findsNothing);
     });
 
     testWidgets('un toque en el mini sigue abriendo el reproductor', (

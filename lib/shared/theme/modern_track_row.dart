@@ -63,13 +63,11 @@ class _ModernTrackRowState extends State<ModernTrackRow> {
     final playlist = widget.playlist;
     final at = playlist?.trackIds.indexOf(t.id) ?? -1;
     return [
-      if (t.isPendingSpotifyMatch)
+      if (c.canMatchAudio(t))
         (
           label: 'Elegir coincidencia de YouTube',
           run: () => widget.onSelectMatch(t),
         ),
-      if (c.canDownloadTrack(t))
-        (label: 'Descargar audio', run: () => c.downloadTrack(t)),
       if (playlist != null && at > 0)
         (
           label: 'Subir en la lista',

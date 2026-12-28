@@ -9,6 +9,8 @@ import 'package:aurora_music/app/app_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/features/fmtracker/presentation/fmtracker_save.dart';
+import 'package:aurora_music/features/sources/data/yt_dlp/ytdlp_urls.dart';
 import 'package:aurora_music/features/friends/application/friends_providers.dart';
 import 'package:aurora_music/features/friends/application/friends_service.dart';
 import 'package:aurora_music/features/jam/application/jam_controller.dart';
@@ -41,8 +43,8 @@ class TrackActionsScope extends InheritedWidget {
 /// Texto para compartir: «Título — Artista» y, si no es local, el enlace de YouTube Music.
 String shareText(Track t) {
   final base = '${t.title} — ${t.artist}';
-  if (t.isLocal || t.id.isEmpty) return base;
-  return '$base\nhttps://music.youtube.com/watch?v=${Uri.encodeQueryComponent(t.id)}';
+  final id = YtDlpUrls.shareId(t);
+  return id == null ? base : '$base\nhttps://music.youtube.com/watch?v=$id';
 }
 
 /// Entrada extra del menú (p. ej. «Quitar de esta lista» en una playlist).
@@ -200,6 +202,9 @@ class TrackActions {
     final jam = activeJam;
     final blocked = jamBlockedReason;
     final liked = app.favoriteIds.contains(track.id);
+    final downloading = app.downloads.any(
+      (job) => job.track.id == track.id && job.isActive,
+    );
     return [
       (
         label: 'Reproducir a continuación',
@@ -245,6 +250,20 @@ class TrackActions {
         run: () => vetoArtist(track),
         disabledReason: null,
       ),
+      if (app.canDownloadTrack(track))
+        (
+          label: downloading ? 'Descargando' : 'Descargar audio',
+          icon: Icons.file_download_outlined,
+          run: () => app.downloadTrack(track),
+          disabledReason: downloading ? 'La descarga ya está en curso.' : null,
+        ),
+      if (app.fmtracker case final fm? when fm.connected)
+        (
+          label: 'FMTracker',
+          icon: Icons.library_add_outlined,
+          run: () => showFmTrackerSave(context, fm, track),
+          disabledReason: null,
+        ),
       (
         label: 'Compartir',
         icon: Icons.share_outlined,

@@ -43,13 +43,10 @@ class DownloadsCoordinator {
   // MP3 (Android and older downloads).
   static const _downloadExtensions = ['.opus', '.m4a', '.mp3'];
 
-  bool canDownloadTrack(Track track) {
-    if (track.isPendingSpotifyMatch ||
-        (track.isLocal && File(track.localPath!).existsSync())) {
-      return false;
-    }
-    return !track.isLocal && track.pageUrl != null;
-  }
+  bool canDownloadTrack(Track track) =>
+      !track.isLocal &&
+      !track.isPendingSpotifyMatch &&
+      (track.pageUrl != null || library.needsSharedMatch(track));
 
   Future<void> downloadTrack(Track track) async {
     if (track.isLocal && File(track.localPath!).existsSync()) return;
@@ -83,18 +80,25 @@ class DownloadsCoordinator {
         await library.remember(track);
       }
       if (state.disposed) return;
-      final seen = {
-        for (final job in state.downloads)
-          if (job.isActive || job.status == DownloadStatus.completed)
-            job.track.id,
-      };
+      final seen = <String>{};
+      final failed = <String, DownloadJob>{};
+      for (final job in state.downloads) {
+        if (job.isActive || job.status == DownloadStatus.completed) {
+          seen.add(job.track.id);
+        } else if (job.status == DownloadStatus.failed &&
+            job.playlistId == playlistId) {
+          failed[job.track.id] = job;
+        }
+      }
       final stamp = DateTime.now().microsecondsSinceEpoch;
       final jobs = <DownloadJob>[];
       for (final track in tracks) {
         if (track.isLocal || !seen.add(track.id)) continue;
+        final retry = failed[track.id];
+        if (retry != null) state.downloads.remove(retry);
         jobs.add(
           DownloadJob(
-            id: 'job_${stamp}_${jobs.length}',
+            id: retry?.id ?? 'job_${stamp}_${jobs.length}',
             playlistId: playlistId,
             track: track,
             destinationRoot: destinationRoot,
@@ -139,11 +143,14 @@ class DownloadsCoordinator {
         if (job.status == DownloadStatus.cancelled) continue;
         ctx.notify();
         try {
-          if (job.track.isPendingSpotifyMatch) {
+          if (job.track.isPendingSpotifyMatch ||
+              library.needsSharedMatch(job.track)) {
             final resolved = await resolveSpotify(job.track);
             if (state.disposed) return;
             if (!job.isActive) continue;
-            if (resolved == null || resolved.isPendingSpotifyMatch) {
+            if (resolved == null ||
+                resolved.isPendingSpotifyMatch ||
+                resolved.pageUrl == null) {
               throw StateError('Elige una coincidencia de audio y reintenta.');
             }
             job.track = resolved;

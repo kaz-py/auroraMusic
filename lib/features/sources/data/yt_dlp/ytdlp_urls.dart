@@ -71,6 +71,35 @@ class YtDlpUrls {
         : page?.queryParameters['v'];
   }
 
+  /// Only the public video ID travels between friends, never a source URL.
+  static String? shareId(Track track) {
+    if (track.isLocal || track.isPendingSpotifyMatch) return null;
+    if (track.id.startsWith('yt:')) {
+      final id = track.id.substring(3);
+      return isValidVideoId(id) ? id : null;
+    }
+    final page = track.pageUrl;
+    if (page == null) return isValidVideoId(track.id) ? track.id : null;
+    try {
+      final uri = validateYouTube(page);
+      final id = uri.host == 'youtu.be'
+          ? uri.pathSegments.firstOrNull
+          : uri.queryParameters['v'];
+      return id != null && isValidVideoId(id) ? id : null;
+    } on ArgumentError {
+      return null;
+    }
+  }
+
+  static String? sharedPage(String trackId, [Object? videoId]) {
+    final id = trackId.startsWith('yt:')
+        ? trackId.substring(3)
+        : videoId ?? trackId;
+    return id is String && isValidVideoId(id)
+        ? 'https://music.youtube.com/watch?v=$id'
+        : null;
+  }
+
   static String? targetVideoId(String target) {
     final uri = Uri.parse(target);
     return uri.host == 'youtu.be'

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/features/friends/application/friends_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/controller_harness.dart';
@@ -42,6 +43,93 @@ void main() {
       final saved = (await controller.database.readPlaylists()).single;
       expect(saved.name, 'Final');
       expect(saved.trackIds.toSet(), {'one', 'two', 'three'});
+    },
+  );
+
+  test(
+    'a shared playlist plays and downloads without sender file paths or links',
+    () async {
+      final source = FakeSource();
+      final c = await createTestController(source: source);
+      addTearDown(() => closeTestController(c));
+      const matched = Track(
+        id: 'spotify_list_import',
+        title: 'Matched',
+        artist: 'Band',
+        pageUrl: 'https://youtu.be/abcdefghijk?t=2',
+      );
+      final shared = playlistForShare('From a friend', [
+        matched,
+        for (var i = 0; i < 108; i++)
+          Track(
+            id: 'yt:${i.toString().padLeft(11, '0')}',
+            title: 'Song $i',
+            artist: 'Artist',
+          ),
+      ])!;
+      final rows = shared['tracks'] as List;
+      expect(rows.first, isNot(contains('pageUrl')));
+      expect(rows.first['videoId'], 'abcdefghijk');
+      rows[1]['pageUrl'] = 'file:///sender/music.mp3';
+      rows[1]['localPath'] = '/sender/music.mp3';
+      rows[1]['videoId'] = 'wrongsource';
+      final received = playlistFromShared(shared)!;
+      expect(received.tracks, hasLength(109));
+      expect(
+        received.tracks.first.pageUrl,
+        'https://music.youtube.com/watch?v=abcdefghijk',
+      );
+      expect(
+        received.tracks[1].pageUrl,
+        'https://music.youtube.com/watch?v=00000000000',
+      );
+      expect(received.tracks[1].localPath, isNull);
+      await c.savePlaylistCopy(received.name, received.tracks);
+      await c.playTrack(received.tracks[4], context: received.tracks);
+      expect(c.audio.isPlaying, isTrue);
+      expect(source.resolved.single, received.tracks[4].id);
+      await c.downloadPlaylist(c.playlists.single.id, received.tracks);
+      while (c.downloads.any((job) => job.isActive)) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(c.downloads, hasLength(109));
+      expect(
+        c.downloads.every((job) => job.status == DownloadStatus.completed),
+        isTrue,
+      );
+      expect(c.error, isNull);
+    },
+  );
+
+  test(
+    'old shared songs and failed jobs recover the video ID on restart',
+    () async {
+      const song = Track(id: 'yt:abcdefghijk', title: 'Song', artist: 'Band');
+      final c = await createTestController(tracks: [song]);
+      addTearDown(() => closeTestController(c));
+      await c.database.saveDownload(
+        DownloadJob(
+          id: 'old',
+          playlistId: 'shared',
+          track: song,
+          status: DownloadStatus.failed,
+          error: 'Esta canción no tiene una fuente descargable.',
+        ),
+      );
+      final job = (await c.database.readDownloads()).single;
+      c.downloads = [job];
+      await c.playTrack(c.tracks.single);
+      expect(c.audio.isPlaying, isTrue);
+      expect(
+        c.currentTrack?.pageUrl,
+        'https://music.youtube.com/watch?v=abcdefghijk',
+      );
+      await c.retryDownload(job);
+      await waitFor(
+        () => c.downloads.single.status == DownloadStatus.completed,
+      );
+      expect((await c.database.readDownloads()).single.error, isNull);
+      expect(c.tracks.single.isLocal, isTrue);
     },
   );
 

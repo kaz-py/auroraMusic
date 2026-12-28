@@ -24,6 +24,7 @@ class PlaybackController {
     this.dj,
     this.settings,
     this.lifecycle,
+    this.resolveAudioMatch,
   );
 
   final AppContext ctx;
@@ -33,6 +34,7 @@ class PlaybackController {
   final DjCoordinator dj;
   final SettingsCoordinator settings;
   final PlaybackLifecycle lifecycle;
+  final Future<Track?> Function(Track) resolveAudioMatch;
 
   AppState get state => ctx.state;
 
@@ -71,7 +73,19 @@ class PlaybackController {
     state.expiryRetries = 0;
     if (replaceQueue) state.sleepAtTrackEnd = false;
     final remembered = {for (final item in state.tracks) item.id: item};
-    final selected = remembered[track.id] ?? track;
+    Track preferred(Track incoming) {
+      final saved = remembered[incoming.id];
+      if (saved == null) return incoming;
+      if (!saved.isLocal && saved.pageUrl == null && incoming.pageUrl != null) {
+        return saved.copyWith(
+          pageUrl: incoming.pageUrl,
+          spotifyMatchPending: false,
+        );
+      }
+      return saved;
+    }
+
+    final selected = preferred(track);
     final seen = <String>{};
     if (!replaceQueue) {
       // What played stays; from what is ahead only the manually queued (or the
@@ -96,7 +110,7 @@ class PlaybackController {
         final start = context.indexWhere((item) => item.id == selected.id) + 1;
         for (var i = 0; i < context.length; i++) {
           final candidate = context[(start + i) % context.length];
-          final item = remembered[candidate.id] ?? candidate;
+          final item = preferred(candidate);
           final keys = recommendationTrackKeys(item);
           if (keys.any(seen.contains)) continue;
           seen.addAll(keys);
@@ -119,7 +133,7 @@ class PlaybackController {
     state.autoAddedIds.clear();
     state.manualQueuedIds.clear();
     for (final candidate in context?.isNotEmpty == true ? context! : [track]) {
-      final item = remembered[candidate.id] ?? candidate;
+      final item = preferred(candidate);
       if (item.id != selected.id && recommendationTracksMatch(item, selected)) {
         continue;
       }
@@ -167,8 +181,9 @@ class PlaybackController {
       return;
     }
     if (!fromRecovery) cancelRecovery();
-    final track = currentTrack;
-    if (track == null) return;
+    final selected = currentTrack;
+    if (selected == null) return;
+    var track = selected;
     final generation = ++state.playGeneration;
     if (!fromRecovery) cancelPendingResolution();
 
@@ -218,8 +233,17 @@ class PlaybackController {
         if (generation != state.playGeneration || state.disposed) return;
       }
       if (generation != state.playGeneration || state.disposed) return;
+      if (library.needsSharedMatch(track)) {
+        final resolved = await resolveAudioMatch(track);
+        if (generation != state.playGeneration || state.disposed) return;
+        if (resolved == null || resolved.pageUrl == null && !resolved.isLocal) {
+          throw StateError('No se encontró el audio de la canción compartida.');
+        }
+        track = resolved;
+      }
+      final trackId = track.id;
       final remembered = state.tracks
-          .where((item) => item.id == track.id)
+          .where((item) => item.id == trackId)
           .firstOrNull;
       final local = track.localPath ?? remembered?.localPath;
       final availableLocally = local != null && await File(local).exists();

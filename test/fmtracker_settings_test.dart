@@ -33,6 +33,7 @@ class FakeTokenStore implements TokenStore {
 
 Future<(FmTrackerService, FakeTokenStore)> _service({
   FmResponse response = const FmResponse(200, '{"username":"ana"}'),
+  FmTransport? transport,
   bool broken = false,
 }) async {
   SharedPreferences.setMockInitialValues({});
@@ -41,7 +42,7 @@ Future<(FmTrackerService, FakeTokenStore)> _service({
     preferences: await SharedPreferences.getInstance(),
     tokenStore: store,
     queueStore: MemoryListenQueueStore(),
-    client: FmTrackerClient(transport: (_) async => response),
+    client: FmTrackerClient(transport: transport ?? (_) async => response),
   );
   await service.init();
   return (service, store);
@@ -49,6 +50,122 @@ Future<(FmTrackerService, FakeTokenStore)> _service({
 
 void main() {
   group('FmTrackerService', () {
+    test(
+      'library lookup rejects unknown or invalid songs without writes',
+      () async {
+        final calls = <FmRequest>[];
+        var result = const FmResponse(404, '');
+        final (service, _) = await _service(
+          transport: (req) async {
+            if (req.uri.path == '/v1/me') {
+              return const FmResponse(200, '{"username":"ana"}');
+            }
+            calls.add(req);
+            return result;
+          },
+        );
+        addTearDown(service.dispose);
+        const track = Track(
+          id: 'yt:abcdefghijk',
+          title: 'Song',
+          artist: 'Band',
+        );
+        await expectLater(
+          service.librarySong(track),
+          throwsA(isA<FmTrackerException>()),
+        );
+        await service.connect(sk);
+        await expectLater(
+          service.librarySong(track),
+          throwsA(
+            isA<FmTrackerException>().having(
+              (e) => e.message,
+              'message',
+              contains('catálogo'),
+            ),
+          ),
+        );
+        result = const FmResponse(200, '{"id":-1}');
+        await expectLater(
+          service.librarySong(track),
+          throwsA(isA<FmTrackerException>()),
+        );
+        expect(calls.map((r) => r.method), ['GET', 'GET']);
+        result = const FmResponse(200, '{"id":17,"you":{"loved":true}}');
+        final song = await service.librarySong(track);
+        expect(song.loved, isTrue);
+        result = const FmResponse(204, '');
+        await service.setLoved(song, false);
+        expect(calls.last.method, 'DELETE');
+        expect(calls.last.uri.path, '/v1/me/loves/tracks/17');
+        await service.signOut();
+        await expectLater(
+          service.setLoved(song, true),
+          throwsA(isA<FmTrackerException>()),
+        );
+        expect(calls, hasLength(4));
+      },
+    );
+
+    test(
+      'temporary playlist session closes on cancel, failure and account change',
+      () async {
+        final paths = <String>[];
+        final (service, store) = await _service(
+          transport: (req) async {
+            paths.add(req.uri.path);
+            return switch (req.uri.path) {
+              '/v1/me' => const FmResponse(200, '{"username":"ana"}'),
+              '/v1/auth/login' => const FmResponse(
+                200,
+                '{"token":"temp","user":{"username":"ana"}}',
+              ),
+              '/v1/me/playlists' => const FmResponse(
+                200,
+                '{"items":[{"id":4,"title":"Trip","has":false}]}',
+              ),
+              '/v1/auth/logout' => const FmResponse(204, ''),
+              _ => const FmResponse(403, ''),
+            };
+          },
+        );
+        addTearDown(service.dispose);
+        await service.connect(sk);
+        const song = (id: 2, user: 'ana', loved: false);
+        expect(
+          await service.addToPlaylist(song, 'test-only', (_) async => null),
+          isNull,
+        );
+        expect(paths.last, '/v1/auth/logout');
+        expect(paths, isNot(contains('/v1/playlists/4/tracks/2')));
+        await expectLater(
+          service.addToPlaylist(
+            song,
+            'test-only',
+            (lists) async => lists.single,
+          ),
+          throwsA(
+            isA<FmTrackerException>().having((e) => e.status, 'status', 403),
+          ),
+        );
+        expect(paths.last, '/v1/auth/logout');
+        expect(store.value, sk);
+        await expectLater(
+          service.addToPlaylist(song, 'test-only', (lists) async {
+            await service.signOut();
+            return lists.single;
+          }),
+          throwsA(isA<FmTrackerException>()),
+        );
+        expect(
+          paths.where((p) => p == '/v1/playlists/4/tracks/2'),
+          hasLength(1),
+        );
+        expect(paths.where((p) => p == '/v1/auth/logout'), hasLength(3));
+        expect(store.value, isNull);
+      },
+    );
+
     testWidgets('device code links a private profile and revokes on logout', (
       tester,
     ) async {

@@ -35,8 +35,15 @@ class PlaylistCoordinator {
   Future<void> savePlaylistCopy(String name, List<Track> shared) async {
     final id = 'list_${DateTime.now().microsecondsSinceEpoch}';
     for (final t in shared) {
-      if (!state.tracks.any((x) => x.id == t.id)) {
+      final existing = state.tracks.where((x) => x.id == t.id).firstOrNull;
+      if (existing == null) {
         await library.remember(t.copyWith(inLibrary: false));
+      } else if (!existing.isLocal &&
+          existing.pageUrl == null &&
+          t.pageUrl != null) {
+        await library.remember(
+          existing.copyWith(pageUrl: t.pageUrl, spotifyMatchPending: false),
+        );
       }
     }
     final playlist = MusicPlaylist(
@@ -189,6 +196,9 @@ class PlaylistCoordinator {
     await replacePlaylist(
       playlist.copyWith(trackIds: [...playlist.trackIds, track.id]),
     );
+    if (latestPlaylist(playlist).trackIds.contains(track.id)) {
+      state.onTrackSaved?.call(track, playlist.name);
+    }
   }
 
   Future<void> removeFromPlaylist(MusicPlaylist playlist, Track track) async {
