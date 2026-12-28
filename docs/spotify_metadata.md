@@ -9,6 +9,10 @@ YouTube Music es el servicio inicial. En **Ajustes · Reproducción**, activa **
 
 Para volver a YouTube Music, desactiva el interruptor en **Ajustes**. **Desconectar Spotify** también elimina la sesión guardada en este dispositivo. Para retirar el permiso de la aplicación, usa [las aplicaciones de tu cuenta de Spotify](https://www.spotify.com/account/apps/).
 
+## FMTracker
+
+En **Ajustes · FMTracker** puedes conectar tu cuenta y activar el envío. Se respeta la misma preferencia que en YouTube Music. Solo con el envío activo, Aurora publica lo que suena y registra las escuchas confirmadas por Spotify Connect mientras Aurora puede consultar la reproducción. No importa el historial anterior ni envía tus credenciales de Spotify. Si el sistema suspende Aurora, puede faltar parte del tiempo de escucha.
+
 ## Configuración
 
 1. Crea una aplicación con Web API en el [panel de Spotify for Developers](https://developer.spotify.com/dashboard). Registra exactamente esta URI de redirección: `http://127.0.0.1:53683/callback`. No sustituyas la IP por `localhost`.

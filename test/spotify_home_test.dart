@@ -3,6 +3,9 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:aurora_music/app/app_controller.dart';
+import 'package:aurora_music/features/fmtracker/application/fmtracker_service.dart';
+import 'package:aurora_music/features/fmtracker/data/fmtracker_client.dart';
+import 'package:aurora_music/features/fmtracker/data/fmtracker_storage.dart';
 import 'package:aurora_music/features/shell/presentation/shell_nav.dart';
 import 'package:aurora_music/features/shell/presentation/spotify_home.dart';
 import 'package:aurora_music/features/sources/application/spotify_connect.dart';
@@ -12,6 +15,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fakes.dart';
 import 'support/spotify_fixture.dart';
@@ -61,10 +65,12 @@ void main() {
     OfflineSpotify http, {
     String theme = 'atelier',
     bool enabled = true,
+    FmTrackerService? tracker,
   }) async {
     final controller = (await tester.runAsync(
       () => createTestController(
         spotifyConnect: SpotifyConnect(http.session),
+        fmtracker: tracker,
         preferences: {
           'spotifyEnabled': enabled,
           'themeKind': enabled ? theme : 'modern',
@@ -99,6 +105,110 @@ void main() {
     }
     return controller;
   }
+
+  testWidgets(
+    'FMTracker counts confirmed Connect playback once and honors opt-out',
+    (tester) async {
+      final http = OfflineSpotify();
+      var now = DateTime.utc(2026, 12, 28);
+      var seconds = 0;
+      var playing = true;
+      var uri = trackUri;
+      http.onQuery = (call) {
+        if (call.uri.path != '/v1/me/player') return response({'items': []});
+        if (uri.isEmpty) return response(null, status: 204);
+        return response({
+          'is_playing': playing,
+          'progress_ms': seconds * 1000,
+          'item': trackData(
+            uri: uri,
+            name: uri == trackUri ? 'First' : 'Second',
+          )..['duration_ms'] = 80000,
+        });
+      };
+      final requests = <FmRequest>[];
+      SharedPreferences.setMockInitialValues({});
+      final tracker = FmTrackerService(
+        preferences: await SharedPreferences.getInstance(),
+        tokenStore: SecureTokenStore(),
+        queueStore: MemoryListenQueueStore(),
+        clock: () => now,
+        client: FmTrackerClient(
+          transport: (request) async {
+            if (request.uri.path == '/v1/me') {
+              return const FmResponse(200, '{"username":"ana"}');
+            }
+            requests.add(request);
+            if (request.uri.path == '/v1/now-playing') {
+              return const FmResponse(204, '');
+            }
+            return const FmResponse(200, '{"results":["accepted"]}');
+          },
+        ),
+      );
+      await tracker.init();
+      await tracker.connect('sessionkey1234567890abcdef');
+      await tracker.setEnabled(true);
+      final c = await mount(tester, http, tracker: tracker);
+      final submissions = requests.where((r) => r.uri.path == '/v1/scrobbles');
+      Future<void> advance(int elapsed, int position) async {
+        seconds = position;
+        final delta = Duration(seconds: elapsed);
+        now = now.add(delta);
+        await tester.pump(delta);
+        await tester.pump();
+      }
+
+      await advance(4, 4);
+      expect(requests.single.uri.path, '/v1/now-playing');
+      expect(jsonDecode(requests.single.body!)['title'], 'First');
+      await advance(10, 4); // The UI clock moved; the device did not.
+      playing = false;
+      await advance(10, 4);
+      expect(requests.last.method, 'DELETE');
+      await advance(20, 4);
+      playing = true;
+      await advance(20, 4);
+      await advance(4, 24); // A seek must not count as 20 seconds of listening.
+      await advance(10, 34);
+      await c.audio
+          .pause(); // An idle local backend must not clear the Connect session.
+      await advance(10, 44);
+      await advance(10, 54);
+      expect(submissions, isEmpty);
+      await advance(10, 64);
+      await advance(10, 74);
+      final submission = submissions.single;
+      final payload = jsonDecode(submission.body!)['scrobbles'].single as Map;
+      expect(payload['artist'], 'Offline artist');
+      expect(payload['title'], 'First');
+      expect(payload['album'], 'Offline album');
+      expect(payload['duration_ms'], 80000);
+      expect(submission.body, isNot(contains('spotify:')));
+      expect(submission.body, isNot(contains('access-')));
+      uri = trackUri.replaceFirst('1', '2');
+      await advance(6, 0);
+      await advance(4, 4);
+      expect(jsonDecode(requests.last.body!)['title'], 'Second');
+      expect(submissions, hasLength(1));
+      uri = '';
+      await advance(10, 0);
+      expect(requests.last.method, 'DELETE');
+      await tracker.setEnabled(false);
+      final before = requests.length;
+      uri = trackUri;
+      await advance(20, 0);
+      await advance(20, 20);
+      await advance(20, 40);
+      expect(requests, hasLength(before));
+      await tester.tap(find.byType(NavigationDestination).last);
+      await tester.pumpAndSettle();
+      expect(find.text('FMTracker'), findsOneWidget);
+      await tester.tap(find.text('Servicios en línea de Aurora'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('online-check')), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'settings select Spotify for a linked account and can remove the session',

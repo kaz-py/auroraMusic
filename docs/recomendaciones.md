@@ -7,21 +7,18 @@ entrega; ver «Sin verificar»).
 
 | Fuente | ¿Disponible? | Notas |
 | --- | --- | --- |
-| Web API oficial `recommendations`, `related-artists`, `audio-features`, `audio-analysis` | **No** | Retiradas en nov. 2024 para apps nuevas. Aurora no tiene (ni debe guardar) claves de Spotify, así que no se usan. |
-| Web API oficial con OAuth del usuario (top tracks/artists, guardados) | **No** | Exige registrar una app con client id; el repo no lo lleva. |
-| `SpotifyMetadataProvider` (`lib/metadata/spotify/`): consultas del reproductor web con token anónimo | **Sí, ya existe** | Es el mecanismo que el usuario ya autorizó (adaptado de Nuclear). Operaciones: buscar canciones/artistas/álbumes/playlists, detalle de artista (top tracks), álbum y playlist. |
-| Géneros por pista | **Casi no** | Los resultados de pathfinder rara vez traen `genres`; hoy salen del perfil local y de los géneros que ya traiga el `Track`. |
-| Artistas relacionados | **No usado** | Existe en la respuesta privada del artista, pero leerlo supone ampliar el uso de esa interfaz; se decidió no ampliarlo. Se sustituye por «artistas del mismo género» (búsqueda de artistas por género). |
+| Web API oficial `recommendations`, `related-artists`, `audio-features`, `audio-analysis` | **No** | No se usan para generar recomendaciones. |
+| Biblioteca personal de Spotify | **Solo en modo Spotify** | Los Me gusta y las playlists se consultan con permiso del usuario. No alimentan automáticamente el DJ local. |
+| `SpotifyMetadataProvider`: Web API oficial | **Sí, con cuenta vinculada** | Búsqueda de canciones, artistas, álbumes y playlists. Las canciones de un artista se consultan mediante búsqueda filtrada. |
+| Géneros por pista | **Casi no** | Se usan los del perfil local y los géneros que ya traiga el `Track`. |
+| Artistas relacionados | **No usado** | Se buscan artistas del mismo género. |
 
 Límites y honestidad:
 
-* La interfaz de pathfinder es privada: puede cambiar sin aviso. El proveedor
-  falla con un error claro y el motor lo trata como «fuente caída» (cae a lo
-  local; nunca se queda vacío).
-* El token anónimo se obtiene como ya hace `spotify_auth.dart` (no se tocó).
-  Esta entrega **no amplía** ese acceso: solo llama a `search` y `details` del
-  proveedor existente.
-* Spotify solo aporta **metadatos**; el audio siempre sale de YouTube Music.
+* Cuando el catálogo no está disponible, el motor sigue usando fuentes locales.
+* El catálogo de Spotify requiere vincular una cuenta con la Web API oficial.
+  En modo YouTube Music, las recomendaciones usan solo los metadatos de Spotify.
+  En modo Spotify, la reproducción se controla por Spotify Connect.
 * ISRC: el modelo `Track` y las consultas del repo no lo exponen y YouTube Music
   no permite buscar por ISRC, así que el emparejamiento no lo usa.
 

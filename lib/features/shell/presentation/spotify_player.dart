@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:aurora_music/features/fmtracker/application/fmtracker_service.dart';
 import 'package:aurora_music/features/sources/application/spotify_connect.dart';
 import 'package:aurora_music/features/sources/domain/spotify_models.dart';
 
@@ -10,8 +11,13 @@ String spotifyError(Object error) => error is SpotifyMetadataException
     : 'No se pudo conectar con Spotify. Revisa tu conexión e inténtalo de nuevo.';
 
 class SpotifyPlayer extends StatefulWidget {
-  const SpotifyPlayer({super.key, required this.spotify});
+  const SpotifyPlayer({
+    super.key,
+    required this.spotify,
+    required this.fmtracker,
+  });
   final SpotifyConnect spotify;
+  final FmTrackerService? fmtracker;
 
   @override
   State<SpotifyPlayer> createState() => SpotifyPlayerState();
@@ -30,7 +36,12 @@ class SpotifyPlayerState extends State<SpotifyPlayer> {
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onResume: refresh, onPause: _stop);
+    _lifecycle = AppLifecycleListener(
+      onResume: refresh,
+      onPause: () {
+        if (widget.fmtracker?.active != true) _stop();
+      },
+    );
     refresh();
   }
 
@@ -42,6 +53,7 @@ class SpotifyPlayerState extends State<SpotifyPlayer> {
   @override
   void dispose() {
     _stop();
+    _observe(null);
     _lifecycle.dispose();
     super.dispose();
   }
@@ -52,27 +64,53 @@ class SpotifyPlayerState extends State<SpotifyPlayer> {
       ..showSnackBar(SnackBar(content: Text(spotifyError(error))));
   }
 
+  // Only confirmed Connect positions count, never the interpolated slider clock.
+  void _observe(SpotifyPlayback? state, {bool suspended = false}) {
+    final track = state?.item?.track;
+    widget.fmtracker?.observe(
+      track,
+      playing: !suspended && state?.playing == true,
+      position: state?.position ?? Duration.zero,
+      duration: track?.duration ?? Duration.zero,
+    );
+  }
+
   Future<void> refresh() async {
     _stop();
     final generation = _generation;
     try {
       final state = await _api.playback();
       if (!mounted || generation != _generation) return;
+      final started =
+          _state?.playing != true || _state?.item?.uri != state?.item?.uri;
+      _observe(state);
       setState(() {
         _state = state;
         _position = state?.position ?? Duration.zero;
       });
-      if (state == null || !state.playing) return;
+      if (state == null || !state.playing) {
+        if (widget.fmtracker?.active == true) {
+          _timer = Timer(const Duration(seconds: 20), refresh);
+        }
+        return;
+      }
       final duration = state.item?.track?.duration ?? Duration.zero;
       _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
         setState(() => _position += const Duration(seconds: 1));
-        if (timer.tick == 20 ||
+        // Report Now Playing early, then stay below the scrobbler's 15 s cap.
+        final interval = widget.fmtracker?.active == true
+            ? (started ? 4 : 10)
+            : 20;
+        if (timer.tick >= interval ||
             duration > Duration.zero && _position >= duration) {
           refresh();
         }
       });
     } on Exception catch (error) {
-      if (mounted && generation == _generation) _error(error);
+      if (mounted && generation == _generation) {
+        _observe(_state, suspended: true);
+        _error(error);
+      }
     }
   }
 
@@ -121,7 +159,10 @@ class SpotifyPlayerState extends State<SpotifyPlayer> {
       // Connect acknowledges a command before publishing the updated state.
       _timer = Timer(const Duration(milliseconds: 600), refresh);
     } on Exception catch (error) {
-      if (mounted) _error(error);
+      if (mounted) {
+        _observe(_state, suspended: true);
+        _error(error);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

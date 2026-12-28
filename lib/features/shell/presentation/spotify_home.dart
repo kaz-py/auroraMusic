@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/window_controls.dart';
+import 'package:aurora_music/features/fmtracker/presentation/fmtracker_settings_panel.dart';
+import 'package:aurora_music/features/online/presentation/online_settings.dart';
 import 'package:aurora_music/features/settings/presentation/spotify_settings_tile.dart';
 import 'package:aurora_music/features/sources/application/spotify_connect.dart';
 import 'package:aurora_music/features/sources/application/spotify_metadata_provider.dart';
@@ -204,6 +206,20 @@ class _SpotifyHomeState extends ConsumerState<SpotifyHome> {
                         _player.currentState?.refresh();
                       },
                     ),
+                    if (_controller.fmtracker case final tracker?)
+                      ExpansionTile(
+                        tilePadding: EdgeInsets.zero,
+                        title: const Text('FMTracker'),
+                        subtitle: const Text(
+                          'Registro opcional de escuchas de Spotify',
+                        ),
+                        children: [FmTrackerSettingsPanel(service: tracker)],
+                      ),
+                    ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      title: const Text('Servicios en línea de Aurora'),
+                      children: [OnlineSettings(status: _controller.online)],
+                    ),
                   ],
                 )
               : searching && _term.isEmpty
@@ -296,7 +312,11 @@ class _SpotifyHomeState extends ConsumerState<SpotifyHome> {
             children: [
               Offstage(
                 offstage: typing,
-                child: SpotifyPlayer(key: _player, spotify: _spotify),
+                child: SpotifyPlayer(
+                  key: _player,
+                  spotify: _spotify,
+                  fmtracker: _controller.fmtracker,
+                ),
               ),
               if (!wide && !typing)
                 NavigationBar(

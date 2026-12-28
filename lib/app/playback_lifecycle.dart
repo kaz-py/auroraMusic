@@ -262,16 +262,18 @@ class PlaybackLifecycle {
     presence.updateDiscord();
     // Scrobble: never in a shared Jam (track null restarts the session).
     final loaded = currentTrack;
-    ctx.fmtracker?.observe(
-      !state.jamPlaybackActive &&
-              loaded != null &&
-              state.loadedTrackId == loaded.id
-          ? loaded
-          : null,
-      playing: ctx.audio.isPlaying,
-      position: ctx.audio.position,
-      duration: ctx.audio.duration,
-    );
+    if (!state.spotifyEnabled) {
+      ctx.fmtracker?.observe(
+        !state.jamPlaybackActive &&
+                loaded != null &&
+                state.loadedTrackId == loaded.id
+            ? loaded
+            : null,
+        playing: ctx.audio.isPlaying,
+        position: ctx.audio.position,
+        duration: ctx.audio.duration,
+      );
+    }
     if (state.jamPlaybackActive) {
       ctx.notify();
       return;
