@@ -29,7 +29,7 @@ String recsNormalizeTitle(String title) {
   }
   return b
       .toString()
-      .replaceAll(RegExp(r'[^a-z0-9 ]+'), ' ')
+      .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N} ]+', unicode: true), ' ')
       .replaceAll(
         RegExp(r'\b(remastered|remaster|official|audio|video)\b'),
         ' ',

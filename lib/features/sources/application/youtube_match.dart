@@ -9,8 +9,8 @@ import 'package:aurora_music/features/dj/application/reco_memory.dart';
 /// Etiquetas de versión que penalizan si el candidato las trae y el original no.
 const _versionTags = <String>[
   r'\b(live|en vivo|en directo|concert)\b',
-  r'\b(cover|tribute|tributo)\b',
-  r'\b(karaoke|karaoké|backing track)\b',
+  r'\b(cover|tribute|tributo)\b|歌ってみた|カバー',
+  r'\b(karaoke|karaoké|backing track)\b|カラオケ',
   r'\b(sped up|speed up|nightcore|8d)\b',
   r'\b(slowed|reverb)\b',
   r'\b(remix|mashup|bootleg)\b',
@@ -49,7 +49,7 @@ bool _close(String a, String b) {
 double titleSimilarity(String a, String b) {
   final ta = _tokens(recsNormalizeTitle(a)),
       tb = _tokens(recsNormalizeTitle(b));
-  if (ta.isEmpty || tb.isEmpty) return ta.isEmpty && tb.isEmpty ? 1 : 0;
+  if (ta.isEmpty || tb.isEmpty) return 0;
   final hits = ta.where((x) => tb.any((y) => _close(x, y))).length;
   return 2 * hits / (ta.length + tb.length);
 }
@@ -83,8 +83,13 @@ double _durationScore(Duration a, Duration b) {
 
 /// Parecido en [0, 1] entre una pista de Spotify y un candidato de YouTube.
 double scoreYoutubeMatch(Track spotify, Track cand) {
-  final title = titleSimilarity(spotify.title, cand.title);
+  var title = titleSimilarity(spotify.title, cand.title);
   final artist = _artistScore(spotify, cand);
+  if (title < 0.4 &&
+      artist > 0 &&
+      _kana.hasMatch(spotify.title) != _kana.hasMatch(cand.title)) {
+    title = titleSimilarity(_romanize(spotify.title), _romanize(cand.title));
+  }
   // Sin coincidencia de artista o de título no hay emparejamiento posible.
   if (title < 0.4 || artist == 0) return 0.3 * title * artist;
   var score =
@@ -113,8 +118,40 @@ double scoreYoutubeMatch(Track spotify, Track cand) {
   if (RegExp(r'official audio|audio oficial').hasMatch(text)) score += 0.03;
   final lyrics = RegExp(r'\blyrics?\b|\bletra\b');
   if (lyrics.hasMatch(text) && !lyrics.hasMatch(orig)) score -= 0.03;
-  return score.clamp(0.0, 1.0);
+  return score.clamp(0.0, penalty > 0 ? 0.60 : 1.0);
 }
+
+// Hiragana in Unicode order. Katakana uses the same offsets, 0x60 higher.
+final _kana = RegExp(r'[ぁ-ゖァ-ヶー]+');
+final _syllables =
+    ('a a i i u u e e o o ka ga ki gi ku gu ke ge ko go '
+            'sa za shi ji su zu se ze so zo ta da chi ji tsu tsu zu te de to do '
+            'na ni nu ne no ha ba pa hi bi pi fu bu pu he be pe ho bo po '
+            'ma mi mu me mo ya ya yu yu yo yo ra ri ru re ro wa wa wi we wo n vu ka ke')
+        .split(' ');
+
+String _romanize(String title) => title.replaceAllMapped(_kana, (match) {
+  final out = StringBuffer();
+  var doubleNext = false;
+  var last = '';
+  for (final code in match[0]!.codeUnits) {
+    if (code == 0x30fc) {
+      if (last.isNotEmpty) out.write(last[last.length - 1]);
+      continue;
+    }
+    final kana = code >= 0x30a1 ? code - 0x60 : code;
+    if (kana == 0x3063) {
+      doubleNext = true;
+      continue;
+    }
+    final syllable = _syllables[kana - 0x3041];
+    if (doubleNext) out.write(syllable[0]);
+    doubleNext = false;
+    out.write(syllable);
+    last = syllable;
+  }
+  return out.toString();
+});
 
 class YoutubeMatch {
   const YoutubeMatch(this.track, this.confidence);
@@ -168,7 +205,11 @@ class YoutubeMatcher {
   /// Mejor candidato aceptado, o null si ninguno llega a [threshold].
   /// Con [lenient] devuelve también el mejor entre [doubtFloor] y [threshold]
   /// (confianza baja: quien llame debe avisar al usuario).
-  Future<YoutubeMatch?> match(Track spotify, {bool lenient = false}) async {
+  Future<YoutubeMatch?> match(
+    Track spotify, {
+    bool lenient = false,
+    bool retryMiss = false,
+  }) async {
     await (_loading ??= _load());
     final key = keyOf(spotify), now = _clock();
     final hit = _cache[key];
@@ -176,12 +217,15 @@ class YoutubeMatcher {
       final track = hit['track'];
       if (track is Map<String, dynamic>) {
         final confidence = (hit['confidence'] as num).toDouble();
-        return confidence >= threshold || lenient
-            ? YoutubeMatch(Track.fromJson(track), confidence)
-            : null;
+        if (confidence >= threshold || !retryMiss) {
+          return confidence >= threshold || lenient
+              ? YoutubeMatch(Track.fromJson(track), confidence)
+              : null;
+        }
+      } else if (!retryMiss) {
+        final at = DateTime.fromMillisecondsSinceEpoch(hit['at'] as int? ?? 0);
+        if (now.difference(at) < _missTtl) return null; // fallo reciente
       }
-      final at = DateTime.fromMillisecondsSinceEpoch(hit['at'] as int? ?? 0);
-      if (now.difference(at) < _missTtl) return null; // fallo reciente
     }
     final best = await _best(spotify);
     _cache.remove(key);

@@ -99,6 +99,32 @@ void main() {
     expect(scoreYoutubeMatch(s, inTitle), greaterThan(0.62));
   });
 
+  test('kana, romanized titles and the correct recording agree', () {
+    final song = sp('Usseewa', 'Ado', 167);
+    for (final title in ['うっせぇわ', 'ウッセェワ', '【Ado】うっせぇわ']) {
+      expect(
+        scoreYoutubeMatch(song, yt('aaaaaaaaaa1', title, 'Ado', 167)),
+        greaterThan(0.62),
+      );
+    }
+    for (final title in ['ギラギラ', 'うっせぇわ (cover)', 'うっせぇわ 歌ってみた']) {
+      expect(
+        scoreYoutubeMatch(song, yt('aaaaaaaaaa2', title, 'Ado', 167)),
+        lessThan(0.62),
+      );
+    }
+    expect(
+      scoreYoutubeMatch(
+        song,
+        yt('aaaaaaaaaa3', 'うっせぇわ', 'Another artist', 167),
+      ),
+      lessThan(0.62),
+    );
+    expect(titleSimilarity('うっせぇわ', 'ギラギラ'), 0);
+    expect(titleSimilarity('花火', '夜空'), 0);
+    expect(titleSimilarity('灯火', '灯火'), 1);
+  });
+
   group('YoutubeMatcher', () {
     test('elige el mejor, cachea aciertos y fallos, cae a vídeos', () async {
       var calls = 0;

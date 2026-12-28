@@ -29,6 +29,43 @@ class _YoutubeSource extends FakeSource {
 
 void main() {
   test(
+    'playing a pending track retries a cached miss and persists its Japanese match',
+    () async {
+      const pending = Track(
+        id: 'spotify:track:pending',
+        title: 'Usseewa',
+        artist: 'Ado',
+        duration: Duration(minutes: 2, seconds: 47),
+        spotifyMatchPending: true,
+      );
+      final source = FakeSource();
+      final c = await createTestController(tracks: [pending], source: source);
+      addTearDown(() => closeTestController(c));
+      await c.playTrack(pending);
+      expect(c.audio.isPlaying, isFalse);
+      expect(c.error, contains('elige su video de YouTube'));
+      source.searchMatches = const [
+        Track(
+          id: 'yt:abcdefghijk',
+          title: 'うっせぇわ',
+          artist: 'Ado - Topic',
+          duration: Duration(seconds: 167),
+          pageUrl: 'https://www.youtube.com/watch?v=abcdefghijk',
+        ),
+      ];
+      await c.playQueueAt(0);
+      expect(c.audio.isPlaying, isTrue);
+      expect(c.error, isNull);
+      expect(c.currentTrack?.id, pending.id);
+      expect(c.currentTrack?.title, 'Usseewa');
+      expect(c.currentTrack?.pageUrl, source.searchMatches.single.pageUrl);
+      expect(
+        (await c.database.readTracks()).single.isPendingSpotifyMatch,
+        isFalse,
+      );
+    },
+  );
+  test(
     'legacy friend imports recover audio for playback and playlist retries',
     () async {
       const song = Track(

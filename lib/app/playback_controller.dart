@@ -187,33 +187,6 @@ class PlaybackController {
     final generation = ++state.playGeneration;
     if (!fromRecovery) cancelPendingResolution();
 
-    if (track.isPendingSpotifyMatch) {
-      state.playIntent = false;
-      state.recoverableRemoteTrackId = null;
-      state.busy = true;
-      ctx.notify();
-      try {
-        try {
-          await ctx.audio.stop();
-        } catch (_) {}
-        if (generation != state.playGeneration || state.disposed) return;
-        state.loadedTrackId = null;
-        state.loadedAudioInput = null;
-        state.usingRemote = false;
-        ctx.report(
-          StateError(
-            'Esta canción de Spotify aún no tiene una coincidencia. '
-            'Abre la biblioteca y elige su video de YouTube.',
-          ),
-        );
-      } finally {
-        if (generation == state.playGeneration) {
-          state.busy = false;
-          ctx.notify();
-        }
-      }
-      return;
-    }
     if (state.recoveryTrackId != track.id) {
       state.recoveryTrackId = track.id;
       state.expiryRetries = 0;
@@ -223,7 +196,13 @@ class PlaybackController {
     state.loadedTrackId = null;
     ctx.notify();
     try {
-      await ctx.audio.interrupt();
+      if (track.isPendingSpotifyMatch) {
+        state.recoverableRemoteTrackId = null;
+        state.usingRemote = false;
+        await ctx.audio.stop();
+      } else {
+        await ctx.audio.interrupt();
+      }
       if (generation != state.playGeneration || state.disposed) return;
       state.loadedAudioInput = null;
       final knownIds = state.tracks.map((item) => item.id).toSet();
@@ -233,11 +212,16 @@ class PlaybackController {
         if (generation != state.playGeneration || state.disposed) return;
       }
       if (generation != state.playGeneration || state.disposed) return;
-      if (library.needsSharedMatch(track)) {
+      if (track.isPendingSpotifyMatch || library.needsSharedMatch(track)) {
         final resolved = await resolveAudioMatch(track);
         if (generation != state.playGeneration || state.disposed) return;
         if (resolved == null || resolved.pageUrl == null && !resolved.isLocal) {
-          throw StateError('No se encontró el audio de la canción compartida.');
+          if (!autoAdvance) state.playIntent = false;
+          throw StateError(
+            track.isPendingSpotifyMatch
+                ? 'No se encontró una coincidencia segura. Abre la biblioteca y elige su video de YouTube.'
+                : 'No se encontró el audio de la canción compartida.',
+          );
         }
         track = resolved;
       }

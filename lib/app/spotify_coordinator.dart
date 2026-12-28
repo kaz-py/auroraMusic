@@ -57,7 +57,10 @@ class SpotifyCoordinator {
     cacheKey: 'ytImportMatchCache',
   );
 
-  Future<YoutubeMatch?> _searchMatch(Track track) async {
+  Future<YoutubeMatch?> _searchMatch(
+    Track track, {
+    bool retryMiss = false,
+  }) async {
     while (_searches.length >= _matchConcurrency &&
         !_searches.containsKey(track.id)) {
       await (_searchSlot ??= Completer<void>()).future;
@@ -65,11 +68,13 @@ class SpotifyCoordinator {
     if (state.disposed) return null;
     return _searches.putIfAbsent(
       track.id,
-      () => _matcher.match(track, lenient: true).whenComplete(() {
-        _searches.remove(track.id);
-        _searchSlot?.complete();
-        _searchSlot = null;
-      }),
+      () => _matcher
+          .match(track, lenient: true, retryMiss: retryMiss)
+          .whenComplete(() {
+            _searches.remove(track.id);
+            _searchSlot?.complete();
+            _searchSlot = null;
+          }),
     );
   }
 
@@ -81,7 +86,7 @@ class SpotifyCoordinator {
             !library.needsSharedMatch(current))) {
       return current;
     }
-    final match = await _searchMatch(current);
+    final match = await _searchMatch(current, retryMiss: true);
     if (state.disposed) return null;
     if (match != null && match.confidence >= _matcher.threshold) {
       await matchSpotifyTrack(track.id, match.track);
@@ -614,7 +619,12 @@ class SpotifyCoordinator {
     );
     try {
       await ctx.database.saveTrack(updated);
-      state.tracks[index] = updated;
+      if (state.disposed) return false;
+      final savedIndex = state.tracks.indexWhere(
+        (track) => track.id == trackId,
+      );
+      if (savedIndex < 0) return false;
+      state.tracks[savedIndex] = updated;
       for (var i = 0; i < state.queue.length; i++) {
         if (state.queue[i].id == trackId) state.queue[i] = updated;
       }
