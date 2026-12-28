@@ -187,23 +187,40 @@ La dependencia original contiene cinco bibliotecas WebP con alineación de 4 KB.
 
 Requiere NDK 28.2.13676358 y CMake 3.22.1 instalados en el SDK. Descarga WebP 1.6.0 desde su origen oficial, comprueba hashes y recompila las bibliotecas con alineación de 16 KB. Conserva nombres, símbolos y avisos de licencia. Gradle verifica el AAR resultante en `tools/android/`; si falta, utiliza el original y emite una advertencia. El parche y los binarios generados no se guardan en Git.
 
+## Créditos y servicios de terceros
+
+- [FMTracker / Femme](https://github.com/fmtracker/femme) recibe el historial de escucha (*scrobbling*) y ofrece estadísticas, favoritos y recomendaciones. Se conecta por separado de la cuenta de Aurora.
+- **YouTube Music e InnerTube**: Aurora usa la interfaz no oficial de YouTube para buscar canciones y resolver el audio de reproducción. El [cliente de InnerTube](lib/features/sources/data/innertube_source.dart) es propio.
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp) se usa para descargas explícitas e importación de listas, no para la reproducción habitual. Conserva sus avisos de licencia al redistribuir las herramientas.
+
 ## Compilar y distribuir
 
+Para incluir cuenta, amigos y Jam por Internet, configura `AURORA_CLOUD_URL` y `AURORA_DISCORD_CLIENT_ID` en el `.env` de la raíz según [la guía del servidor](docs/cloud.md). Ejecuta `flutter pub get` y luego el comando de tu plataforma. `build_release.dart` valida y pasa solo esos dos valores públicos a Flutter. Si cambian, vuelve a compilar. No distribuyas el `.env`.
+
+**Windows:**
+
 ```powershell
-flutter build windows --release --no-pub
+dart scripts/build_release.dart windows
 ./scripts/package_windows.ps1
-flutter build apk --debug --no-pub --target-platform android-arm64
-./scripts/verify_android_alignment.ps1
 ```
 
 El ZIP Windows queda en `dist/`, con herramientas verificadas y avisos de licencia. Extrae **toda** la carpeta y abre `aurora_music.exe`. El empaquetado comprueba que `flutter_windows.dll` sea la del motor release; no compiles debug y release simultáneamente sobre los mismos archivos. Si existe un paquete anterior, el nuevo recibe un nombre con fecha.
+
+**Linux:** `dart scripts/build_release.dart linux`. Consulta los [requisitos y la comprobación del bundle](docs/LINUX.md#compilar-desde-el-código).
+
+**Android (desarrollo):**
+
+```powershell
+flutter build apk --debug --no-pub --target-platform android-arm64
+./scripts/verify_android_alignment.ps1
+```
 
 El APK de desarrollo queda en `build/app/outputs/flutter-apk/app-debug.apk`. Se instala directamente en teléfonos ARM64; autoriza la instalación desde el gestor de archivos. Es una compilación de desarrollo, firmada con la clave debug.
 
 Para un APK optimizado, conserva la identidad de firma existente y configura
 `android/key.properties` localmente con `storeFile`, `storePassword`, `keyAlias`
 y `keyPassword`. Ejecuta
-`flutter build apk --release --no-pub --target-platform android-arm64`.
+`dart scripts/build_release.dart apk` para generar `build/app/outputs/flutter-apk/app-release.apk` (ARM64).
 Una compilación release sin configuración válida de firma falla expresamente.
 Las claves y contraseñas están excluidas de Git. Para emuladores x64 usa
 `--target-platform android-x64`.

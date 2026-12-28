@@ -131,11 +131,15 @@ usa `--purge` con el comando de `curl` de arriba.
 
 ## Compilar desde el código
 
+Para usar cuenta, amigos y Jam por Internet, configura `AURORA_CLOUD_URL` y
+`AURORA_DISCORD_CLIENT_ID` en el `.env` de la raíz según la [guía del servidor](cloud.md).
+El comando de release valida ambos valores y solo pasa esos dos a Flutter.
+
 ```bash
 sudo apt-get install clang llvm cmake ninja-build pkg-config lld libgtk-3-dev \
   liblzma-dev libstdc++-12-dev libsecret-1-dev libasound2-dev libclang-dev libpulse-dev
 flutter pub get
-flutter build linux --release
+dart scripts/build_release.dart linux
 bash scripts/linux/check_bundle.sh build/linux/x64/release/bundle
 ```
 
@@ -147,12 +151,9 @@ el código de Aurora se compila para x86-64 básico.
 El resultado queda en `build/linux/x64/release/bundle/`. Usa Flutter 3.38.8, la misma
 versión que la CI.
 
-Las cuentas, la Jam en línea y Discord necesitan claves al compilar. Guárdalas
-en un archivo JSON fuera del repositorio y pásalo con
-`--dart-define-from-file=<archivo>`. La cuenta y los servicios en línea usan un Worker
-propio en Cloudflare con Discord OAuth (ver `docs/cloud.md`): define
-`AURORA_CLOUD_URL` y `AURORA_DISCORD_CLIENT_ID`. Nunca subas ese archivo a
-Git.
+Para compilar sin esos servicios, usa `flutter build linux --release` en lugar
+del script. Flutter no lee `.env` automáticamente. Si cambias la configuración,
+vuelve a compilar; no copies `.env` al paquete.
 
 ## Requisitos
 
