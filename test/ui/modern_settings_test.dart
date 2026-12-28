@@ -95,7 +95,7 @@ void main() {
       // The mini player exists only where the window controls do (Windows).
       if (WindowControls.supported) {
         await tester.scrollUntilVisible(
-          find.text('Mini reproductor'),
+          find.widgetWithText(SwitchListTile, 'Mini reproductor'),
           300,
           scrollable: pageScroll,
         );

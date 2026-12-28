@@ -53,9 +53,11 @@ void main() {
     await audio.play();
     await _until(() => audio.position > const Duration(milliseconds: 300));
     await audio.pause();
-    await Future<void>.delayed(const Duration(milliseconds: 150));
+    // Sample after the fade-out has reached the idle position poll.
+    await _until(() => audio.tickInterval == RustMusicAudio.idleTick);
+    await Future<void>.delayed(RustMusicAudio.idleTick * 2);
     final held = audio.position;
-    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await Future<void>.delayed(RustMusicAudio.idleTick * 2);
     expect(audio.position, held);
     expect(audio.isPlaying, isFalse);
 
