@@ -66,10 +66,10 @@ class SpotifyPlayerState extends State<SpotifyPlayer> {
 
   // Only confirmed Connect positions count, never the interpolated slider clock.
   void _observe(SpotifyPlayback? state, {bool suspended = false}) {
-    final track = state?.item?.track;
+    final track = state?.privateSession == true ? null : state?.item?.track;
     widget.fmtracker?.observe(
       track,
-      playing: !suspended && state?.playing == true,
+      playing: track != null && !suspended && state?.playing == true,
       position: state?.position ?? Duration.zero,
       duration: track?.duration ?? Duration.zero,
     );

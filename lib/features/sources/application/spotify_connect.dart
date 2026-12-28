@@ -10,6 +10,7 @@ typedef SpotifyPlayback = ({
   bool playing,
   Duration position,
   String device,
+  bool privateSession,
 });
 
 typedef SpotifyDevice = ({String id, String name, bool active});
@@ -157,12 +158,13 @@ class SpotifyConnect {
     final result = await session.request('GET', 'me/player');
     if (result == null) return null;
     final data = spotifyMap(result);
+    final device = spotifyMap(data['device']);
     return (
       item: mapSpotifyEntity(data['item'], SpotifyEntityType.track),
       playing: data['is_playing'] == true,
       position: Duration(milliseconds: data['progress_ms'] as int? ?? 0),
-      device:
-          spotifyMap(data['device'])['name'] as String? ?? 'Spotify Connect',
+      device: device['name'] as String? ?? 'Spotify Connect',
+      privateSession: device['is_private_session'] == true,
     );
   }
 

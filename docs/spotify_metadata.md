@@ -11,7 +11,7 @@ Para volver a YouTube Music, desactiva el interruptor en **Ajustes**. **Desconec
 
 ## FMTracker
 
-En **Ajustes · FMTracker** puedes conectar tu cuenta y activar el envío. Se respeta la misma preferencia que en YouTube Music. Solo con el envío activo, Aurora publica lo que suena y registra las escuchas confirmadas por Spotify Connect mientras Aurora puede consultar la reproducción. No importa el historial anterior ni envía tus credenciales de Spotify. Si el sistema suspende Aurora, puede faltar parte del tiempo de escucha.
+En **Ajustes · FMTracker** puedes conectar tu cuenta y activar el envío. Se respeta la misma preferencia que en YouTube Music. Solo con el envío activo, Aurora publica lo que suena y registra las escuchas confirmadas por Spotify Connect. Excluye las sesiones que Spotify marca como privadas y los episodios de pódcast. No importa el historial anterior ni envía tus credenciales de Spotify. Si el sistema suspende Aurora, puede faltar parte del tiempo de escucha.
 
 ## Configuración
 

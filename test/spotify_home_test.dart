@@ -113,12 +113,14 @@ void main() {
       var now = DateTime.utc(2026, 12, 28);
       var seconds = 0;
       var playing = true;
+      var privateSession = false;
       var uri = trackUri;
       http.onQuery = (call) {
         if (call.uri.path != '/v1/me/player') return response({'items': []});
         if (uri.isEmpty) return response(null, status: 204);
         return response({
           'is_playing': playing,
+          'device': {'is_private_session': privateSession},
           'progress_ms': seconds * 1000,
           'item': trackData(
             uri: uri,
@@ -194,6 +196,21 @@ void main() {
       uri = '';
       await advance(10, 0);
       expect(requests.last.method, 'DELETE');
+
+      final cleared = requests.length;
+      privateSession = true;
+      uri = trackUri;
+      await advance(20, 0);
+      await advance(4, 4);
+      await advance(10, 14);
+      expect(requests, hasLength(cleared));
+      privateSession = false;
+      uri = trackUri.replaceFirst(':track:', ':episode:');
+      await advance(10, 0);
+      await advance(4, 4);
+      await advance(10, 14);
+      expect(requests, hasLength(cleared));
+
       await tracker.setEnabled(false);
       final before = requests.length;
       uri = trackUri;
