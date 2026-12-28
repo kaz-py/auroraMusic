@@ -1,6 +1,6 @@
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/ui/mini_player/mini_player_desktop_controls.dart';
-import 'package:aurora_music/ui/mini_player/mini_player_model.dart';
+import 'package:aurora_music/features/playback/presentation/mini_player/mini_player_desktop_controls.dart';
+import 'package:aurora_music/shared/widgets/mini_player_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

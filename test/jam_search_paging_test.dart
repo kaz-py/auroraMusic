@@ -1,6 +1,6 @@
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/core/source_backend.dart';
-import 'package:aurora_music/jam/jam_controller.dart';
+import 'package:aurora_music/features/jam/application/jam_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fakes.dart';

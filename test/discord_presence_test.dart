@@ -1,5 +1,5 @@
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/discord/discord_presence.dart';
+import 'package:aurora_music/features/discord/application/discord_presence.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

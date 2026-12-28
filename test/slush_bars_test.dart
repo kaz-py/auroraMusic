@@ -1,7 +1,7 @@
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/theme/slush_theme.dart';
-import 'package:aurora_music/ui/slush/slush_bars.dart';
-import 'package:aurora_music/ui/slush/slush_home.dart';
+import 'package:aurora_music/shared/theme/slush_theme.dart';
+import 'package:aurora_music/features/shell/presentation/themes/slush/slush_bars.dart';
+import 'package:aurora_music/features/home/presentation/themes/slush/slush_home_moods.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:aurora_music/core/window_controls.dart';
-import 'package:aurora_music/updater/hard_exit.dart';
-import 'package:aurora_music/updater/update_controller.dart';
-import 'package:aurora_music/updater/update_service.dart';
+import 'package:aurora_music/features/updater/data/hard_exit.dart';
+import 'package:aurora_music/features/updater/application/update_controller.dart';
+import 'package:aurora_music/features/updater/data/update_service.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';

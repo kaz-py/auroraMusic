@@ -3,36 +3,37 @@ import 'dart:io';
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/material.dart';
-import 'theme/atelier_theme.dart';
-import 'theme/brasa_theme.dart';
-import 'theme/accent_transition.dart';
-import 'theme/slush_theme.dart';
-import 'theme/modern_theme.dart';
-import 'core/window_controls.dart';
-import 'jam/jam_protocol.dart';
+import 'package:aurora_music/shared/theme/atelier_theme.dart';
+import 'package:aurora_music/shared/theme/brasa_theme.dart';
+import 'package:aurora_music/shared/theme/accent_transition.dart';
+import 'package:aurora_music/shared/theme/slush_theme.dart';
+import 'package:aurora_music/shared/theme/modern_theme.dart';
+import 'package:aurora_music/core/window_controls.dart';
+import 'package:aurora_music/features/jam/application/jam_protocol.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'bridge/api/crash.dart';
-import 'bridge/frb_generated.dart';
+import 'package:aurora_music/bridge/api/crash.dart';
+import 'package:aurora_music/bridge/frb_generated.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'app_controller.dart';
-import 'core/crash_log.dart';
-import 'account/account_service.dart';
-import 'account/account_wiring.dart';
-import 'audio/rust_music_audio.dart';
-import 'audio/android_music_audio.dart';
-import 'library/library_database.dart';
-import 'lastfm/lastfm_service.dart';
-import 'lastfm/lastfm_storage.dart';
-import 'sources/yt_dlp_source.dart';
-import 'sources/innertube_source.dart';
-import 'sources/stream/upstream_network.dart';
-import 'terms/terms_acceptance.dart';
-import 'terms/terms_screen.dart';
-import 'ui/aurora_shell.dart';
+import 'package:aurora_music/app/app_controller.dart';
+import 'package:aurora_music/core/crash_log.dart';
+import 'package:aurora_music/features/account/data/account_service.dart';
+import 'package:aurora_music/features/account/application/account_wiring.dart';
+import 'package:aurora_music/features/playback/data/rust_music_audio.dart';
+import 'package:aurora_music/features/playback/data/android_music_audio.dart';
+import 'package:aurora_music/features/library/data/library_database.dart';
+import 'package:aurora_music/features/fmtracker/application/fmtracker_service.dart';
+import 'package:aurora_music/features/fmtracker/data/fmtracker_storage.dart';
+import 'package:aurora_music/features/sources/data/yt_dlp_source.dart';
+import 'package:aurora_music/features/sources/data/innertube_source.dart';
+import 'package:aurora_music/features/playback/data/upstream_network.dart';
+import 'package:aurora_music/features/terms/data/terms_acceptance.dart';
+import 'package:aurora_music/features/terms/presentation/terms_screen.dart';
+import 'package:aurora_music/features/shell/presentation/aurora_shell.dart';
+import 'package:aurora_music/features/shell/presentation/spotify_home.dart';
 
 /// Registro de cierres en `<soporte>/logs`; null si no se pudo abrir.
 CrashLog? _crashLog;
@@ -138,14 +139,14 @@ class _AuroraBootstrapState extends State<AuroraBootstrap> {
       preferences.remove,
     );
     // Opcional y apagado por defecto: sin interruptor ni sesión no hace nada.
-    final lastfm = LastfmService(
+    final fmtracker = FmTrackerService(
       preferences: preferences,
       tokenStore: SecureTokenStore(),
       queueStore: FileListenQueueStore(directory),
     );
-    await lastfm.init();
+    await fmtracker.init();
     final controller = AppController(
-      lastfm: lastfm,
+      fmtracker: fmtracker,
       audio: Platform.isAndroid ? AndroidMusicAudio() : RustMusicAudio.create(),
       source: InnerTubeSource(YtDlpSource(preferences)),
       database: database,
@@ -242,6 +243,7 @@ class AuroraApp extends ConsumerWidget {
           controller.accentColor,
           controller.reducedMotion,
           controller.themeKind,
+          controller.spotifyEnabled,
         ),
       ),
     );
@@ -282,7 +284,7 @@ class AuroraApp extends ConsumerWidget {
             ),
           );
         },
-        home: const AuroraShell(),
+        home: settings.$5 ? const SpotifyHome() : const AuroraShell(),
       ),
     );
   }

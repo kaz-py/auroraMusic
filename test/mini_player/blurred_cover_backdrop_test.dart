@@ -5,8 +5,8 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/ui/mini_player/blurred_cover_backdrop.dart';
-import 'package:aurora_music/ui/mini_player/cover_backdrop_source.dart';
+import 'package:aurora_music/shared/widgets/blurred_cover_backdrop.dart';
+import 'package:aurora_music/shared/widgets/cover_backdrop_source.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

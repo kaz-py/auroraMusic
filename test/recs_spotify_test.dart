@@ -1,10 +1,10 @@
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/dj/ai_dj.dart';
-import 'package:aurora_music/dj/reco_memory.dart';
-import 'package:aurora_music/dj/suggestions_api.dart';
-import 'package:aurora_music/jam/jam_suggestions.dart';
-import 'package:aurora_music/metadata/spotify_recs.dart';
-import 'package:aurora_music/metadata/youtube_match.dart';
+import 'package:aurora_music/features/dj/application/ai_dj.dart';
+import 'package:aurora_music/features/dj/application/reco_memory.dart';
+import 'package:aurora_music/features/dj/application/suggestions_api.dart';
+import 'package:aurora_music/features/jam/application/jam_suggestions.dart';
+import 'package:aurora_music/features/sources/application/spotify_recs.dart';
+import 'package:aurora_music/features/sources/application/youtube_match.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final now = DateTime(2026, 10, 17, 12);
@@ -127,8 +127,14 @@ void main() {
       final out = await good.getSuggestions(
         SessionContext(participants: [taste], limit: 12, seed: 1, now: now),
       );
-      expect(out.length, greaterThanOrEqualTo(8));
-      expect(out.map((s) => s.bucket).toSet().length, greaterThan(1));
+      // Only the same-artist (queen) results pass the coherence gate; the
+      // genre/playlist sources have no tags in this fake, so v2 drops them
+      // instead of filling with unrelated tracks.
+      // v2 keeps the per-artist diversity cap, so a single coherent artist
+      // yields three picks instead of six.
+      expect(out.length, 3);
+      expect(out.every((s) => s.track.artist == 'queen'), isTrue);
+      expect(out.every((s) => s.reason.isNotEmpty), isTrue);
 
       final broken = SuggestionsApi(
         memory: RecsMemory(persist: false),

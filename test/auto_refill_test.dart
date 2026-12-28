@@ -1,11 +1,11 @@
 import 'dart:convert';
 
-import 'package:aurora_music/app_controller.dart';
+import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/dj/artist_graph.dart';
-import 'package:aurora_music/dj/suggestions_api.dart';
-import 'package:aurora_music/core/queue_policy.dart';
-import 'package:aurora_music/sources/innertube_source.dart';
+import 'package:aurora_music/features/dj/application/artist_graph.dart';
+import 'package:aurora_music/features/dj/application/suggestions_api.dart';
+import 'package:aurora_music/features/queue/domain/queue_policy.dart';
+import 'package:aurora_music/features/sources/data/innertube_source.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'support/fakes.dart';
 
@@ -80,6 +80,21 @@ void main() {
     for (var i = 1; i < app.queue.length; i++) {
       expect(app.queue[i].artist, isNot(app.queue[i - 1].artist));
     }
+  });
+
+  test('a short library is not padded with songs already played', () async {
+    final audio = FakeAudio();
+    final app = await createTestController(
+      tracks: library.take(3).toList(),
+      audio: audio,
+      preferences: {'autoRefill': true},
+    );
+    addTearDown(() => closeTestController(app));
+    await app.playTrack(library.first, context: [library.first]);
+    await eventually(() => app.queue.length >= 3);
+    final ids = app.queue.map((track) => track.id).toList();
+    expect(ids, hasLength(3));
+    expect(ids.toSet(), hasLength(3));
   });
 
   test('repeat-one no rellena', () async {

@@ -44,7 +44,7 @@ Extrae todo el ZIP en una carpeta y ejecuta aurora_music.exe. Mantén data/, las
 
 Aurora detecta tools/ automáticamente. Si ya configuraste otra carpeta, selecciona la carpeta tools/ de este paquete en Ajustes. Importa archivos locales o busca canciones y enlaces públicos de YouTube.
 
-Los datos de biblioteca y preferencias se guardan en el directorio de aplicación del usuario. El paquete no incluye cuentas ni sincronización remota. Para quitarlo, cierra Aurora y elimina la carpeta que extrajiste.
+Los datos de biblioteca y preferencias se guardan en el directorio de aplicación del usuario. La cuenta y la sincronización son opcionales y requieren una compilación con servicios en línea. Para quitarlo, cierra Aurora y elimina la carpeta que extrajiste.
 
 YouTube puede retirar videos o limitar temporalmente solicitudes. En ese caso, espera y vuelve a intentar; los archivos locales siguen disponibles. Este paquete no evita verificaciones de cuenta o restricciones del proveedor.
 

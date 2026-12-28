@@ -156,17 +156,10 @@ impl VoiceListener {
     }
 }
 
-/// ¿Este procesador puede ejecutar el reconocimiento de voz (AVX2/FMA)?
+/// Whether this build includes the desktop speech recognizer.
 #[frb(sync)]
 pub fn voice_cpu_supported() -> bool {
-    #[cfg(not(target_os = "android"))]
-    {
-        aurora_voice::cpu_supported()
-    }
-    #[cfg(target_os = "android")]
-    {
-        false
-    }
+    cfg!(not(target_os = "android"))
 }
 
 /// La palabra de activación y las frases que se entienden, para mostrarlas.

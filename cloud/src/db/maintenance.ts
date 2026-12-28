@@ -1,0 +1,20 @@
+import {
+  dayKeyBefore,
+  USAGE_RETENTION_DAYS,
+} from "../limits";
+import { SQL } from "./sql";
+
+/**
+ * Deletes data whose TTL expired. Called by the daily Cron Trigger; the bind
+ * values are the only inputs, so the batch stays fully parameterized.
+ */
+export async function runCleanup(db: D1Database, now: number): Promise<void> {
+  await db.batch([
+    db.prepare(SQL.messageExpired.sql).bind(now),
+    db.prepare(SQL.jamRoomExpired.sql).bind(now),
+    db
+      .prepare(SQL.usageDailyExpired.sql)
+      .bind(dayKeyBefore(now, USAGE_RETENTION_DAYS)),
+    db.prepare(SQL.sessionExpired.sql).bind(now),
+  ]);
+}

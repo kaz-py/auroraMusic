@@ -16,6 +16,10 @@ cuenta ni migración de base de datos; la cola personal se conserva aparte.
 5. Cerrar Jam invalida sus accesos, desconecta participantes y cierra el servidor.
    El QR vence tras cuatro horas como máximo; crea otra sesión para renovar acceso.
 
+La Jam local usa el puerto TCP **47891** (si está ocupado, uno libre). En Linux con
+`ufw` hay que permitirlo en tu red, por ejemplo:
+`sudo ufw allow from 192.168.0.0/16 to any port 47891 proto tcp`.
+
 No se abre red ni cámara al iniciar Aurora o visitar Jam. La cámara se solicita
 únicamente al abrir Escanear QR. Windows puede mostrar un aviso del firewall al
 crear el servidor; habilita Aurora en una red privada de confianza. Los errores
@@ -84,6 +88,9 @@ cuando termines. No hay descubrimiento automático, túnel remoto ni UPnP.
   Android, BSD-3-Clause. Su ML Kit está empaquetado para escanear sin descargar un
   modelo en la primera sesión; aumenta el tamaño de la aplicación. El paquete no
   ofrece cámara Windows y la interfaz muestra claramente la alternativa de imagen.
+- [flutter_webrtc 1.7.0](https://pub.dev/packages/flutter_webrtc): conexiones
+  WebRTC y DataChannels para la Jam por internet, BSD-3-Clause. Solo se usa STUN
+  público; no hay TURN ni se envía audio o vídeo por el servidor.
 - [Permiso LAN Android](https://developer.android.com/privacy-and-security/local-network-permission):
   con target SDK <=36, INTERNET permite esta red sin otro permiso runtime.
   Al actualizar a target >=37 será necesario declarar y solicitar
@@ -100,9 +107,10 @@ cámara, dos dispositivos físicos ni Bluetooth durante esta implementación.
 
 ## Organización y pruebas
 
-`lib/jam/` contiene modelos/protocolo, servidor/cliente, controlador, puente de
-reproducción y lectura QR. `lib/ui/jam/` contiene pantalla de conexión, paneles de
-sesión, QR y diálogo de cámara. No se persisten participantes, tokens ni colas Jam.
+`lib/features/jam/` contiene modelos/protocolo, servidor/cliente, controlador,
+puente de reproducción, transporte LAN, señalización WebRTC y lectura QR; su
+presentación vive en `lib/features/jam/presentation/`. No se persisten
+participantes, tokens ni colas Jam.
 
 La suite `test/jam_*_test.dart` usa sockets loopback locales y fuentes/audio falsos:
 creación/unión/cierre, cola y autoría, permisos, duplicados, rate limit, mensajes
@@ -112,9 +120,29 @@ incluye una imagen generada por Flutter; las pruebas de interfaz cubren activaci
 bajo demanda, error de invitación, ancho móvil y texto ampliado. No contacta con
 Spotify ni proveedores de audio externos.
 
+## Jam por internet (WebRTC)
+
+Además de la Jam por red local, existe una Jam por internet con cuenta de
+Discord. El Worker crea la sala y su Durable Object retransmite solo la
+señalización WebRTC; la topología es en estrella alrededor del anfitrión. El
+audio y el estado de reproducción van de par a par, nunca por el servidor.
+
+- Se abren dos DataChannels fiables y ordenados: `jam`, con los mismos mensajes
+  y validaciones que la Jam LAN, y `chat`, que se queda solo en memoria.
+- Solo se usa `stun:stun.l.google.com:19302`; no hay TURN ni retransmisión de
+  audio. Si ICE no conecta se muestra «Sin conexión directa (ICE): …» y se
+  ofrece crear una Jam por red local con QR.
+- La señalización del anfitrión se reabre sola si se corta; el servidor no la
+  cierra por inactividad mientras viva la sala.
+- El invitado envía `connected` al Durable Object y cierra la señalización en
+  cuanto el canal `jam` está abierto; el anfitrión la mantiene mientras la sala
+  siga viva.
+- La cola, los permisos, el handoff y la moderación siguen viviendo en el
+  anfitrión, igual que en la LAN. El servidor no puede leer ni modificar la cola.
+
 ## Autoplay y añadir en lote (v2)
 
 - `JamRules.autoplay` (true por defecto, lo cambia el anfitrión). Con menos de 10 pistas (`kQueueLookahead`) en cola normal por delante, el anfitrión sube a la cola (`JamService.promoteSuggested`) las sugerencias «A continuación», ya intercaladas por participante, sin duplicados ni artista seguido. Las pendientes de aprobación no se promueven. Cada entrada lleva `suggestedFor`.
 - Cada dispositivo publica sus sugerencias (máx. 5, 1 por minuto) al entrar, al cambiar la pista y por temporizador; sin red caen a lo local. El perfil nunca sale del equipo.
 - `JamService.addMany` / `JamController.addTracks` / `addPlaylist`: el anfitrión inserta directo (tope 200 en la cola); los invitados envían lotes de 5 cada 15,5 s (el servidor admite 20 `add`/min y 200 por sala) con tope `maxPerGuest`. Se informa qué se descartó. «Siguiente/Ahora» solo para el anfitrión.
-- No hace falta volver a ejecutar `jam_supabase.sql`: el anfitrión es la fuente de verdad y ninguna RPC cambia.
+- No hace falta ninguna migración del servidor: el anfitrión es la fuente de verdad y la señalización solo transporta mensajes del protocolo.

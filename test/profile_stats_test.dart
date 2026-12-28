@@ -1,78 +1,8 @@
-import 'package:aurora_music/lastfm/lastfm_client.dart';
-import 'package:aurora_music/lastfm/lastfm_stats.dart';
+import 'package:aurora_music/features/fmtracker/data/fmtracker_client.dart';
+import 'package:aurora_music/features/fmtracker/application/fmtracker_stats.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('parsea top, recientes y total (números como texto)', () {
-    final tracks = LfmParser.topTracks({
-      'toptracks': {
-        'track': [
-          {
-            'name': 'A',
-            'playcount': '10',
-            'artist': {'name': 'X'},
-          },
-          {
-            'name': 'B',
-            'playcount': '4',
-            'artist': {'name': 'Y'},
-          },
-          {'bad': 1},
-        ],
-      },
-    });
-    expect(tracks.map((t) => t.name), ['A', 'B']);
-    expect(tracks.first.count, 10);
-    expect(tracks.first.subtitle, 'X');
-    // una sola entrada llega como objeto
-    expect(
-      LfmParser.topArtists({
-        'topartists': {
-          'artist': {'name': 'Solo', 'playcount': '3'},
-        },
-      }).single.name,
-      'Solo',
-    );
-    final recent = LfmParser.recent({
-      'recenttracks': {
-        'track': [
-          {
-            'name': 'Ahora',
-            'artist': {'#text': 'X'},
-            '@attr': {'nowplaying': 'true'},
-          },
-          {
-            'name': 'Antes',
-            'artist': {'#text': 'Y'},
-            'date': {'uts': '1700000000'},
-          },
-        ],
-      },
-    });
-    expect(recent.first.at, isNull);
-    expect(recent.last.at, 1700000000);
-    expect(
-      LfmParser.playcount({
-        'user': {'playcount': '1234'},
-      }),
-      1234,
-    );
-    expect(LfmParser.topTracks('basura'), isEmpty);
-    expect(
-      LfmParser.similarTracks({
-        'similartracks': {
-          'track': [
-            {
-              'name': 'S',
-              'artist': {'name': 'Z'},
-            },
-          ],
-        },
-      }).single.artist,
-      'Z',
-    );
-  });
-
   test('ListenStats se serializa y rechaza datos corruptos', () {
     const s = ListenStats(
       totalListens: 5,
@@ -86,35 +16,50 @@ void main() {
     expect(ListenStats.fromJson({'t': 'x'}), isNull);
   });
 
-  test('userStats pide user.* con el periodo, por GET y sin firma', () async {
-    final methods = <String>[];
-    final client = LastfmClient(
-      apiKey: 'k',
-      secret: 'sec',
-      transport: (r) async {
-        final q = r.uri.queryParameters;
-        methods.add('${q['method']}:${q['period']}');
-        expect(r.method, 'GET');
-        expect(q['user'], 'juan');
-        expect(q.containsKey('api_sig'), isFalse);
-        expect(r.uri.toString(), isNot(contains('sec')));
-        return switch (q['method']) {
-          'user.getTopTracks' => const LfmResponse(
-            200,
-            '{"toptracks":{"track":[{"name":"A","playcount":"2","artist":{"name":"X"}}]}}',
-          ),
-          'user.getInfo' => const LfmResponse(
-            200,
-            '{"user":{"playcount":"9"}}',
-          ),
-          _ => const LfmResponse(404, '{"error":6,"message":"x"}'),
-        };
-      },
-    );
-    final s = await client.userStats('juan', StatsRange.quarter);
-    expect(s.totalListens, 9);
-    expect(s.topTrack!.name, 'A');
-    expect(s.artists, isEmpty);
-    expect(methods, contains('user.getTopTracks:3month'));
-  });
+  test(
+    'profile uses authenticated v1 reads and a Unix range for charts and history',
+    () async {
+      final now = DateTime.utc(2026, 12, 26);
+      final client = FmTrackerClient(
+        transport: (r) async {
+          expect(r.method, 'GET');
+          expect(r.headers['Authorization'], 'Bearer example');
+          if (r.uri.path.endsWith('/stats/summary')) {
+            expect(r.uri.queryParameters, isEmpty);
+            return const FmResponse(200, '{"plays":42}');
+          }
+          expect(
+            r.uri.queryParameters['from'],
+            '${now.subtract(const Duration(days: 7)).millisecondsSinceEpoch ~/ 1000}',
+          );
+          return switch (r.uri.path) {
+            '/v1/users/ana/top/tracks' => const FmResponse(
+              200,
+              '{"items":[{"name":"Song","artist":"Group","plays":3}]}',
+            ),
+            '/v1/users/ana/top/artists' => const FmResponse(
+              200,
+              '{"items":[{"name":"Group","plays":4}]}',
+            ),
+            '/v1/users/ana/scrobbles' => const FmResponse(
+              200,
+              '{"scrobbles":[{"track":{"title":"Song"},"artist":{"name":"Group"},"listened_at":123}]}',
+            ),
+            _ => throw StateError('Unexpected request'),
+          };
+        },
+      );
+      final stats = await client.userStats(
+        'ana',
+        'example',
+        StatsRange.week,
+        now,
+      );
+      expect(stats.totalListens, 42);
+      expect(stats.topTrack?.subtitle, 'Group');
+      expect(stats.topArtist?.count, 4);
+      expect(stats.recent.single.title, 'Song');
+      expect(stats.recent.single.at, 123);
+    },
+  );
 }

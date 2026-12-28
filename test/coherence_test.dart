@@ -1,11 +1,11 @@
 import 'dart:convert';
 
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/dj/ai_dj.dart';
-import 'package:aurora_music/dj/artist_graph.dart';
-import 'package:aurora_music/dj/coherence.dart';
-import 'package:aurora_music/dj/reco_memory.dart';
-import 'package:aurora_music/dj/suggestions_api.dart';
+import 'package:aurora_music/features/dj/application/ai_dj.dart';
+import 'package:aurora_music/features/dj/application/artist_graph.dart';
+import 'package:aurora_music/features/dj/application/coherence.dart';
+import 'package:aurora_music/features/dj/application/reco_memory.dart';
+import 'package:aurora_music/features/dj/application/suggestions_api.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

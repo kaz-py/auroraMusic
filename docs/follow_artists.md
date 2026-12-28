@@ -1,7 +1,6 @@
 # Seguir artistas
 
-Los artistas seguidos son **locales** (Last.fm no tiene API para
-seguir artistas). Código en `lib/follow/`; interfaz en `lib/ui/follow_widgets.dart`.
+Los artistas seguidos son **locales**. Código en `lib/follow/`; interfaz en `lib/ui/follow_widgets.dart`.
 
 - Datos: tablas `followed_artists` y `new_releases` (esquema v3 de
   `LibraryDatabase`; la migración v2 -> v3 solo añade tablas).

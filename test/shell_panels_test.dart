@@ -1,7 +1,10 @@
-import 'package:aurora_music/app_controller.dart';
+import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/main.dart';
-import 'package:aurora_music/ui/shell/panel_visibility.dart';
+import 'package:aurora_music/features/shell/presentation/panel_visibility.dart';
+import 'package:aurora_music/features/shell/presentation/modern_rail.dart';
+import 'package:aurora_music/features/shell/presentation/right_panel/modern_aside_panel.dart';
+import 'package:aurora_music/features/shell/presentation/shell_nav.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -101,7 +104,41 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  for (final theme in _themes) {
+  // Modern follows its boards: a fixed icon rail and a right panel only on the
+  // player, with its own buttons instead of seams.
+  for (final size in _desktopSizes) {
+    final label = 'modern ${size.width.toInt()}x${size.height.toInt()}';
+    testWidgets('$label: rail without seams, panel hides and comes back', (
+      tester,
+    ) async {
+      final controller = await pump(tester, theme: 'modern', size: size);
+      expect(find.byType(PanelSeam), findsNothing);
+      expect(tester.getSize(find.byType(ModernRail)).width, kModernRailWidth);
+
+      await sendCtrlB(tester);
+      expect(tester.getSize(find.byType(ModernRail)).width, kModernRailWidth);
+      expect(find.byType(ModernAside), findsNothing);
+
+      tester.widget<ShellNav>(find.byType(ShellNav)).navigate(4);
+      await tester.pumpAndSettle();
+      expect(find.byType(ModernAside), findsOneWidget);
+
+      await sendCtrlAltB(tester);
+      expect(controller.preferences.getBool('shellAsideHidden'), isTrue);
+      expect(find.byType(ModernAside), findsNothing);
+      await tester.tap(find.text('Mostrar panel'));
+      await tester.pumpAndSettle();
+      expect(controller.preferences.getBool('shellAsideHidden'), isFalse);
+      expect(find.byType(ModernAside), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Ocultar panel (Ctrl+Alt+B)'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ModernAside), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final theme in _themes.where((t) => t != 'modern')) {
     for (final size in _desktopSizes) {
       final label = '$theme ${size.width.toInt()}x${size.height.toInt()}';
       group(label, () {

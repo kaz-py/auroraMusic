@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:aurora_music/sources/stream/audio_proxy.dart';
-import 'package:aurora_music/sources/stream/resolved_stream.dart';
+import 'package:aurora_music/features/playback/data/audio_proxy.dart';
+import 'package:aurora_music/features/playback/domain/resolved_stream.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Origen lento: sirve el rango pedido a trocitos, con pausas, para que el

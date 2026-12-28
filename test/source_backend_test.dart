@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:aurora_music/sources/yt_dlp_source.dart';
+import 'package:aurora_music/features/sources/data/yt_dlp_source.dart';
 import 'package:aurora_music/core/models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -12,7 +12,10 @@ void main() {
     'Active source operations prevent session changes and release the guard on error',
     () async {
       SharedPreferences.setMockInitialValues({});
-      final source = YtDlpSource(await SharedPreferences.getInstance());
+      final source = YtDlpSource(
+        await SharedPreferences.getInstance(),
+        findOnPath: (_) => null,
+      );
       try {
         final operation = source.diagnose();
         final operationCheck = expectLater(operation, throwsA(isA<Error>()));
@@ -161,7 +164,10 @@ void main() {
     'Missing local file reports removal instead of returning a stale path',
     () async {
       SharedPreferences.setMockInitialValues({});
-      final source = YtDlpSource(await SharedPreferences.getInstance());
+      final source = YtDlpSource(
+        await SharedPreferences.getInstance(),
+        findOnPath: (_) => null,
+      );
       try {
         await expectLater(
           source.resolve(

@@ -146,13 +146,21 @@ android {
     if (rebuiltFfmpeg.exists()) sourceSets.getByName("main").jniLibs.srcDir(rebuiltJni)
 }
 
+val isWindowsHost = System.getProperty("os.name").lowercase().contains("windows")
+
 val prepareAndroidYtDlp by tasks.registering(Exec::class) {
-    val script = rootProject.file("../scripts/setup_android_ytdlp.ps1")
+    val windowsScript = rootProject.file("../scripts/setup_android_ytdlp.ps1")
+    val posixScript = rootProject.file("../scripts/setup_android_ytdlp.sh")
+    val script = if (isWindowsHost) windowsScript else posixScript
     inputs.file(rootProject.file("../scripts/android_ytdlp.lock.json"))
     inputs.file(script)
     outputs.file(rootProject.file("../tools/android/yt-dlp-res/raw/ytdlp"))
     outputs.dir(rootProject.file("../tools/android/licenses"))
-    commandLine("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script.absolutePath)
+    if (isWindowsHost) {
+        commandLine("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", windowsScript.absolutePath)
+    } else {
+        commandLine("bash", posixScript.absolutePath)
+    }
 }
 
 tasks.named("preBuild").configure {

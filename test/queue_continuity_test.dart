@@ -2,15 +2,15 @@
 // pista y aleatorio que no «consume» lo saltado.
 import 'dart:async';
 
-import 'package:aurora_music/app_controller.dart';
+import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/audio_backend.dart';
 import 'package:aurora_music/core/source_backend.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/core/queue_policy.dart';
-import 'package:aurora_music/dj/ai_dj.dart';
-import 'package:aurora_music/dj/reco_memory.dart';
-import 'package:aurora_music/dj/suggestions_api.dart';
-import 'package:aurora_music/sources/innertube_source.dart';
+import 'package:aurora_music/features/queue/domain/queue_policy.dart';
+import 'package:aurora_music/features/dj/application/ai_dj.dart';
+import 'package:aurora_music/features/dj/application/reco_memory.dart';
+import 'package:aurora_music/features/dj/application/suggestions_api.dart';
+import 'package:aurora_music/features/sources/data/innertube_source.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fakes.dart';
@@ -201,6 +201,30 @@ void main() {
       expect(app.queueIndex, 0);
     });
 
+    test(
+      'playlist completion does not wait for the network if the library has a track',
+      () async {
+        final seed = song('lib', 0);
+        final continuation = song('lib', 1);
+        final network = Completer<List<Suggestion>>();
+        final app = await make(
+          library: [seed, continuation],
+          engine: () => network.future,
+        );
+        addTearDown(() {
+          if (!network.isCompleted) network.complete([]);
+        });
+        await app.playTrack(seed, context: [seed]);
+        audio.position = audio.duration;
+        audio.completions.add(null);
+        await eventually(
+          () => audio.isPlaying && app.currentTrack?.id == continuation.id,
+        );
+        expect(network.isCompleted, isFalse);
+        network.complete([]);
+      },
+    );
+
     test('un relleno en curso al terminar la pista se espera', () async {
       final picks = [for (var i = 0; i < 12; i++) song('slow', i)];
       final app = await make(
@@ -232,39 +256,37 @@ void main() {
       return app;
     }
 
-    test(
-      'saltar no consume: la cola sigue entera y nunca repite seguido',
-      () async {
-        final app = await start();
-        var previous = app.currentTrack!.id;
-        final seen = <String>{previous};
-        // Más saltos que pistas: antes la cola se agotaba y se paraba.
-        for (var i = 0; i < 20; i++) {
+    test('early skips visit every track once per shuffle round', () async {
+      final app = await start();
+      app.repeat = RepeatMode.all;
+      String? previous;
+      for (var round = 0; round < 5; round++) {
+        final seen = <String>{};
+        for (var i = 0; i < tracks.length; i++) {
+          final now = app.currentTrack!.id;
+          expect(now, isNot(previous));
+          expect(seen.add(now), isTrue);
+          previous = now;
           audio.position = const Duration(seconds: 10);
           await app.next();
-          final now = app.currentTrack!.id;
-          expect(now, isNot(previous), reason: 'repetida seguida en $i');
-          expect(audio.isPlaying, isTrue, reason: 'se paró en $i');
-          seen.add(now);
-          previous = now;
+          expect(audio.isPlaying, isTrue);
         }
-        expect(app.queue.map((t) => t.id), tracks.map((t) => t.id));
-        // Lo saltado vuelve a tener oportunidad: incluida la primera.
-        expect(seen, hasLength(tracks.length));
-      },
-    );
+      }
+      expect(app.queue.map((t) => t.id), tracks.map((t) => t.id));
+    });
 
     test('lo escuchado no vuelve hasta que reinicia la vuelta', () async {
       final app = await start();
       final listened = app.currentTrack!.id;
       audio.position = const Duration(minutes: 2); // ≥30 s y ≥30 %
       await app.next();
-      for (var i = 0; i < 20; i++) {
-        audio.position = Duration.zero;
-        await app.next();
+      for (var i = 1; i < tracks.length; i++) {
         expect(app.currentTrack!.id, isNot(listened));
         expect(audio.isPlaying, isTrue);
+        audio.position = Duration.zero;
+        await app.next();
       }
+      expect(audio.isPlaying, isFalse);
       expect(app.queue, hasLength(tracks.length));
     });
   });

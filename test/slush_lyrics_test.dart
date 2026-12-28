@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/lyrics/lyrics_service.dart';
-import 'package:aurora_music/theme/slush_theme.dart';
-import 'package:aurora_music/ui/slush/slush_player.dart';
+import 'package:aurora_music/features/lyrics/application/lyrics_service.dart';
+import 'package:aurora_music/shared/theme/slush_theme.dart';
+import 'package:aurora_music/features/playback/presentation/themes/slush/slush_player_lyrics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

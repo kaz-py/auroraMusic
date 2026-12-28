@@ -13,13 +13,13 @@ mod whisper;
 pub use align::{align_lyrics, align_words, Alignment, LyricLine};
 pub use command::{phrases, Gate, Heard, Intent};
 pub use listener::{listen_offline, Event, Listener};
-pub use whisper::{cpu_supported, TimedWord, Transcriber};
+pub use whisper::{TimedWord, Transcriber};
 
 use std::fmt;
 
 #[derive(Debug)]
 pub enum VoiceError {
-    /// La CPU o la biblioteca de voz no sirven (por ejemplo, sin AVX2).
+    /// No se pudo usar la biblioteca de voz.
     Library(String),
     Model(String),
     /// Sin micrófono o fallo del dispositivo.

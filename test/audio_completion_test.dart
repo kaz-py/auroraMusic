@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:aurora_music/audio/audio_math.dart';
+import 'package:aurora_music/features/playback/domain/audio_math.dart';
 
 void main() {
   const duration = Duration(minutes: 3);

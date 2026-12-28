@@ -1,4 +1,4 @@
-import 'package:aurora_music/sources/yt_dlp_source.dart';
+import 'package:aurora_music/features/sources/data/yt_dlp_source.dart';
 import 'package:aurora_music/core/artwork_metadata.dart';
 import 'package:flutter_test/flutter_test.dart';
 

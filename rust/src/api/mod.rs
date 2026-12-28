@@ -5,6 +5,7 @@ pub mod database;
 pub mod dj;
 pub mod lyrics_align;
 pub mod media;
+pub mod mixer;
 pub mod playback;
 pub mod sources;
 pub mod voice;

@@ -1,13 +1,15 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:aurora_music/app_controller.dart';
-import 'package:aurora_music/audio/eq_model.dart';
+import 'package:aurora_music/app/app_controller.dart';
+import 'package:aurora_music/features/fmtracker/application/fmtracker_service.dart';
+import 'package:aurora_music/features/sources/application/spotify_connect.dart';
+import 'package:aurora_music/features/playback/domain/eq_model.dart';
 import 'package:aurora_music/core/audio_backend.dart';
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/core/online_status.dart';
 import 'package:aurora_music/core/source_backend.dart';
-import 'package:aurora_music/library/library_database.dart';
+import 'package:aurora_music/features/library/data/library_database.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -203,6 +205,8 @@ class FakeSource extends SourceBackend {
 
 Future<AppController> createTestController({
   List<Track> tracks = const [],
+  SpotifyConnect? spotifyConnect,
+  FmTrackerService? fmtracker,
   List<MusicPlaylist> playlists = const [],
   AudioBackend? audio,
   SourceBackend? source,
@@ -226,11 +230,13 @@ Future<AppController> createTestController({
   final controller = AppController(
     audio: audio ?? FakeAudio(),
     source: source ?? FakeSource(),
+    spotifyConnect: spotifyConnect,
+    fmtracker: fmtracker,
     database: database,
     preferences: prefs,
     supportDirectory: directory,
   );
-  // En producción los servicios en línea están apagados (kSupabaseEnabled);
+  // En producción los servicios en línea están activados (kCloudEnabled);
   // las pruebas de Jam en línea, cuenta y amigos los necesitan encendidos.
   controller.online = OnlineStatus(
     preferences: prefs,

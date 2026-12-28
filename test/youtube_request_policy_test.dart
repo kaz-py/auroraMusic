@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:aurora_music/sources/youtube_request_policy.dart';
+import 'package:aurora_music/features/sources/domain/youtube_request_policy.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -49,7 +49,7 @@ El audio se reconoce en tu equipo: no se guarda ni se envía. El micrófono solo
 
 ## Límites conocidos
 
-- **Procesadores con AVX2 y FMA** (cualquiera desde 2013): ggml se compila con esas instrucciones y Aurora lo comprueba antes de cargar el modelo; en otros no se activa.
+- **Procesadores x64 sin AVX2**: el motor de voz no exige AVX2 ni FMA. La transcripción puede tardar más.
 - Si Aurora suena por altavoces, el micrófono la oye: con auriculares va mucho mejor. Una canción que dijera «Aurora, pausa» la pausaría. **No hay cancelación de eco todavía.** Se probó en simulación (música + eco retrasado con reverberación, AEC3 de WebRTC vía la crate `aec3`, referencia = lo que Aurora reproduce): la música baja ~25 dB, pero el detector de voz por energía no sabe separar la voz del residuo (~−45 dB que sigue ahí), así que integrarlo exige además una toma de la salida del reproductor y un detector de voz neuronal (Silero). No está integrado.
 - Windows debe permitir el micrófono a las apps de escritorio (Configuración → Privacidad → Micrófono). Si no entrega sonido, Ajustes lo avisa a los 8 s.
 - Órdenes solo en español. Las letras se alinean en el idioma que se deduce del texto (o que detecta Whisper).
@@ -57,7 +57,7 @@ El audio se reconoce en tu equipo: no se guarda ni se envía. El micrófono solo
 
 ## Pruebas y compilación
 
-El motor de voz compila whisper.cpp dentro de la biblioteca de Rust: hace falta **CMake** y **LLVM (libclang)** además de Rust (en Windows, `winget install LLVM.LLVM`, `LIBCLANG_PATH` apuntando a su `bin`, y CMake en el `PATH`; sirve el que trae Visual Studio: `C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin`). `.cargo/config.toml` fija los flags de ggml (AVX2/FMA; sin ellos MSVC compila sin AVX2 y sin optimizar y la inferencia va ~13× más lenta).
+El motor de voz compila whisper.cpp dentro de la biblioteca de Rust: hace falta **CMake** y **LLVM (libclang)** además de Rust (en Windows, `winget install LLVM.LLVM`, `LIBCLANG_PATH` apuntando a su `bin`, y CMake en el `PATH`; sirve el que trae Visual Studio: `C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin`). `.cargo/config.toml` fija una compilación x64 sin AVX para no depender del procesador de quien compila.
 
 ```bash
 cargo test -p aurora_voice --release            # órdenes, VAD y alineación (sin modelo)

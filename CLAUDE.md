@@ -1,8 +1,6 @@
 # Aurora Music — guía para Claude
 
-Rama de trabajo: **`rust-migration`** de `github.com/kaz-py/auroraMusic` (última
-versión: `v1.6.0-beta.10`, `pubspec.yaml` 1.6.0-beta.10+29). No trabajar en ramas
-antiguas (`rust-migration-1.4.0`, `integracion-1.5.0`) salvo petición expresa.
+Repositorio: `github.com/kaz-py/auroraMusic`. La versión vigente está en `pubspec.yaml`.
 
 Lee también `AGENTS.md` (estilo, comandos, pruebas). Estado de la migración a Rust:
 `MIGRATION_AUDIT.md` (lo hecho y medido) y `MIGRATION_PENDIENTES.md` (lista viva de lo
@@ -19,6 +17,45 @@ brasa) y Slush (pegatinas). Diseño vigente en `docs/temas.md` (rediseño
 1.6.0-beta.6). Funcionamiento de referencia: LIMusic (búsqueda de YouTube Music,
 radio/autoplay, cola nativa), con la interfaz de Aurora. Cada tema se cambia solo en
 sus archivos; respetar la zona segura en móvil.
+
+## Reglas de código (estrictas)
+
+Obligatorias en todo cambio, también para los subagentes.
+
+### Tamaño de archivo
+
+- **Ningún archivo de código supera las 800 líneas** (Dart, Rust, Kotlin, C++ y
+  scripts, pruebas incluidas). Solo se exceptúa el código generado (`lib/bridge/`,
+  `frb_generated*`, `*.g.dart`, registrantes de plugins).
+- Antes de añadir código, comprobar el tamaño del archivo. Si el cambio lo deja por
+  encima de 800, dividirlo primero.
+- Los archivos que ya superan el límite no pueden crecer. Al tocar uno, extraer al
+  menos la parte afectada a un módulo propio, de modo que el archivo quede más corto.
+- No cumplir el límite compactando líneas, quitando comentarios útiles ni partiendo
+  el archivo en trozos sin sentido (`part` o `_2.dart` para esconder el tamaño).
+
+### Modularidad y cambios fáciles
+
+- Un archivo, una responsabilidad; su nombre dice cuál.
+- La interfaz no contiene lógica de negocio, red, disco ni llamadas de plataforma:
+  eso va en servicios o controladores.
+- Los módulos se usan por su API pública. Sin dependencias circulares ni acceso a
+  detalles internos de otro módulo.
+- Pasar las dependencias por constructor; evitar estado global y singletons nuevos.
+- No duplicar: si una lógica se necesita en dos sitios (p. ej. en varios temas),
+  extraerla y compartirla. Cada tema conserva solo su presentación.
+- `app_controller.dart` y `aurora_shell.dart` no reciben funciones nuevas: van en su
+  propio módulo y ahí solo se conectan.
+- Constantes con nombre en lugar de números o cadenas repetidos.
+- Sin abstracciones especulativas: dividir por responsabilidades reales.
+
+### Idioma
+
+- **Todo el código en inglés**: identificadores, nombres de archivo, comentarios,
+  documentación en el código, nombres de pruebas, logs y mensajes internos de error.
+- Los textos que ve el usuario en la interfaz no se traducen por esta regla.
+- El código existente en español se pasa a inglés cuando se toca esa parte; no hacer
+  traducciones masivas sin que el usuario las pida.
 
 ## Arquitectura Flutter + Rust
 
@@ -95,15 +132,13 @@ sus archivos; respetar la zona segura en móvil.
     y nada en logs.
   - Desactivado por defecto. Clave y secreto por
     `--dart-define=AURORA_LASTFM_API_KEY/AURORA_LASTFM_SECRET`; sin ellos queda apagado.
-- Servicios en línea (Supabase): **apagados** con `kSupabaseEnabled = false` en
-  `lib/core/feature_flags.dart` (ver `docs/servicios_en_linea.md`). Sin ellos funcionan
-  la reproducción, la biblioteca, el DJ, las letras, la Jam por red local y la
-  transferencia por QR. Cuando están encendidos:
-  - Cuentas (`lib/account/`): correo + contraseña + usuario, sincronización LWW
-    (SQL: `docs/accounts_supabase.sql`).
-  - Amigos (`lib/friends/`): solo entre amigos aceptados, con RLS
-    (SQL: `docs/friends_supabase.sql`).
-  - Jam en línea (`docs/jam_supabase.sql`).
+- Servicios en línea (Cloudflare + Discord): Worker propio en `cloud/` (D1 y un
+  Durable Object para la Jam) con OAuth 2.0 + PKCE de Discord y sesiones propias
+  (ver `docs/cloud.md` y `docs/servicios_en_linea.md`). La cuenta sincroniza una
+  instantánea gzip por usuario (favoritos, listas, historial, gusto y vetos) y da
+  amigos, chat y Jam por internet. Sin credenciales funcionan la
+  reproducción, la biblioteca, el DJ, las letras, la Jam por red local y la
+  transferencia por QR.
 - Jam (`lib/jam/`, `docs/jam.md`): por defecto en red local con código QR. La cola de la
   Jam empieza vacía, sin sugerencias automáticas.
 - Voz y letras (`lib/voice/`, `lib/lyrics/`): Whisper local en Windows y Linux; el audio

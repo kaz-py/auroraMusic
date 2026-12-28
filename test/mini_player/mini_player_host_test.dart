@@ -1,9 +1,9 @@
-import 'package:aurora_music/app_controller.dart';
+import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/theme/brasa_theme.dart';
-import 'package:aurora_music/theme/modern_theme.dart';
-import 'package:aurora_music/theme/slush_theme.dart';
-import 'package:aurora_music/ui/mini_player/mini_player_host.dart';
+import 'package:aurora_music/shared/theme/brasa_theme.dart';
+import 'package:aurora_music/shared/theme/modern_theme.dart';
+import 'package:aurora_music/shared/theme/slush_theme.dart';
+import 'package:aurora_music/features/playback/presentation/mini_player/mini_player_host.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -100,6 +100,7 @@ void main() {
       WidgetTester tester, {
       int section = 0,
       bool rail = false,
+      bool realThemes = false,
       MiniPlayerPlacement placement = MiniPlayerPlacement.body,
       ThemeData? theme,
       double scale = 1,
@@ -125,7 +126,7 @@ void main() {
                     section: section,
                     rail: rail,
                     placement: placement,
-                    themes: _themes(seen),
+                    themes: realThemes ? miniPlayerThemes : _themes(seen),
                     onOpenPlayer: () => counts.open++,
                     onTogglePlay: () => counts.toggle++,
                     onOpenQueue: () => counts.queue++,
@@ -154,6 +155,102 @@ void main() {
         controller.queueIndex = 0;
       }
     }
+
+    testWidgets('phone and desktop expose the current track download state', (
+      tester,
+    ) async {
+      await setup(tester);
+      const item = Track(
+        id: 'remote',
+        title: 'Road',
+        artist: 'Artist',
+        pageUrl: 'https://youtu.be/abcdefghijk',
+      );
+      controller.queue = [item];
+      for (final (theme, slush) in [
+        (null, false),
+        (brasaTheme(Brightness.dark, Colors.orange), false),
+        (modernTheme(Brightness.light, Colors.teal), false),
+        (slushTheme(Brightness.light, Colors.teal), true),
+      ]) {
+        for (final wide in [false, true]) {
+          Future<void> show() => mount(
+            tester,
+            theme: theme,
+            realThemes: true,
+            rail: wide,
+            placement: MiniPlayerHost.placementFor(slush: slush, rail: wide),
+            size: Size(wide ? 1000 : 320, 740),
+          );
+          controller.downloads = [];
+          await show();
+          expect(find.byTooltip('Descargar canción'), findsOneWidget);
+          final job = DownloadJob(id: 'job', track: item);
+          controller.downloads = [job];
+          await show();
+          expect(find.byTooltip('Descargando'), findsOneWidget);
+          job.status = DownloadStatus.completed;
+          await show();
+          expect(find.byTooltip('Descargada'), findsOneWidget);
+          controller.queue = [item.copyWith(spotifyMatchPending: true)];
+          controller.downloads = [];
+          await show();
+          expect(find.byTooltip('Descarga no disponible'), findsOneWidget);
+          controller.queue = [item];
+        }
+      }
+      await mount(tester, realThemes: true);
+      await tester.runAsync(() async {
+        await tester.tap(find.byTooltip('Descargar canción'));
+        for (var i = 0; i < 100 && !controller.queue.single.isLocal; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(controller.queue.single.isLocal, isTrue);
+      expect(find.byTooltip('Descargada'), findsOneWidget);
+      expect(counts.open, 0);
+    });
+
+    testWidgets(
+      'artist taps navigate without opening the player or song menu',
+      (tester) async {
+        await setup(tester);
+        final opened = <String>[];
+        controller.artistNavigator = (name) async => opened.add(name);
+        for (final (theme, slush) in [
+          (null, false),
+          (brasaTheme(Brightness.dark, Colors.orange), false),
+          (modernTheme(Brightness.light, Colors.teal), false),
+          (slushTheme(Brightness.light, Colors.teal), true),
+        ]) {
+          for (final wide in [false, true]) {
+            final credit = wide ? 'Marea feat. Sur' : 'A, B';
+            controller.queue = [
+              Track(id: 'song', title: 'Road', artist: credit),
+            ];
+            await mount(
+              tester,
+              theme: theme,
+              realThemes: true,
+              rail: wide,
+              placement: MiniPlayerHost.placementFor(slush: slush, rail: wide),
+              size: Size(wide ? 1200 : 390, 740),
+            );
+            opened.clear();
+            await tester.tap(find.text(credit));
+            await tester.pumpAndSettle();
+            expect(opened, [wide ? 'Marea' : 'A']);
+            final rect = tester.getRect(find.text(credit));
+            await tester.tapAt(rect.centerRight - const Offset(4, 0));
+            await tester.pumpAndSettle();
+            expect(opened, wide ? ['Marea', 'Sur'] : ['A', 'B']);
+            expect(counts.open, 0);
+            expect(find.text('Compartir'), findsNothing);
+          }
+        }
+      },
+    );
 
     testWidgets('sin pista no se construye el tema', (tester) async {
       await setup(tester, playing: false);

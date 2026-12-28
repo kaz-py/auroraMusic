@@ -4,23 +4,23 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../jam/transport/jam_config.dart';
-import 'feature_flags.dart';
+import 'package:aurora_music/core/cloud_config.dart';
+import 'package:aurora_music/core/feature_flags.dart';
 
-/// Cómo usa Aurora los servicios en línea (Supabase: cuenta, amigos, Jam en
-/// línea). La red local (Jam por QR) no depende de esto.
+/// How Aurora uses online services (cloud account, friends, online Jam). The
+/// local network (Jam by QR) does not depend on this.
 enum OnlineMode {
-  /// Se usan si el servidor responde; si no, Aurora sigue en modo local y lo
-  /// vuelve a probar sola cada cierto tiempo.
+  /// Used if the server responds; otherwise Aurora stays local and retries on
+  /// its own every few minutes.
   auto,
 
-  /// Solo local: no se contacta con el servidor.
+  /// Local only: the server is never contacted.
   off,
 }
 
-/// ¿Responde el servidor? Una comprobación barata (una petición a `/auth/v1/health`)
-/// con resultado en caché: un proyecto pausado o sin cuota no hace esperar a
-/// cada pantalla, y en cuanto vuelve se detecta y se avisa a quien escucha.
+/// Does the server respond? A cheap probe to `/health` with a cached result: a
+/// paused project does not make every screen wait, and recovery is detected and
+/// announced to listeners.
 class OnlineStatus extends ChangeNotifier {
   OnlineStatus({
     required SharedPreferences preferences,
@@ -37,9 +37,9 @@ class OnlineStatus extends ChangeNotifier {
 
   static const modeKey = 'onlineServicesMode';
 
-  /// Interruptor general ([kSupabaseEnabled]): apagado, nada contacta con el servidor.
+  /// General switch ([kCloudEnabled]): off means nothing contacts the server.
   final bool? _enabled;
-  bool get enabled => _enabled ?? supabaseServicesEnabled;
+  bool get enabled => _enabled ?? cloudServicesEnabled;
   final SharedPreferences _prefs;
   final Future<bool> Function(Duration timeout) _probe;
   final Duration timeout, upTtl, downTtl;
@@ -56,8 +56,11 @@ class OnlineStatus extends ChangeNotifier {
       ? OnlineMode.off
       : OnlineMode.auto;
 
-  /// Último resultado conocido (`null` = todavía sin comprobar o en modo local).
+  /// Last known result (`null` = not checked yet or local mode).
   bool? get lastKnown => mode == OnlineMode.off ? false : _reachable;
+
+  /// Readable reason when this build lacks cloud configuration.
+  String? get configurationProblem => CloudConfig.environmentProblem;
 
   Future<void> setMode(OnlineMode value) async {
     await _prefs.setString(modeKey, value.name);
@@ -68,11 +71,11 @@ class OnlineStatus extends ChangeNotifier {
     if (value == OnlineMode.auto) unawaited(available(force: true));
   }
 
-  /// Avisa cuando el servidor vuelve tras haber estado caído.
+  /// Called when the server comes back after being down.
   void onRecovered(void Function() callback) => _recovered.add(callback);
 
-  /// `true` si se pueden usar los servicios en línea ahora. Sin servidor
-  /// configurado no hay nada que probar y se deja decidir al transporte.
+  /// `true` if online services can be used now. Without cloud configuration
+  /// there is nothing to reach, so they stay off.
   Future<bool> available({bool force = false}) {
     if (!enabled || mode == OnlineMode.off) return Future.value(false);
     final cached = _reachable;
@@ -96,7 +99,7 @@ class OnlineStatus extends ChangeNotifier {
     _checkedAt = _clock();
     _retry?.cancel();
     if (!ok && mode == OnlineMode.auto) {
-      // Sigue probando en segundo plano: al volver, todo se reconecta solo.
+      // Keep probing in the background: everything reconnects on recovery.
       _retry = Timer(downTtl, () => unawaited(available(force: true)));
     }
     if (before != ok) notifyListeners();
@@ -115,17 +118,18 @@ class OnlineStatus extends ChangeNotifier {
   }
 
   static Future<bool> _healthProbe(Duration timeout) async {
-    final config = JamSupabaseConfig.fromEnvironment;
-    if (config == null) return true; // nada que comprobar: decide el transporte
+    final config = CloudConfig.fromEnvironment;
+    if (config == null) return false; // no configuration: cloud stays off
     final client = HttpClient()..connectionTimeout = timeout;
     try {
-      final request = await client
-          .getUrl(Uri.parse('${config.url}/auth/v1/health'))
-          .timeout(timeout);
-      request.headers.set('apikey', config.anonKey);
-      final response = await request.close().timeout(timeout);
+      final response =
+          await (await client
+                  .getUrl(config.cloudBase.resolve('/health'))
+                  .timeout(timeout))
+              .close()
+              .timeout(timeout);
       await response.drain<void>();
-      // 5xx = proyecto pausado o caído; cualquier otra respuesta es un servidor vivo.
+      // 5xx = paused or down; any other response is a live server.
       return response.statusCode < 500;
     } catch (_) {
       return false;

@@ -1,9 +1,12 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:aurora_music/app_controller.dart';
+import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/main.dart';
+import 'package:aurora_music/shared/theme/modern_cristal.dart';
+import 'package:aurora_music/shared/theme/modern_theme.dart';
+import 'package:aurora_music/shared/theme/modern_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -32,6 +35,122 @@ void main() {
     }.entries) {
       await (FontLoader(font.key)..addFont(rootBundle.load(font.value))).load();
     }
+  });
+
+  group('Modern without fills', () {
+    for (final brightness in [Brightness.light, Brightness.dark]) {
+      testWidgets(
+        '${brightness.name}: card, buttons, chip and field are transparent',
+        (tester) async {
+          final theme = modernTheme(brightness, const Color(0xff6ea8ff));
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: theme,
+              home: Scaffold(
+                body: Column(
+                  children: [
+                    ModernCard(child: const Text('tarjeta')),
+                    FilledButton(onPressed: () {}, child: const Text('uno')),
+                    OutlinedButton(onPressed: () {}, child: const Text('dos')),
+                    const Chip(label: Text('chip')),
+                    const TextField(),
+                  ],
+                ),
+              ),
+            ),
+          );
+
+          final card =
+              tester
+                      .widget<DecoratedBox>(
+                        find
+                            .descendant(
+                              of: find.byType(ModernCard),
+                              matching: find.byType(DecoratedBox),
+                            )
+                            .first,
+                      )
+                      .decoration
+                  as BoxDecoration;
+          expect(card.color, Colors.transparent);
+          expect(card.border, isNotNull);
+          expect(card.boxShadow, isNull);
+
+          expect(theme.cardTheme.color, Colors.transparent);
+          final filled = theme.filledButtonTheme.style!;
+          expect(filled.backgroundColor!.resolve({}), Colors.transparent);
+          expect(filled.side!.resolve({}), isNotNull);
+          for (final style in [filled, theme.textButtonTheme.style!]) {
+            final ink = style.foregroundColor!.resolve({})!.computeLuminance();
+            for (final color in [
+              theme.colorScheme.surface,
+              theme.colorScheme.surfaceContainerLow,
+              theme.colorScheme.surfaceContainerHighest,
+            ]) {
+              final bg = color.computeLuminance();
+              final ratio = (ink + .05) / (bg + .05);
+              expect(ratio < 1 ? 1 / ratio : ratio, greaterThanOrEqualTo(4.5));
+            }
+          }
+          expect(
+            theme.elevatedButtonTheme.style!.backgroundColor!.resolve({}),
+            Colors.transparent,
+          );
+          expect(
+            theme.outlinedButtonTheme.style!.backgroundColor!.resolve({}),
+            Colors.transparent,
+          );
+          expect(
+            theme.textButtonTheme.style!.overlayColor!.resolve({}),
+            Colors.transparent,
+          );
+          expect(theme.chipTheme.backgroundColor, Colors.transparent);
+          expect(theme.chipTheme.selectedColor, Colors.transparent);
+          expect(theme.chipTheme.side, isNotNull);
+          final segmented = theme.segmentedButtonTheme.style!;
+          expect(segmented.backgroundColor!.resolve({}), Colors.transparent);
+          expect(
+            segmented.backgroundColor!.resolve({WidgetState.selected}),
+            Colors.transparent,
+          );
+          expect(theme.inputDecorationTheme.filled, isFalse);
+          expect(theme.inputDecorationTheme.fillColor, Colors.transparent);
+        },
+      );
+    }
+
+    testWidgets('ModernGlass is transparent unless a fill is passed', (
+      tester,
+    ) async {
+      final theme = modernTheme(Brightness.dark, const Color(0xff6ea8ff));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: const Scaffold(
+            body: Column(
+              children: [
+                ModernGlass(child: Text('sin relleno')),
+                ModernGlass(fill: Colors.black, child: Text('con relleno')),
+              ],
+            ),
+          ),
+        ),
+      );
+      BoxDecoration decoration(int index) =>
+          tester
+                  .widget<DecoratedBox>(
+                    find
+                        .descendant(
+                          of: find.byType(ModernGlass).at(index),
+                          matching: find.byType(DecoratedBox),
+                        )
+                        .first,
+                  )
+                  .decoration
+              as BoxDecoration;
+      expect(decoration(0).color, Colors.transparent);
+      expect(decoration(1).color, Colors.black);
+    });
   });
 
   for (final kind in ['modern', 'brasa']) {
@@ -71,7 +190,7 @@ void main() {
         ))!;
         addTearDown(() async {
           await tester.runAsync(() async {
-            await controller.database.close();
+            await controller.closed;
             if (await controller.supportDirectory.exists()) {
               await controller.supportDirectory.delete(recursive: true);
             }
@@ -80,6 +199,7 @@ void main() {
         final container = ProviderContainer(
           overrides: [controllerProvider.overrideWith((ref) => controller)],
         );
+        container.read(controllerProvider);
         addTearDown(container.dispose);
         for (final size in [const Size(1440, 900), const Size(390, 800)]) {
           tester.view.physicalSize = size;

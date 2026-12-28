@@ -574,6 +574,7 @@ int main(int argc, char** argv) {
 }
 CPP
 
-g++ -std=c++17 -Wall -Wextra $(pkg-config --cflags --libs gtk+-3.0) -I"$INC" \
-  -o "$WORK/test_tray" "$WORK/test_tray.cc" "$SRC"
+g++ -std=c++17 -Wall -Wextra $(pkg-config --cflags gtk+-3.0 gio-2.0) -I"$INC" \
+  -o "$WORK/test_tray" "$WORK/test_tray.cc" "$SRC" \
+  $(pkg-config --libs gtk+-3.0 gio-2.0)
 dbus-run-session -- "$WORK/test_tray" "$WORK"

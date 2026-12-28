@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:aurora_music/theme/atelier_theme.dart';
-import 'package:aurora_music/theme/brasa_theme.dart';
-import 'package:aurora_music/theme/modern_theme.dart';
-import 'package:aurora_music/theme/slush_theme.dart';
-import 'package:aurora_music/ui/undo_snackbar.dart';
+import 'package:aurora_music/shared/theme/atelier_theme.dart';
+import 'package:aurora_music/shared/theme/brasa_theme.dart';
+import 'package:aurora_music/shared/theme/modern_theme.dart';
+import 'package:aurora_music/shared/theme/slush_theme.dart';
+import 'package:aurora_music/shared/widgets/undo_snackbar.dart';
 
 const _msg = 'Sonará a continuación';
 

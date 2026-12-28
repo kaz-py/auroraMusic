@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/lyrics/lyrics_service.dart';
+import 'package:aurora_music/features/lyrics/application/lyrics_service.dart';
 
 void main() {
   test('parses multiple timestamps and applies offset in order', () {

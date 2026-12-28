@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:aurora_music/app_controller.dart';
+import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/dj/suggestions_api.dart';
+import 'package:aurora_music/features/dj/application/suggestions_api.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fakes.dart';
@@ -76,6 +76,23 @@ void main() {
       expect(audio.isPlaying, isTrue, reason: 'silencio en pista $i');
     }
   }
+
+  test(
+    'automatic fallback never revives disliked favorites or vetoed artists',
+    () async {
+      final app = await make(4, engine: () async => const []);
+      await app.toggleFavorite(song(1));
+      await app.dislikeTrack(song(1));
+      await app.vetoArtist(song(2).artist);
+      await app.playTrack(song(0), context: [song(0)]);
+      await eventually(() => app.queue.length > 1);
+      expect(
+        app.queue.map((t) => t.id),
+        isNot(contains(anyOf(song(1).id, song(2).id))),
+      );
+      expect(app.queue.map((t) => t.id), contains(song(3).id));
+    },
+  );
 
   test('DJ + biblioteca pequeña agotada: la cola no termina', () async {
     final app = await make(4);

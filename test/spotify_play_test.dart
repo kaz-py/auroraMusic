@@ -1,14 +1,14 @@
 import 'dart:async';
 
-import 'package:aurora_music/app_controller.dart';
+import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/core/queue_policy.dart';
+import 'package:aurora_music/features/queue/domain/queue_policy.dart';
 import 'package:aurora_music/core/source_backend.dart';
-import 'package:aurora_music/dj/ai_dj.dart';
-import 'package:aurora_music/dj/suggestions_api.dart';
-import 'package:aurora_music/jam/jam_controller.dart';
-import 'package:aurora_music/metadata/youtube_match.dart';
-import 'package:aurora_music/ui/spotify_auto_add.dart';
+import 'package:aurora_music/features/dj/application/ai_dj.dart';
+import 'package:aurora_music/features/dj/application/suggestions_api.dart';
+import 'package:aurora_music/features/jam/application/jam_controller.dart';
+import 'package:aurora_music/features/sources/application/youtube_match.dart';
+import 'package:aurora_music/features/jam/presentation/spotify_auto_add.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_jam_backend.dart';

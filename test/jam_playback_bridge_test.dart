@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/jam/jam_models.dart';
-import 'package:aurora_music/jam/jam_service.dart';
-import 'package:aurora_music/jam/jam_playback_bridge.dart';
+import 'package:aurora_music/features/jam/application/jam_models.dart';
+import 'package:aurora_music/features/jam/application/jam_service.dart';
+import 'package:aurora_music/features/jam/application/jam_playback_bridge.dart';
 import 'support/fakes.dart';
 
 const song = Track(

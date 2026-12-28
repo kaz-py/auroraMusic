@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:aurora_music/account/lan_sync.dart';
-import 'package:aurora_music/account/sync_store.dart';
+import 'package:aurora_music/features/account/data/lan_sync.dart';
+import 'package:aurora_music/features/account/data/sync_store.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/library/library_database.dart';
+import 'package:aurora_music/features/library/data/library_database.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -70,6 +70,37 @@ void main() {
       expect(third.applied['favorites'], 1);
       expect(third.applied['playlists'], 0);
       expect(await target.db.readFavorites(), contains('c'));
+    },
+  );
+
+  test('una biblioteca de más de una página llega completa', () async {
+    for (var i = 0; i < 450; i++) {
+      await _favorite(source.db, Track(id: 't$i', title: 'T$i', artist: 'X'));
+    }
+    final invite = await server.start('127.0.0.1');
+
+    final result = await client.receive(invite);
+
+    expect(result.applied['favorites'], 450);
+    expect((await target.db.readFavorites()).length, 450);
+  });
+
+  test(
+    'las filas anteriores a cualquier sincronización no se repiten',
+    () async {
+      for (var i = 0; i < 450; i++) {
+        await source.db.saveTrack(Track(id: 't$i', title: 'T$i', artist: 'X'));
+        await source.db.setFavorite('t$i', true);
+      }
+      // Rows written before sync metadata existed carry timestamp 0.
+      for (var i = 0; i < 450; i++) {
+        await source.db.setSyncMeta('favorites', 't$i', 0, false);
+      }
+      final invite = await server.start('127.0.0.1');
+
+      final result = await client.receive(invite);
+
+      expect(result.applied['favorites'], 450);
     },
   );
 

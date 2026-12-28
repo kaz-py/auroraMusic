@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:aurora_music/audio/eq_model.dart';
+import 'package:aurora_music/features/playback/domain/eq_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Float32List sine(double hz, double amp, int frames) {

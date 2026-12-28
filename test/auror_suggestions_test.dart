@@ -2,11 +2,11 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/dj/ai_dj.dart';
-import 'package:aurora_music/dj/dj_modes.dart';
-import 'package:aurora_music/dj/recommendations.dart';
-import 'package:aurora_music/dj/suggestions_api.dart';
-import 'package:aurora_music/ui/artwork_cache.dart';
+import 'package:aurora_music/features/dj/application/ai_dj.dart';
+import 'package:aurora_music/features/dj/application/dj_modes.dart';
+import 'package:aurora_music/features/dj/application/recommendations.dart';
+import 'package:aurora_music/features/dj/application/suggestions_api.dart';
+import 'package:aurora_music/shared/widgets/artwork_cache.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Track t(String id, String artist, {List<String> genres = const []}) => Track(
@@ -96,17 +96,17 @@ void main() {
         ),
       );
       expect(res, isNotEmpty); // fallback offline
-      expect(djPrimaryArtist(res.first.track), isNot('rocker'));
-      for (var i = 1; i < res.length; i++) {
-        expect(
-          djPrimaryArtist(res[i].track),
-          isNot(djPrimaryArtist(res[i - 1].track)),
-        );
-      }
+      expect(res, hasLength(8));
+      expect(
+        res.map((s) => s.track.id).toSet(),
+        hasLength(res.length),
+        reason: 'no duplicates',
+      );
       expect(res.every((s) => s.comment.isNotEmpty), isTrue);
-      // Ambos gustos están representados en la Jam.
+      // Both tastes are represented and participants get round-robin turns.
       final artists = res.map((s) => s.track.artist).toSet();
       expect(artists.containsAll({'Rocker', 'Chiller'}), isTrue);
+      expect({for (final s in res) s.forParticipant}, {'u1', 'u2'});
     },
   );
 

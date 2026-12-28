@@ -1,5 +1,5 @@
-import 'package:aurora_music/shortcuts/shortcut_service.dart';
-import 'package:aurora_music/ui/shell/panel_visibility.dart';
+import 'package:aurora_music/features/shortcuts/application/shortcut_service.dart';
+import 'package:aurora_music/features/shell/presentation/panel_visibility.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

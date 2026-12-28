@@ -1,17 +1,17 @@
-import 'package:aurora_music/app_controller.dart';
+import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/friends/friends_providers.dart';
-import 'package:aurora_music/friends/friends_service.dart';
-import 'package:aurora_music/theme/modern_widgets.dart';
-import 'package:aurora_music/ui/cassette_player.dart';
-import 'package:aurora_music/ui/friends_page.dart';
-import 'package:aurora_music/ui/mini_player/mini_player_host.dart';
+import 'package:aurora_music/features/friends/application/friends_providers.dart';
+import 'package:aurora_music/features/friends/application/friends_service.dart';
+import 'package:aurora_music/shared/theme/modern_widgets.dart';
+import 'package:aurora_music/features/playback/presentation/cassette_player.dart';
+import 'package:aurora_music/features/friends/presentation/friends_page.dart';
+import 'package:aurora_music/features/playback/presentation/mini_player/mini_player_host.dart';
 import 'package:aurora_music/main.dart';
-import 'package:aurora_music/ui/queue_panel.dart';
-import 'package:aurora_music/ui/mini_player/atelier_mini_player.dart';
+import 'package:aurora_music/features/queue/presentation/queue_panel.dart';
+import 'package:aurora_music/features/playback/presentation/themes/atelier/atelier_mini_player.dart';
 import 'package:aurora_music/core/source_backend.dart';
-import 'package:aurora_music/ui/follow_widgets.dart';
-import 'package:aurora_music/ui/home_music_page.dart';
+import 'package:aurora_music/shared/widgets/follow_widgets.dart';
+import 'package:aurora_music/features/home/presentation/home_music_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -176,7 +176,13 @@ void main() {
         preferences: {'themeKind': ?theme},
       ),
     ))!;
-    addTearDown(() => tester.runAsync(() => closeTestController(controller)));
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(() async {
+        await controller.closed;
+        await controller.supportDirectory.delete(recursive: true);
+      });
+    });
     if (play) {
       controller.queue = [..._tracks];
       await tester.runAsync(() => controller.playQueueAt(0));
@@ -276,7 +282,9 @@ void main() {
     testWidgets('$theme: «Más vistas» muestra la insignia de Amigos', (
       tester,
     ) async {
-      await pumpPhone(tester, theme: theme, friends: seededFriendsService());
+      final friends = seededFriendsService();
+      await friends.refresh();
+      await pumpPhone(tester, theme: theme, friends: friends);
       final badge = find.descendant(
         of: find.byTooltip('Más vistas'),
         matching: find.byType(Badge),
@@ -359,7 +367,10 @@ void main() {
     Future<void> pick(String label) async {
       await tester.tap(find.byTooltip('Más acciones'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(label));
+      final option = find.text(label);
+      await tester.ensureVisible(option);
+      await tester.pumpAndSettle();
+      await tester.tap(option);
       await tester.pumpAndSettle();
     }
 

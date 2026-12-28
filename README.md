@@ -10,7 +10,7 @@ Reproductor de música en Flutter y Dart para **Windows x64, Linux x64 y Android
 - **Avisos de amigos**: canciones, listas e invitaciones a una Jam llegan como notificación del sistema (Windows, Android, Linux) cuando Aurora está abierta pero no a la vista; con la app cerrada no llega nada (haría falta un servicio push).
 - **Controles del sistema** (notificación Media3 en Android, SMTC en Windows).
 - **yt-dlp** solo para descargas explícitas e importación de listas.
-- **La cola nunca termina**: cuando empieza la última canción, el DJ añade canciones según tus gustos (perfil local con vectores, MMR y enfriamiento por artista), con la radio de YouTube y Last.fm como fuentes de candidatos y tu biblioteca como respaldo ([docs/dj.md](docs/dj.md)).
+- **La cola nunca termina**: cuando empieza la última canción, el DJ añade canciones según tus gustos (perfil local con vectores, MMR y enfriamiento por artista), con la radio de YouTube y FMTracker como fuentes de candidatos y tu biblioteca como respaldo ([docs/dj.md](docs/dj.md)).
 
 Detalles y límites: [docs/youtube_music_audio_engine.md](docs/youtube_music_audio_engine.md).
 
@@ -19,7 +19,7 @@ Detalles y límites: [docs/youtube_music_audio_engine.md](docs/youtube_music_aud
 - Inicio, búsqueda, importación de enlaces/listas de YouTube y archivos locales.
 - Favoritos, playlists editables, historial y cola reordenable; aleatorio, repetición, volumen, avance y temporizador.
 - Importación gratuita de playlists de Spotify desde JSON/CSV local o pegando el enlace de una playlist, álbum, artista o canción públicos (sin iniciar sesión; hasta 100 canciones por lista sin cuenta), con vista previa y elección explícita de la versión en YouTube; sin configurar claves de API. Lee la página pública de incrustación de Spotify, que no es una API estable: si cambia, la importación por enlace avisa y las demás vías siguen funcionando.
-- Búsqueda de canciones, artistas, álbumes y playlists de Spotify mediante el proveedor de metadatos adaptado de Nuclear, sin cuenta personal ni Premium.
+- En Ajustes, elige YouTube Music o Spotify como servicio predeterminado. Conecta Spotify Premium para buscar, gestionar playlists y Me gusta, y controlar un dispositivo Spotify Connect. [Configuración y límites](docs/spotify_metadata.md).
 - Descargas locales MP3 con progreso, cancelación, reintento y eliminación; carpeta de destino configurable en Windows y biblioteca disponible sin conexión.
 - Interfaz Atelier Sonoro reconstruida en Flutter a partir de los originales de `diseñoidea/`: Newsreader normal e italic, Plus Jakarta Sans, símbolos locales y navegación adaptable.
 - Biblioteca en cuadrícula, cola con vista propia y ajustes por secciones. **Modo Vinilo** gira durante la reproducción y permite desplazar la posición arrastrando el disco.
@@ -27,8 +27,8 @@ Detalles y límites: [docs/youtube_music_audio_engine.md](docs/youtube_music_aud
 - Letras interactivas: toca un verso sincronizado para avanzar o retroceder y ajusta el volumen. Buscar una posición conserva tu decisión de reproducir o pausar.
 - Inicio con carruseles horizontales de datos reales; DJ de descubrimiento con gestos: izquierda omite, derecha guarda el favorito y encola.
 - **Para ti** recomienda según favoritos, listas y escuchas recientes. **DJ personal**, sin voz, continúa la cola con esas preferencias; las novedades de YouTube son opcionales y se consultan con límites visibles.
-- **Jam**: cola compartida en red local o en línea (Supabase), QR, permisos del anfitrión y reproducción sincronizada opcional con fuentes de audio propias.
-- **Servicios en línea desactivados temporalmente** (cuenta, amigos y Jam por internet, de Supabase): la Jam por red local (QR) y la transferencia de biblioteca por QR entre dispositivos de la misma red siguen funcionando. Ver [docs/servicios_en_linea.md](docs/servicios_en_linea.md).
+- **Jam**: cola compartida en red local o en línea (Cloudflare + Discord), QR, permisos del anfitrión y reproducción sincronizada opcional con fuentes de audio propias.
+- **Servicios en línea** (cuenta, amigos y Jam por internet): un Worker propio en Cloudflare con inicio de sesión Discord OAuth y sincronización por instantánea. La Jam por red local (QR) y la transferencia de biblioteca por QR entre dispositivos de la misma red siguen funcionando. Ver [docs/servicios_en_linea.md](docs/servicios_en_linea.md).
 - Colores extraídos de la portada, ambiente reactivo a la energía y visualizador FFT del audio real.
 - Ecualizador DSP de ocho bandas, presets y reducción automática de ganancia para los refuerzos.
 - Controles multimedia del sistema, servicio de audio Android, pausa por desconexión e interrupciones de audio.
@@ -41,22 +41,28 @@ Detalles y límites: [docs/youtube_music_audio_engine.md](docs/youtube_music_aud
 - **Avisos** flotantes y con el mismo aspecto en los cuatro temas; se cierran solos, también los que llevan acción (Deshacer).
 - Al pasar el cursor sobre la línea de progreso del mini, la zona de pulsación crece y la línea se engorda para adelantar con facilidad (en los cuatro temas).
 - **Modo letra**: apartado inmersivo (portada difuminada a pantalla completa, portada grande con progreso y título, letra sincronizada y controles) que oculta la barra de abajo; se abre con **Letras**. Tiene pantalla completa (botón, **F11** y **Esc**; en Android, modo inmersivo), **Copiar letra** y respeta las barras del sistema. Sin letra muestra solo la portada, centrada, y el aviso se oculta solo. Entra siempre en el verso que suena. **Salir del modo letra** vuelve a la sección anterior.
-- **Cuenta Aurora** (Supabase, gratis): correo, contraseña y nombre de usuario, foto de perfil (genérica hasta que subas una; la anterior se borra del almacenamiento). Sincroniza me gusta, playlists, historial y perfil de gustos del DJ entre dispositivos.
+- **Cuenta Aurora** (Cloudflare + Discord): inicio de sesión con Discord (OAuth 2.0 + PKCE), nombre y avatar de Discord. Sincroniza me gusta, playlists, historial, perfil de gustos del DJ y vetos entre dispositivos con un archivo por usuario.
 - **Amigos** (escritorio y Android): solicitudes por nombre de usuario; envía canciones y playlists o invita a tu Jam en línea (con una nota opcional de 200 caracteres). En móvil están en **Más vistas**, con insignia de solicitudes pendientes. La pestaña «Chats» guarda el historial de envíos con cada amigo, en los dos sentidos, con un diseño propio por tema; pulsar en cualquier parte de una fila abre su chat. Las invitaciones a Jam desaparecen a las 2 h. Llegan en tiempo real con aviso en la app.
-- **Last.fm**: cada usuario conecta su cuenta para registrar lo que escucha (scrobbling), ver sus estadísticas en Perfil y alimentar el DJ. La contraseña solo se usa para iniciar sesión y no se guarda.
+- **FMTracker**: cada usuario conecta su cuenta para registrar lo que escucha (scrobbling), ver sus estadísticas en Perfil y alimentar el DJ. En Ajustes → Cuenta → FMTracker, pega un token de reproductor y activa el envío. El token se guarda en el almacén seguro del sistema. Para recomendaciones y perfiles privados, elige «Usar OAuth con código», introduce el ID público de una [aplicación de FMTracker](https://github.com/fmtracker/femme#readme) registrada sin URI de redirección y autoriza el código en el navegador.
 - **Discord y Duvet**: muestran «Escuchando Aurora Music» con canción, artista, tiempo y portada (Windows y Linux); en una Jam indica que escuchas en grupo.
 
-Spotify aporta descripciones y portadas; el audio proviene de archivos locales y
-YouTube. El DJ usa señales locales y filtros persistentes por artista, canción y
-género conocido.
+Con FMTracker conectado, al marcar **Me gusta** en Spotify o añadir una canción de YouTube Music a favoritos desde Aurora, también se marca en FMTracker. Quitar el favorito en Aurora no lo borra de FMTracker. Esto no activa el envío del historial. Si falla, el aviso permite volver a intentarlo desde **FMTracker**. La canción debe existir en su catálogo.
+
+Para copiar una lista de Aurora, abre su menú y elige **Enviar a FMTracker**. Selecciona una playlist de destino existente. Las canciones que ya contiene no se duplican. También puedes guardar una sola canción desde su menú. La edición de playlists requiere una [sesión temporal de FMTracker](docs/spotify_metadata.md#fmtracker): Aurora no guarda la contraseña.
+
+En la tarjeta de una canción o en su menú, **Descargar audio** guarda ese tema para escucharlo sin conexión. Las listas recibidas de amigos conservan la fuente de audio, no los archivos del remitente.
+
+Si activas el envío a FMTracker, también se registran las canciones que Aurora
+observa en Spotify Connect. Puedes cambiar este permiso en **Ajustes · FMTracker**
+del modo Spotify. El DJ usa señales locales y filtros persistentes por artista,
+canción y género conocido.
 
 ### Explorar Spotify y personalizar el DJ
 
-Abre **Buscar → Metadatos · Spotify**, escribe el nombre y elige canciones,
-artistas, álbumes o playlists. Las colecciones muestran sus canciones y permiten
-cargar más resultados. **Añadir a la cola** abre la búsqueda de coincidencias de
-YouTube: elige una fuente y confirma **Añadir a la cola** o **Reproducir**.
-La cola elimina duplicados por canción, URL canónica y referencia de Spotify.
+En **Ajustes · Reproducción**, activa **Usar Spotify por defecto** y autoriza
+tu cuenta en el navegador. Abre **Buscar**, **Playlists** o **Me gusta** para
+reproducir con Spotify Connect. Desactiva el interruptor para volver a YouTube
+Music. **Desconectar Spotify** elimina también la sesión guardada.
 
 En **DJ**, desliza a la izquierda para omitir una tarjeta y a la derecha para guardar el favorito y añadirla a la cola; también hay botones equivalentes. Estas omisiones son elecciones de la sesión, no un historial de saltos de reproducción.
 
@@ -66,9 +72,9 @@ restablece. Los géneros solo se ofrecen cuando existen en los datos. Las
 recomendaciones explican sus señales y se actualizan con favoritos, playlists e
 historial reciente. Los filtros afectan incorporaciones nuevas del DJ.
 
-El método de Spotify depende de interfaces privadas que pueden cambiar. La
-adaptación conserva la licencia AGPL-3.0 y sus avisos. Consulta
-[metadatos](docs/spotify_metadata.md), [DJ](docs/dj.md) e
+Spotify Connect usa la Web API oficial y requiere un dispositivo de reproducción.
+La adaptación de metadatos conserva la licencia AGPL-3.0 y sus avisos. Consulta
+[Spotify](docs/spotify_metadata.md), [DJ](docs/dj.md) e
 [interfaz](docs/music_ui.md) para detalles y límites.
 
 ### Compartir una Jam local
@@ -127,6 +133,8 @@ flutter devices
 flutter run -d <device-id> --no-pub
 ```
 
+Los comandos anteriores funcionan sin cuenta. Para probar cuenta, amigos y Jam por Internet en **debug**, configura `AURORA_CLOUD_URL` y `AURORA_DISCORD_CLIENT_ID` en el `.env` local según [la guía del servidor](docs/cloud.md). En Linux ejecuta `bash scripts/linux/run_debug.sh`. En Windows ejecuta `./scripts/make_dart_defines.ps1` y añade `--dart-define-from-file=dart_defines.json` a `flutter run` o `flutter build apk --debug`. Reinicia la compilación tras cambiar los valores: la recarga en caliente no los actualiza. FMTracker se conecta por separado.
+
 Si Windows impide crear los enlaces de plugins, ejecuta `./scripts/prepare_windows_plugins.ps1` después de `flutter pub get`. El script crea junctions dentro del proyecto, sin cambiar opciones del sistema.
 
 ### Linux
@@ -159,7 +167,7 @@ Las canciones de YouTube las reproduce el sitio oficial dentro de Aurora: no hay
 
 1. Obtén el JSON de playlists con la [descarga de tus datos de Spotify](https://support.spotify.com/article/understanding-your-data/) o un CSV de canciones. Aurora admite columnas como `Track Name`, `Artist Name(s)`, `Album Name` y `Track URI`; si el CSV no tiene `PlaylistName`, usa el nombre del archivo.
 2. Abre **Biblioteca → Importar de Spotify → Elegir archivo**, revisa las listas y pulsa **Importar**. Cancelar la vista previa no cambia la biblioteca.
-3. Abre la lista y toca una canción pendiente para elegir su versión de YouTube. **Guardar** la vincula sin reproducir; **Guardar y reproducir** inicia el audio elegido.
+3. Aurora busca la versión de YouTube Music. Al reproducir una canción pendiente de la cola o pedir su descarga, vuelve a buscar aunque un intento anterior haya fallado. Si no hay una coincidencia fiable, elige la versión en la biblioteca. **Guardar** la vincula sin reproducir; **Guardar y reproducir** inicia el audio elegido.
 
 Todo el archivo se procesa localmente, sin claves de API ni pagos. Se conservan los nombres, artistas, álbumes, referencias Spotify, orden y repeticiones. No se transfieren audio descargado de Spotify, credenciales ni estadísticas de escucha. El límite por archivo es 20 MB y 20 000 canciones; podcasts y archivos locales de Spotify se omiten con un aviso.
 
@@ -181,30 +189,49 @@ La dependencia original contiene cinco bibliotecas WebP con alineación de 4 KB.
 
 Requiere NDK 28.2.13676358 y CMake 3.22.1 instalados en el SDK. Descarga WebP 1.6.0 desde su origen oficial, comprueba hashes y recompila las bibliotecas con alineación de 16 KB. Conserva nombres, símbolos y avisos de licencia. Gradle verifica el AAR resultante en `tools/android/`; si falta, utiliza el original y emite una advertencia. El parche y los binarios generados no se guardan en Git.
 
+## Créditos y servicios de terceros
+
+- [FMTracker / Femme](https://github.com/fmtracker/femme) recibe el historial de escucha (*scrobbling*) y ofrece estadísticas, favoritos y recomendaciones. Se conecta por separado de la cuenta de Aurora.
+- **YouTube Music e InnerTube**: Aurora usa la interfaz no oficial de YouTube para buscar canciones y resolver el audio de reproducción. El [cliente de InnerTube](lib/features/sources/data/innertube_source.dart) es propio.
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp) se usa para descargas explícitas e importación de listas, no para la reproducción habitual. Conserva sus avisos de licencia al redistribuir las herramientas.
+
 ## Compilar y distribuir
 
+Para incluir cuenta, amigos y Jam por Internet, configura `AURORA_CLOUD_URL` y `AURORA_DISCORD_CLIENT_ID` en el `.env` de la raíz según [la guía del servidor](docs/cloud.md). Ejecuta `flutter pub get` y luego el comando de tu plataforma. `build_release.dart` valida y pasa solo esos dos valores públicos a Flutter. Si cambian, vuelve a compilar. No distribuyas el `.env`.
+
+Los comandos directos `flutter build linux`, `flutter build windows` y `flutter build apk` también usan esos dos valores del `.env` local. Si indicas la configuración de nube con `--dart-define` o `--dart-define-from-file`, tiene prioridad sobre `.env`. Sin configuración, el comando directo permite compilar sin cuenta. Cierra la instancia anterior antes de abrir el nuevo ejecutable.
+
+**Windows:**
+
 ```powershell
-flutter build windows --release --no-pub
+dart scripts/build_release.dart windows
 ./scripts/package_windows.ps1
-flutter build apk --debug --no-pub --target-platform android-arm64
-./scripts/verify_android_alignment.ps1
 ```
 
 El ZIP Windows queda en `dist/`, con herramientas verificadas y avisos de licencia. Extrae **toda** la carpeta y abre `aurora_music.exe`. El empaquetado comprueba que `flutter_windows.dll` sea la del motor release; no compiles debug y release simultáneamente sobre los mismos archivos. Si existe un paquete anterior, el nuevo recibe un nombre con fecha.
+
+**Linux:** `dart scripts/build_release.dart linux`. Consulta los [requisitos y la comprobación del bundle](docs/LINUX.md#compilar-desde-el-código).
+
+**Android (desarrollo):**
+
+```powershell
+flutter build apk --debug --no-pub --target-platform android-arm64
+./scripts/verify_android_alignment.ps1
+```
 
 El APK de desarrollo queda en `build/app/outputs/flutter-apk/app-debug.apk`. Se instala directamente en teléfonos ARM64; autoriza la instalación desde el gestor de archivos. Es una compilación de desarrollo, firmada con la clave debug.
 
 Para un APK optimizado, conserva la identidad de firma existente y configura
 `android/key.properties` localmente con `storeFile`, `storePassword`, `keyAlias`
 y `keyPassword`. Ejecuta
-`flutter build apk --release --no-pub --target-platform android-arm64`.
+`dart scripts/build_release.dart apk` para generar `build/app/outputs/flutter-apk/app-release.apk` (ARM64).
 Una compilación release sin configuración válida de firma falla expresamente.
 Las claves y contraseñas están excluidas de Git. Para emuladores x64 usa
 `--target-platform android-x64`.
 
 GitHub Actions recibe los cuatro secretos Android mediante el contexto seguro,
 restaura la keystore en un directorio temporal protegido y la elimina al terminar.
-PR y ejecuciones manuales debug no necesitan secretos de release. Consulta
+El APK debug de una ejecución manual recibe la configuración de cuenta de Aurora. El APK de un PR no la recibe. Ninguno necesita las claves de firma de release. Consulta
 [firma y CI](docs/ci_signing.md) para nombres y configuración; no compartas claves
 ni contraseñas en el chat. El ZIP Windows no tiene firma Authenticode.
 
@@ -236,5 +263,5 @@ Consulta [docs/VALIDATION.md](docs/VALIDATION.md) para pruebas reproducibles, re
 1. Sube `version:` en `pubspec.yaml` (p. ej. `1.2.0+10`) y haz commit en `main`.
 2. Crea y empuja la etiqueta: `git tag v1.2.0 && git push origin v1.2.0` (`v1.2.0-beta.1` publica una pre-release, solo visible en el «Canal beta»).
 3. `.github/workflows/release.yml` compila Windows (`Aurora-Setup-1.2.0.exe`, Inno Setup con `installer/aurora.iss`), Android (`Aurora-1.2.0.apk`, ARM64 firmado) y Linux (`Aurora-1.2.0-linux-x64.tar.gz`), genera `checksums.txt` (SHA-256) y crea el release con notas automáticas. Edita las notas en GitHub si quieres; la app las muestra.
-4. Secretos del repositorio requeridos: `ANDROID_KEYSTORE_BASE64`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD`, `ANDROID_KEY_ALIAS`. Para cuentas, Jam en línea, Last.fm y Discord: `AURORA_SUPABASE_URL`, `AURORA_SUPABASE_ANON_KEY` (solo la clave anónima), `AURORA_LASTFM_API_KEY`, `AURORA_LASTFM_SECRET` y `AURORA_DISCORD_CLIENT_ID`; sin ellos esas funciones aparecen como «no configurado». En local se pasan con `--dart-define-from-file` desde un `.env` que Git ignora. El SQL de Supabase está en `docs/jam_supabase.sql`, `docs/accounts_supabase.sql`, `docs/friends_supabase.sql` y `docs/friends_share_kinds.sql`. **El APK debe firmarse siempre con la misma keystore**; si cambia, Android rechaza la actualización.
+4. Secretos del repositorio requeridos: `ANDROID_KEYSTORE_BASE64`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD`, `ANDROID_KEY_ALIAS`. Cuenta, amigos y Jam en línea usan un Worker propio en Cloudflare (`cloud/`, D1 + Durable Object) con Discord OAuth: define `AURORA_CLOUD_URL` y `AURORA_DISCORD_CLIENT_ID` al compilar y `DISCORD_CLIENT_ID`/`SESSION_SIGNING_KEY` en el Worker; el despliegue está en [docs/cloud.md](docs/cloud.md). En local se pasan con `--dart-define-from-file` desde un `.env` que Git ignora. **El APK debe firmarse siempre con la misma keystore**; si cambia, Android rechaza la actualización.
 5. La app consulta `releases/latest` de `kaz-py/auroraMusic` (sin token, con ETag) al iniciar, como máximo cada 6 h, y desde Ajustes → Actualizaciones. Nunca instala un archivo cuyo SHA-256 no coincida con `checksums.txt`.

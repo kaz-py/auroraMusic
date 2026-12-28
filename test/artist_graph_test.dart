@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:aurora_music/dj/artist_graph.dart';
+import 'package:aurora_music/features/dj/application/artist_graph.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -16,13 +16,11 @@ void main() {
 
   ArtistGraph graph({
     Future<List<String>> Function(String)? related,
-    Future<List<String>> Function(String)? similar,
     Future<List<String>> Function(String)? tags,
   }) => ArtistGraph(
     preferences: prefs,
     youtubeRelated: related,
-    lastfmSimilar: similar,
-    lastfmTags: tags,
+    artistTags: tags,
     now: () => clock,
   );
 
@@ -81,7 +79,7 @@ void main() {
     expect(entry()['ok'], isFalse);
   });
 
-  test('Last.fm inactivo: conserva etiquetas y marca fallo', () async {
+  test('FMTracker inactivo: conserva etiquetas y marca fallo', () async {
     var active = true;
     final g = graph(
       tags: (a) async => active ? ['Rock'] : throw StateError('inactivo'),
@@ -146,7 +144,7 @@ void main() {
 
   test('guardar y cargar conserva vecinos y etiquetas', () async {
     await graph(
-      similar: (a) async => ['Beyoncé'],
+      related: (a) async => ['Beyoncé'],
       tags: (a) async => ['pop'],
     ).warm(['Rihanna']);
     final reloaded = graph();

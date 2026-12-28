@@ -6,8 +6,8 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `features_out`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`
+// These functions are ignored because they are not marked as `pub`: `features_out`, `profile_out`, `token_stats_out`, `track_inputs_out`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`, `from`
 
 List<String> djArtists({required String artist}) =>
     RustLib.instance.api.crateApiDjDjArtists(artist: artist);
@@ -39,6 +39,32 @@ DjProfile djBuildTasteProfile({
 
 List<DjPick> djRankCandidates({required DjRankRequest request}) =>
     RustLib.instance.api.crateApiDjDjRankCandidates(request: request);
+
+/// Builds title-token document frequencies for IDF weighting from the library.
+DjTokenStatsV2 djBuildTokenStatsV2({required List<DjTrackInputV2> tracks}) =>
+    RustLib.instance.api.crateApiDjDjBuildTokenStatsV2(tracks: tracks);
+
+/// 1024-dimensional L2-normalized embedding of one track.
+Float32List djEmbedTrackV2({
+  required DjTrackInputV2 track,
+  required DjTokenStatsV2 tokenStats,
+}) => RustLib.instance.api.crateApiDjDjEmbedTrackV2(
+  track: track,
+  tokenStats: tokenStats,
+);
+
+/// Builds the positive/negative centroids from explicit play signals.
+DjTasteProfileV2 djBuildTasteProfileV2({
+  required DjTasteSignalsV2 signals,
+  required DjTokenStatsV2 tokenStats,
+}) => RustLib.instance.api.crateApiDjDjBuildTasteProfileV2(
+  signals: signals,
+  tokenStats: tokenStats,
+);
+
+/// Ranks candidates with the v2 hard filters, scoring, MMR and exploration.
+DjRankResultV2 djRankCandidatesV2({required DjRankRequestV2 request}) =>
+    RustLib.instance.api.crateApiDjDjRankCandidatesV2(request: request);
 
 class DjEventInput {
   final DjTrack track;
@@ -101,6 +127,99 @@ class DjPick {
           affinity == other.affinity;
 }
 
+class DjPickV2 {
+  /// Position of the candidate in `DjRankRequestV2::candidates`.
+  final int index;
+  final double score;
+  final double taste;
+  final double coherence;
+  final double continuity;
+  final double prior;
+  final double negative;
+  final double recentPenalty;
+  final double modeBias;
+
+  /// Short reason code: `taste`, `coherence`, `continuity`, `prior` or `explore`.
+  final String reason;
+
+  const DjPickV2({
+    required this.index,
+    required this.score,
+    required this.taste,
+    required this.coherence,
+    required this.continuity,
+    required this.prior,
+    required this.negative,
+    required this.recentPenalty,
+    required this.modeBias,
+    required this.reason,
+  });
+
+  @override
+  int get hashCode =>
+      index.hashCode ^
+      score.hashCode ^
+      taste.hashCode ^
+      coherence.hashCode ^
+      continuity.hashCode ^
+      prior.hashCode ^
+      negative.hashCode ^
+      recentPenalty.hashCode ^
+      modeBias.hashCode ^
+      reason.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DjPickV2 &&
+          runtimeType == other.runtimeType &&
+          index == other.index &&
+          score == other.score &&
+          taste == other.taste &&
+          coherence == other.coherence &&
+          continuity == other.continuity &&
+          prior == other.prior &&
+          negative == other.negative &&
+          recentPenalty == other.recentPenalty &&
+          modeBias == other.modeBias &&
+          reason == other.reason;
+}
+
+class DjPlayEventV2 {
+  final DjTrackInputV2 track;
+  final PlatformInt64 atMs;
+  final bool skip;
+  final double heardSeconds;
+  final double fractionHeard;
+
+  const DjPlayEventV2({
+    required this.track,
+    required this.atMs,
+    required this.skip,
+    required this.heardSeconds,
+    required this.fractionHeard,
+  });
+
+  @override
+  int get hashCode =>
+      track.hashCode ^
+      atMs.hashCode ^
+      skip.hashCode ^
+      heardSeconds.hashCode ^
+      fractionHeard.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DjPlayEventV2 &&
+          runtimeType == other.runtimeType &&
+          track == other.track &&
+          atMs == other.atMs &&
+          skip == other.skip &&
+          heardSeconds == other.heardSeconds &&
+          fractionHeard == other.fractionHeard;
+}
+
 class DjProfile {
   final Float32List vector;
   final List<DjFeature> features;
@@ -152,6 +271,41 @@ class DjRankCandidate {
           keys == other.keys &&
           adjust == other.adjust &&
           coherenceBonus == other.coherenceBonus;
+}
+
+class DjRankCandidateV2 {
+  final DjTrackInputV2 track;
+  final List<String> keys;
+  final double prior;
+  final double coherence;
+  final double modeBias;
+
+  const DjRankCandidateV2({
+    required this.track,
+    required this.keys,
+    required this.prior,
+    required this.coherence,
+    required this.modeBias,
+  });
+
+  @override
+  int get hashCode =>
+      track.hashCode ^
+      keys.hashCode ^
+      prior.hashCode ^
+      coherence.hashCode ^
+      modeBias.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DjRankCandidateV2 &&
+          runtimeType == other.runtimeType &&
+          track == other.track &&
+          keys == other.keys &&
+          prior == other.prior &&
+          coherence == other.coherence &&
+          modeBias == other.modeBias;
 }
 
 class DjRankRequest {
@@ -217,6 +371,225 @@ class DjRankRequest {
           heardShare == other.heardShare;
 }
 
+class DjRankRequestV2 {
+  final List<DjRankCandidateV2> candidates;
+  final DjTasteProfileV2 profile;
+  final DjTokenStatsV2 tokenStats;
+  final int limit;
+  final DjTrackInputV2? current;
+  final List<String> recentKeys;
+  final List<String> blockedKeys;
+  final List<String> dislikedKeys;
+  final List<String> recentArtists;
+  final double coherenceThreshold;
+  final double lambda;
+  final double exploration;
+  final BigInt? seed;
+  final int perArtistCap;
+  final int perGenreCap;
+  final int perDecadeCap;
+  final int capWindow;
+
+  const DjRankRequestV2({
+    required this.candidates,
+    required this.profile,
+    required this.tokenStats,
+    required this.limit,
+    this.current,
+    required this.recentKeys,
+    required this.blockedKeys,
+    required this.dislikedKeys,
+    required this.recentArtists,
+    required this.coherenceThreshold,
+    required this.lambda,
+    required this.exploration,
+    this.seed,
+    required this.perArtistCap,
+    required this.perGenreCap,
+    required this.perDecadeCap,
+    required this.capWindow,
+  });
+
+  @override
+  int get hashCode =>
+      candidates.hashCode ^
+      profile.hashCode ^
+      tokenStats.hashCode ^
+      limit.hashCode ^
+      current.hashCode ^
+      recentKeys.hashCode ^
+      blockedKeys.hashCode ^
+      dislikedKeys.hashCode ^
+      recentArtists.hashCode ^
+      coherenceThreshold.hashCode ^
+      lambda.hashCode ^
+      exploration.hashCode ^
+      seed.hashCode ^
+      perArtistCap.hashCode ^
+      perGenreCap.hashCode ^
+      perDecadeCap.hashCode ^
+      capWindow.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DjRankRequestV2 &&
+          runtimeType == other.runtimeType &&
+          candidates == other.candidates &&
+          profile == other.profile &&
+          tokenStats == other.tokenStats &&
+          limit == other.limit &&
+          current == other.current &&
+          recentKeys == other.recentKeys &&
+          blockedKeys == other.blockedKeys &&
+          dislikedKeys == other.dislikedKeys &&
+          recentArtists == other.recentArtists &&
+          coherenceThreshold == other.coherenceThreshold &&
+          lambda == other.lambda &&
+          exploration == other.exploration &&
+          seed == other.seed &&
+          perArtistCap == other.perArtistCap &&
+          perGenreCap == other.perGenreCap &&
+          perDecadeCap == other.perDecadeCap &&
+          capWindow == other.capWindow;
+}
+
+class DjRankResultV2 {
+  final List<DjPickV2> picks;
+  final bool needsMore;
+
+  const DjRankResultV2({required this.picks, required this.needsMore});
+
+  @override
+  int get hashCode => picks.hashCode ^ needsMore.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DjRankResultV2 &&
+          runtimeType == other.runtimeType &&
+          picks == other.picks &&
+          needsMore == other.needsMore;
+}
+
+class DjTasteProfileV2 {
+  final Float32List positive;
+  final Float32List negative;
+  final Float32List vector;
+  final List<String> vetoedArtists;
+  final double positiveMass;
+  final double negativeMass;
+
+  const DjTasteProfileV2({
+    required this.positive,
+    required this.negative,
+    required this.vector,
+    required this.vetoedArtists,
+    required this.positiveMass,
+    required this.negativeMass,
+  });
+
+  @override
+  int get hashCode =>
+      positive.hashCode ^
+      negative.hashCode ^
+      vector.hashCode ^
+      vetoedArtists.hashCode ^
+      positiveMass.hashCode ^
+      negativeMass.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DjTasteProfileV2 &&
+          runtimeType == other.runtimeType &&
+          positive == other.positive &&
+          negative == other.negative &&
+          vector == other.vector &&
+          vetoedArtists == other.vetoedArtists &&
+          positiveMass == other.positiveMass &&
+          negativeMass == other.negativeMass;
+}
+
+class DjTasteSignalsV2 {
+  final List<DjTrackInputV2> favorites;
+  final List<DjTrackInputV2> playlistTracks;
+  final List<DjTrackInputV2> history;
+  final List<DjPlayEventV2> plays;
+  final List<DjTrackInputV2> disliked;
+  final List<String> vetoedArtists;
+  final PlatformInt64 nowMs;
+
+  const DjTasteSignalsV2({
+    required this.favorites,
+    required this.playlistTracks,
+    required this.history,
+    required this.plays,
+    required this.disliked,
+    required this.vetoedArtists,
+    required this.nowMs,
+  });
+
+  @override
+  int get hashCode =>
+      favorites.hashCode ^
+      playlistTracks.hashCode ^
+      history.hashCode ^
+      plays.hashCode ^
+      disliked.hashCode ^
+      vetoedArtists.hashCode ^
+      nowMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DjTasteSignalsV2 &&
+          runtimeType == other.runtimeType &&
+          favorites == other.favorites &&
+          playlistTracks == other.playlistTracks &&
+          history == other.history &&
+          plays == other.plays &&
+          disliked == other.disliked &&
+          vetoedArtists == other.vetoedArtists &&
+          nowMs == other.nowMs;
+}
+
+class DjTokenCount {
+  final String token;
+  final BigInt count;
+
+  const DjTokenCount({required this.token, required this.count});
+
+  @override
+  int get hashCode => token.hashCode ^ count.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DjTokenCount &&
+          runtimeType == other.runtimeType &&
+          token == other.token &&
+          count == other.count;
+}
+
+class DjTokenStatsV2 {
+  final BigInt documentCount;
+  final List<DjTokenCount> df;
+
+  const DjTokenStatsV2({required this.documentCount, required this.df});
+
+  @override
+  int get hashCode => documentCount.hashCode ^ df.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DjTokenStatsV2 &&
+          runtimeType == other.runtimeType &&
+          documentCount == other.documentCount &&
+          df == other.df;
+}
+
 class DjTrack {
   final String artist;
   final String title;
@@ -243,4 +616,25 @@ class DjTrack {
           title == other.title &&
           album == other.album &&
           genres == other.genres;
+}
+
+/// A v2 track: v1 metadata plus tags and release decade.
+class DjTrackInputV2 {
+  final DjTrack track;
+  final List<String> tags;
+  final int? decade;
+
+  const DjTrackInputV2({required this.track, required this.tags, this.decade});
+
+  @override
+  int get hashCode => track.hashCode ^ tags.hashCode ^ decade.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DjTrackInputV2 &&
+          runtimeType == other.runtimeType &&
+          track == other.track &&
+          tags == other.tags &&
+          decade == other.decade;
 }

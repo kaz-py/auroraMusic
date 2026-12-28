@@ -21,6 +21,8 @@ Aurora is a Flutter/Dart music player for Windows and Android. Shared models and
 
 Use standard Dart formatting with two-space indentation. Name files `snake_case.dart`, classes `PascalCase`, and members `lowerCamelCase`. Keep platform operations outside widgets and represent asynchronous loading, failure, and cancellation explicitly. Follow `analysis_options.yaml`; avoid speculative abstractions and new packages when existing tools cover the requirement.
 
+**Strict rules:** no source file over 800 lines (generated code excepted), modular code that is easy to change, and all code in English. The full rules are in `CLAUDE.md`, section «Reglas de código (estrictas)».
+
 ## Testing Guidelines
 
 Use `flutter_test`; name files `*_test.dart`. Test queue transitions, persistence, extraction validation, cancellation, and recovery from failures. Widget tests should cover narrow layouts and enlarged text. Hardware playback, Bluetooth controls, background audio, and native packaging require device checks in addition to automated tests. Document untested hardware rather than claiming universal compatibility.

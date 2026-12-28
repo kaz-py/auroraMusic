@@ -1,0 +1,64 @@
+# Aurora Music cloud backend. Replace every placeholder before deploying.
+# No real account ids, database ids or secrets belong in this file.
+
+name = "aurora-cloud"
+main = "src/index.ts"
+compatibility_date = "2026-08-01"
+workers_dev = true
+
+[vars]
+# Discord API origin used once per sign-in to read /oauth2/@me.
+DISCORD_API_BASE = "https://discord.com/api"
+# Discord Application ID. Sign-in rejects tokens minted for another app.
+# Replace before deploying; an empty value fails closed with 500.
+DISCORD_CLIENT_ID = "000000000000000000"
+# SESSION_SIGNING_KEY is a secret (at least 32 bytes), not a var:
+#   npx wrangler secret put SESSION_SIGNING_KEY
+
+[[d1_databases]]
+binding = "DB"
+database_name = "aurora"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[[durable_objects.bindings]]
+name = "JAM_ROOM"
+class_name = "JamRoom"
+
+# SQLite-backed Durable Objects are available on the Workers Free plan.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["JamRoom"]
+
+# Rate Limiting bindings. Periods must be 10 or 60 seconds; the stricter daily
+# budgets (200 messages, 300 sync POSTs, 20 rooms) live in D1 (usage_daily).
+[[ratelimits]]
+name = "RATE_GENERAL"
+namespace_id = "1001"
+  [ratelimits.simple]
+  limit = 60
+  period = 60
+
+[[ratelimits]]
+name = "RATE_WRITE"
+namespace_id = "1002"
+  [ratelimits.simple]
+  limit = 10
+  period = 60
+
+[[ratelimits]]
+name = "RATE_ROOMS"
+namespace_id = "1003"
+  [ratelimits.simple]
+  limit = 5
+  period = 60
+
+[[ratelimits]]
+name = "RATE_UNAUTH"
+namespace_id = "1004"
+  [ratelimits.simple]
+  limit = 20
+  period = 60
+
+[triggers]
+crons = ["0 4 * * *"]

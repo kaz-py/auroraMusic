@@ -1,6 +1,6 @@
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/core/source_backend.dart';
-import 'package:aurora_music/metadata/youtube_match.dart';
+import 'package:aurora_music/features/sources/application/youtube_match.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Track sp(String title, String artist, int secs, {String? album}) => Track(
@@ -97,6 +97,32 @@ void main() {
     final inTitle = yt('gggggggggg2', 'Radiohead - Creep', 'Canal X', 238);
     expect(scoreYoutubeMatch(s, topic), greaterThan(0.9));
     expect(scoreYoutubeMatch(s, inTitle), greaterThan(0.62));
+  });
+
+  test('kana, romanized titles and the correct recording agree', () {
+    final song = sp('Usseewa', 'Ado', 167);
+    for (final title in ['うっせぇわ', 'ウッセェワ', '【Ado】うっせぇわ']) {
+      expect(
+        scoreYoutubeMatch(song, yt('aaaaaaaaaa1', title, 'Ado', 167)),
+        greaterThan(0.62),
+      );
+    }
+    for (final title in ['ギラギラ', 'うっせぇわ (cover)', 'うっせぇわ 歌ってみた']) {
+      expect(
+        scoreYoutubeMatch(song, yt('aaaaaaaaaa2', title, 'Ado', 167)),
+        lessThan(0.62),
+      );
+    }
+    expect(
+      scoreYoutubeMatch(
+        song,
+        yt('aaaaaaaaaa3', 'うっせぇわ', 'Another artist', 167),
+      ),
+      lessThan(0.62),
+    );
+    expect(titleSimilarity('うっせぇわ', 'ギラギラ'), 0);
+    expect(titleSimilarity('花火', '夜空'), 0);
+    expect(titleSimilarity('灯火', '灯火'), 1);
   });
 
   group('YoutubeMatcher', () {

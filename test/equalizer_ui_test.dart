@@ -1,10 +1,10 @@
-import 'package:aurora_music/app_controller.dart';
+import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/jam/jam_controller.dart';
-import 'package:aurora_music/jam/jam_models.dart';
-import 'package:aurora_music/shortcuts/shortcut_service.dart';
-import 'package:aurora_music/ui/studio/equalizer_panel.dart';
-import 'package:aurora_music/ui/studio/studio_transport.dart';
+import 'package:aurora_music/features/jam/application/jam_controller.dart';
+import 'package:aurora_music/features/jam/application/jam_models.dart';
+import 'package:aurora_music/features/shortcuts/application/shortcut_service.dart';
+import 'package:aurora_music/features/studio/presentation/equalizer_panel.dart';
+import 'package:aurora_music/features/studio/presentation/studio_transport.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

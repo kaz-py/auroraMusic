@@ -21,6 +21,7 @@ aurora_sources = { path = "crates/aurora_sources" }
 [target.'cfg(not(target_os = "android"))'.dependencies]
 aurora_playback = { path = "crates/aurora_playback" }
 aurora_voice = { path = "crates/aurora_voice" }
+aurora_mixer = { path = "crates/aurora_mixer" }
 
 # El paquete raíz (el puente) también es la raíz del workspace: Cargokit
 # compila `rust/` por nombre de paquete, así que no puede ser un manifiesto virtual.
@@ -30,6 +31,7 @@ members = [
   "crates/aurora_ai_dj",
   "crates/aurora_audio",
   "crates/aurora_cache",
+  "crates/aurora_mixer",
   "crates/aurora_playback",
   "crates/aurora_sources",
   "crates/aurora_voice",

@@ -5,6 +5,7 @@
 list(APPEND FLUTTER_PLUGIN_LIST
   audio_service_win
   flutter_secure_storage_windows
+  flutter_webrtc
   url_launcher_windows
 )
 

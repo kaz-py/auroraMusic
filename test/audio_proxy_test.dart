@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:aurora_music/sources/stream/audio_proxy.dart';
-import 'package:aurora_music/sources/stream/resolved_stream.dart';
+import 'package:aurora_music/features/playback/data/audio_proxy.dart';
+import 'package:aurora_music/features/playback/domain/resolved_stream.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Upstream stand-in with Range support, request log and failure toggles.

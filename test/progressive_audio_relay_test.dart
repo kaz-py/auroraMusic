@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:aurora_music/sources/progressive_audio_relay.dart';
+import 'package:aurora_music/features/playback/data/progressive_audio_relay.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -1,12 +1,12 @@
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/core/source_backend.dart';
-import 'package:aurora_music/follow/follow_models.dart';
-import 'package:aurora_music/follow/follow_repository.dart';
-import 'package:aurora_music/follow/follow_service.dart';
-import 'package:aurora_music/library/library_database.dart';
-import 'package:aurora_music/ui/artists_page.dart';
-import 'package:aurora_music/ui/follow_widgets.dart';
-import 'package:aurora_music/ui/vinyl_player.dart';
+import 'package:aurora_music/features/library/domain/follow_models.dart';
+import 'package:aurora_music/features/library/data/follow_repository.dart';
+import 'package:aurora_music/features/library/application/follow_service.dart';
+import 'package:aurora_music/features/library/data/library_database.dart';
+import 'package:aurora_music/features/library/presentation/artists_page.dart';
+import 'package:aurora_music/shared/widgets/follow_widgets.dart';
+import 'package:aurora_music/features/playback/presentation/vinyl_player.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -15,6 +15,9 @@ import 'support/fakes.dart';
 const _sizes = [Size(320, 700), Size(500, 800), Size(1400, 900)];
 
 void main() {
+  // Fixed clock: the fixture dates are relative to it, so the 60-day news
+  // retention window never expires as real time passes.
+  final now = DateTime(2026, 10, 20, 12);
   late LibraryDatabase db;
   late FollowService service;
   late List<SearchEntry> hits;
@@ -32,6 +35,7 @@ void main() {
       repository: FollowRepository(db),
       fetchArtist: (_) async => const ArtistPage(),
       findArtist: (_) async => hits,
+      now: () => now,
     );
   });
   tearDown(() async {
@@ -145,7 +149,7 @@ void main() {
             artistName: 'Ana Núñez',
             title: 'Un título de sencillo bastante largo para probar',
             subtitle: 'Sencillo • Ana Núñez • 2026',
-            detectedAt: DateTime(2026, 10),
+            detectedAt: now.subtract(const Duration(days: 2)),
           ),
         ]);
         await service.load();

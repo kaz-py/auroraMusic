@@ -37,21 +37,6 @@ pub struct Transcriber {
     threads: i32,
 }
 
-/// El código de ggml está compilado con AVX2/FMA/F16C: en una CPU sin ellos
-/// fallaría con una instrucción ilegal y cerraría la aplicación.
-pub fn cpu_supported() -> bool {
-    #[cfg(target_arch = "x86_64")]
-    {
-        is_x86_feature_detected!("avx2")
-            && is_x86_feature_detected!("fma")
-            && is_x86_feature_detected!("f16c")
-    }
-    #[cfg(not(target_arch = "x86_64"))]
-    {
-        true
-    }
-}
-
 fn model_error(message: impl Into<String>) -> VoiceError {
     VoiceError::Model(message.into())
 }
@@ -77,11 +62,6 @@ impl Transcriber {
     /// `dtw`: marcas de tiempo precisas por palabra (para alinear letras); cuesta
     /// unos MB y algo de CPU, así que los comandos no las piden.
     pub fn load(model: &Path, threads: i32, dtw: bool) -> Result<Self, VoiceError> {
-        if !cpu_supported() {
-            return Err(VoiceError::Library(
-                "Este procesador no admite AVX2, que necesita el reconocimiento de voz.".into(),
-            ));
-        }
         if !model.is_file() {
             return Err(model_error(format!(
                 "No está el modelo de voz en {}. Vuelve a descargarlo desde Ajustes.",

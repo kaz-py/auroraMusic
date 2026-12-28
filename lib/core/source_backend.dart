@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'models.dart';
+import 'package:aurora_music/core/models.dart';
 
 enum SearchKind { songs, albums, artists, videos }
 
@@ -29,6 +29,12 @@ class SearchPage {
   final List<Track> tracks;
   final List<SearchEntry> entries;
   final String? continuation;
+}
+
+/// Optional capability of a [SourceBackend] that knows what it is streaming.
+abstract interface class StreamSignalSource {
+  /// MIME type of the audio stream loaded for [track]; `null` if unknown.
+  String? streamMimeType(Track track);
 }
 
 abstract class SourceBackend {

@@ -1,11 +1,11 @@
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/rendering.dart' show RendererBinding;
 import 'package:aurora_music/core/models.dart';
-import 'package:aurora_music/theme/atelier_theme.dart';
-import 'package:aurora_music/ui/mini_player/cover_tone.dart' show coverContrast;
-import 'package:aurora_music/ui/mini_player/atelier_mini_player.dart';
-import 'package:aurora_music/ui/mini_player/mini_player_host.dart';
-import 'package:aurora_music/ui/studio/studio_symbols.dart';
+import 'package:aurora_music/shared/theme/atelier_theme.dart';
+import 'package:aurora_music/shared/widgets/cover_tone.dart' show coverContrast;
+import 'package:aurora_music/features/playback/presentation/themes/atelier/atelier_mini_player.dart';
+import 'package:aurora_music/features/playback/presentation/mini_player/mini_player_host.dart';
+import 'package:aurora_music/shared/widgets/studio_symbols.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -207,7 +207,7 @@ void main() {
       for (final wide in const [false, true]) {
         await mount(tester, wide: wide, width: wide ? 900 : 360);
         final buttons = find.byType(IconButton).evaluate().toList();
-        expect(buttons.length, wide ? 5 : 3);
+        expect(find.byTooltip('Descarga no disponible'), findsOneWidget);
         for (final b in buttons) {
           final size = tester.getSize(find.byWidget(b.widget));
           expect(size.width, greaterThanOrEqualTo(44));

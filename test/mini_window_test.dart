@@ -1,9 +1,9 @@
 import 'dart:io';
 
-import 'package:aurora_music/app_controller.dart';
+import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/main.dart';
-import 'package:aurora_music/ui/mini_window.dart';
+import 'package:aurora_music/features/playback/presentation/mini_window.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -89,11 +89,22 @@ void main() {
         'Anterior',
         'Siguiente',
         'Salir del mini reproductor',
+        'Descarga no disponible',
       ]) {
         expect(find.byTooltip(tip), findsOneWidget, reason: tip);
       }
       expect(find.byType(Slider), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the compact window routes artist taps to the shell', (
+      tester,
+    ) async {
+      final c = await mount(tester);
+      final opened = <String>[];
+      c.artistNavigator = (name) async => opened.add(name);
+      await tester.tap(find.text(_songs.first.artist));
+      expect(opened, [_songs.first.artist]);
     });
 
     testWidgets('play y salir llaman a sus acciones', (tester) async {

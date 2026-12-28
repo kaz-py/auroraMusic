@@ -17,6 +17,8 @@ pub struct PlaylistRow {
     pub id: String,
     pub name: String,
     pub tracks_json: String,
+    pub description: Option<String>,
+    pub origin: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -90,13 +92,39 @@ fn f32s(bytes: &[u8]) -> Vec<f32> {
 }
 
 /// Marca de sincronización, en la misma transacción que el cambio local.
-fn mark(conn: &Connection, kind: &str, key: &str, deleted: bool) -> Result<()> {
+pub(crate) fn mark(conn: &Connection, kind: &str, key: &str, deleted: bool) -> Result<()> {
     conn.execute(
         "INSERT INTO sync_meta VALUES (?,?,?,?,1) ON CONFLICT(kind,key) DO UPDATE SET \
          updated_at=excluded.updated_at, deleted=excluded.deleted, dirty=1",
         params![kind, key, now_ms(), deleted as i64],
     )?;
     Ok(())
+}
+
+/// Maps `id, name, tracks, description, origin`.
+fn playlist_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<PlaylistRow> {
+    Ok(PlaylistRow {
+        id: row.get(0)?,
+        name: row.get(1)?,
+        tracks_json: row.get(2)?,
+        description: row.get(3)?,
+        origin: row.get(4)?,
+    })
+}
+
+fn upsert_playlist(conn: &Connection, playlist: &PlaylistRow) -> rusqlite::Result<usize> {
+    conn.execute(
+        "INSERT INTO playlists (id,name,tracks,description,origin) VALUES (?,?,?,?,?) \
+         ON CONFLICT(id) DO UPDATE SET name=excluded.name,tracks=excluded.tracks,\
+         description=excluded.description,origin=excluded.origin",
+        params![
+            playlist.id,
+            playlist.name,
+            playlist.tracks_json,
+            playlist.description,
+            playlist.origin
+        ],
+    )
 }
 
 impl Library {
@@ -120,7 +148,7 @@ impl Library {
         Ok(Self(Mutex::new(conn)))
     }
 
-    fn conn(&self) -> Result<MutexGuard<'_, Connection>> {
+    pub(crate) fn conn(&self) -> Result<MutexGuard<'_, Connection>> {
         Ok(self.0.lock()?)
     }
 
@@ -160,7 +188,7 @@ impl Library {
 
     pub fn read_favorites(&self) -> Result<Vec<String>> {
         let conn = self.conn()?;
-        let mut stmt = conn.prepare_cached("SELECT track_id FROM favorites")?;
+        let mut stmt = conn.prepare_cached("SELECT track_id FROM favorites ORDER BY rowid")?;
         let rows = stmt.query_map([], |row| row.get(0))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
@@ -184,15 +212,10 @@ impl Library {
 
     pub fn read_playlists(&self) -> Result<Vec<PlaylistRow>> {
         let conn = self.conn()?;
-        let mut stmt =
-            conn.prepare_cached("SELECT id, name, tracks FROM playlists ORDER BY rowid")?;
-        let rows = stmt.query_map([], |row| {
-            Ok(PlaylistRow {
-                id: row.get(0)?,
-                name: row.get(1)?,
-                tracks_json: row.get(2)?,
-            })
-        })?;
+        let mut stmt = conn.prepare_cached(
+            "SELECT id, name, tracks, description, origin FROM playlists ORDER BY rowid",
+        )?;
+        let rows = stmt.query_map([], playlist_from_row)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
@@ -200,35 +223,19 @@ impl Library {
         Ok(self
             .conn()?
             .query_row(
-                "SELECT id, name, tracks FROM playlists WHERE id=?",
+                "SELECT id, name, tracks, description, origin FROM playlists WHERE id=?",
                 [id],
-                |row| {
-                    Ok(PlaylistRow {
-                        id: row.get(0)?,
-                        name: row.get(1)?,
-                        tracks_json: row.get(2)?,
-                    })
-                },
+                playlist_from_row,
             )
             .optional()?)
     }
 
-    pub fn save_playlist(
-        &self,
-        id: &str,
-        name: &str,
-        tracks_json: &str,
-        mark_change: bool,
-    ) -> Result<()> {
+    pub fn save_playlist(&self, playlist: &PlaylistRow, mark_change: bool) -> Result<()> {
         let mut conn = self.conn()?;
         let tx = conn.transaction()?;
-        tx.execute(
-            "INSERT INTO playlists (id,name,tracks) VALUES (?,?,?) ON CONFLICT(id) \
-             DO UPDATE SET name=excluded.name,tracks=excluded.tracks",
-            params![id, name, tracks_json],
-        )?;
+        upsert_playlist(&tx, playlist)?;
         if mark_change {
-            mark(&tx, "playlists", id, false)?;
+            mark(&tx, "playlists", &playlist.id, false)?;
         }
         tx.commit()?;
         Ok(())
@@ -261,11 +268,7 @@ impl Library {
             )?;
         }
         for playlist in playlists {
-            tx.execute(
-                "INSERT INTO playlists (id,name,tracks) VALUES (?,?,?) ON CONFLICT(id) \
-                 DO UPDATE SET name=excluded.name,tracks=excluded.tracks",
-                params![playlist.id, playlist.name, playlist.tracks_json],
-            )?;
+            upsert_playlist(&tx, playlist)?;
             mark(&tx, "playlists", &playlist.id, false)?;
         }
         tx.commit()?;
@@ -283,11 +286,7 @@ impl Library {
     ) -> Result<()> {
         let mut conn = self.conn()?;
         let tx = conn.transaction()?;
-        tx.execute(
-            "INSERT INTO history VALUES (?,?) ON CONFLICT(track_id) DO UPDATE SET \
-             played_at=excluded.played_at",
-            params![id, played_at_ms.unwrap_or_else(now_ms)],
-        )?;
+        crate::listens::upsert_history(&tx, id, played_at_ms.unwrap_or_else(now_ms))?;
         if mark_change {
             mark(&tx, "history", id, false)?;
         }

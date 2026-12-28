@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.6.0+30
+version: 1.6.1+31
 
 environment:
   sdk: ^3.10.7
@@ -40,6 +40,7 @@ dependencies:
   ffi: ^2.2.0
   file_picker: ^13.1.0
   audio_service: ^0.18.19
+  dbus: 0.8.0
   audio_session: ^0.2.4
   audio_service_win: ^0.0.3
   shared_preferences: ^2.5.5
@@ -48,8 +49,7 @@ dependencies:
   zxing2: 0.2.4
   mobile_scanner: 7.4.2
   url_launcher: 6.3.2
-  # JAM remota: cliente puro Dart (sin plugins nativos ni deep links propios).
-  supabase: 2.16.5
+  # Cloud account: tokens in the platform keystore; WebRTC for online Jam.
   flutter_secure_storage: ^11.2.0
   # Motor Rust (rust/) expuesto con flutter_rust_bridge; la versión debe
   # coincidir con flutter_rust_bridge_codegen y con rust/Cargo.toml.
@@ -57,6 +57,7 @@ dependencies:
   rust_lib_aurora_music:
     path: rust_builder
   flutter_local_notifications: ^22.3.3
+  flutter_webrtc: ^1.7.0
 
 dev_dependencies:
   integration_test:
@@ -95,6 +96,8 @@ flutter:
 
   assets:
     - assets/design_idea/
+    - assets/theme_art/atelier.png
+    - assets/theme_art/brasa.png
     - assets/fonts/material_symbols_outlined/LICENSE
     - third_party/nuclear_spotify/LICENSE
     - third_party/nuclear_spotify/NOTICE
