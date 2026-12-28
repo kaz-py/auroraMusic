@@ -452,7 +452,7 @@ class _CollectionState extends State<_Collection> {
           if (!mounted) return;
           if (liked) {
             _liked.add(item.uri);
-            if (fm != null && fm.connected) {
+            if (fm != null) {
               offerFmTrackerSave(
                 context,
                 fm,
@@ -493,7 +493,7 @@ class _CollectionState extends State<_Collection> {
           await api.changePlaylist(list.uri, item.uri, add: true);
           if (!mounted) return;
           final message = 'Añadida a ${list.name}';
-          if (fm != null && fm.connected) {
+          if (fm != null) {
             offerFmTrackerSave(context, fm, item.track!, message);
           } else {
             _notify(context, message);
@@ -584,7 +584,7 @@ class _CollectionState extends State<_Collection> {
                         value: _Action.add,
                         child: Text('Añadir a playlist'),
                       ),
-                    if (track && widget.fmtracker?.connected == true)
+                    if (track && widget.fmtracker != null)
                       const PopupMenuItem(
                         value: _Action.fmtracker,
                         child: Text('Guardar en FMTracker'),

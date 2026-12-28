@@ -160,7 +160,6 @@ void main() {
           ),
         );
         await tracker.init();
-        await tracker.connect('player');
         final c = await mount(tester, http, enabled: spotify, tracker: tracker);
         const track = Track(
           id: 'yt:abcdefghijk',
@@ -173,13 +172,41 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(find.byTooltip('Añadir a Me gusta'));
         } else {
-          await tester.runAsync(() => c.toggleFavorite(track));
+          showSongCard(
+            tester.element(find.byType(ShellNav)),
+            c,
+            track,
+            const Offset(24, 64),
+          );
+          await tester.pumpAndSettle();
+          expect(find.text('FMTracker'), findsOneWidget);
+          await tester.runAsync(
+            () => tester.tap(find.text('Añadir a favoritos')),
+          );
         }
         await tester.pumpAndSettle();
         expect(requests, isEmpty);
         expect(tracker.enabled, isFalse);
+        expect(tracker.connected, isFalse);
+        await _capture(tester, spotify ? 'spotify-offer' : 'youtube-offer');
         await tester.tap(find.widgetWithText(SnackBarAction, 'FMTracker'));
         await tester.pumpAndSettle();
+        expect(find.text('Conectar FMTracker'), findsOneWidget);
+        expect(requests, isEmpty);
+        final token = find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        );
+        await tester.enterText(token, 'player');
+        final connect = find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Conectar'),
+        );
+        await tester.ensureVisible(connect);
+        await tester.tap(connect);
+        await tester.pumpAndSettle();
+        expect(tracker.connected, isTrue);
+        expect(tracker.enabled, isFalse);
         expect(requests.single.uri.queryParameters, {
           'artist': 'Offline artist',
           'title': 'Offline song',

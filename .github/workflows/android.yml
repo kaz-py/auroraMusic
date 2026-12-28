@@ -215,7 +215,13 @@ jobs:
         run: flutter test
 
       - name: Build development APK without release secrets
-        run: flutter build apk --debug --target-platform android-arm64
+        env:
+          AURORA_CLOUD_URL: ${{ github.event_name == 'workflow_dispatch' && secrets.AURORA_CLOUD_URL || '' }}
+          AURORA_DISCORD_CLIENT_ID: ${{ github.event_name == 'workflow_dispatch' && secrets.AURORA_DISCORD_CLIENT_ID || '' }}
+        run: >-
+          flutter build apk --debug --target-platform android-arm64
+          "--dart-define=AURORA_CLOUD_URL=$env:AURORA_CLOUD_URL"
+          "--dart-define=AURORA_DISCORD_CLIENT_ID=$env:AURORA_DISCORD_CLIENT_ID"
 
       - name: Upload development APK
         uses: actions/upload-artifact@v4

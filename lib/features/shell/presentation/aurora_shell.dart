@@ -178,7 +178,7 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
     )..start();
     _syncOwner = app;
     app.onTrackSaved = (track, playlist) {
-      if (app.fmtracker case final fm? when mounted && fm.connected) {
+      if (app.fmtracker case final fm? when mounted) {
         offerFmTrackerSave(
           context,
           fm,

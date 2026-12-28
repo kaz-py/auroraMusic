@@ -217,7 +217,10 @@ Clic central (en las barras que lo admiten): reproducir o pausar.
   `AURORA_MULTI_INSTANCE=1` se puede abrir otra (útil para pruebas).
   `flutter run -d linux` en modo debug usa un identificador y un perfil
   distintos de la versión instalada. Si ya hay una instancia debug activa,
-  detén esa sesión antes de volver a lanzarla.
+  detén esa sesión antes de volver a lanzarla. Para probar los servicios
+  en línea de Aurora, usa `bash scripts/linux/run_debug.sh` desde la raíz:
+  solo pasa `AURORA_CLOUD_URL` y `AURORA_DISCORD_CLIENT_ID` del `.env` local
+  a Flutter. Conecta FMTracker también en el perfil de debug.
 - Con la ventana oculta la app no dibuja nada: en pausa no gasta CPU y sonando solo
   gasta lo del audio.
 

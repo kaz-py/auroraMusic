@@ -46,7 +46,7 @@ Detalles y límites: [docs/youtube_music_audio_engine.md](docs/youtube_music_aud
 - **FMTracker**: cada usuario conecta su cuenta para registrar lo que escucha (scrobbling), ver sus estadísticas en Perfil y alimentar el DJ. En Ajustes → Cuenta → FMTracker, pega un token de reproductor y activa el envío. El token se guarda en el almacén seguro del sistema. Para recomendaciones y perfiles privados, elige «Usar OAuth con código», introduce el ID público de una [aplicación de FMTracker](https://github.com/fmtracker/femme#readme) registrada sin URI de redirección y autoriza el código en el navegador.
 - **Discord y Duvet**: muestran «Escuchando Aurora Music» con canción, artista, tiempo y portada (Windows y Linux); en una Jam indica que escuchas en grupo.
 
-Con FMTracker conectado, tanto en YouTube Music como en Spotify, elige **FMTracker** en el menú de una canción o en el aviso al guardarla en favoritos o en una lista. Puedes añadirla a **Me gusta** o elegir una playlist de FMTracker. Solo se envía si lo pides. Para editar playlists se necesita una [sesión temporal de FMTracker](docs/spotify_metadata.md#fmtracker).
+En YouTube Music y Spotify, elige **FMTracker** en el menú de una canción o en el aviso al guardarla en favoritos o en una lista. Si aún no tienes sesión, puedes conectar la cuenta ahí mismo. Después, elige **Me gusta** o una playlist de FMTracker. Solo se envía si lo pides. Para editar playlists se necesita una [sesión temporal de FMTracker](docs/spotify_metadata.md#fmtracker).
 
 En la tarjeta de una canción o en su menú, **Descargar audio** guarda ese tema para escucharlo sin conexión. Las listas recibidas de amigos conservan la fuente de audio, no los archivos del remitente.
 
@@ -131,6 +131,8 @@ flutter devices
 flutter run -d <device-id> --no-pub
 ```
 
+Los comandos anteriores funcionan sin cuenta. Para probar cuenta, amigos y Jam por Internet en **debug**, configura `AURORA_CLOUD_URL` y `AURORA_DISCORD_CLIENT_ID` en el `.env` local según [la guía del servidor](docs/cloud.md). En Linux ejecuta `bash scripts/linux/run_debug.sh`. En Windows ejecuta `./scripts/make_dart_defines.ps1` y añade `--dart-define-from-file=dart_defines.json` a `flutter run` o `flutter build apk --debug`. Reinicia la compilación tras cambiar los valores: la recarga en caliente no los actualiza. FMTracker se conecta por separado.
+
 Si Windows impide crear los enlaces de plugins, ejecuta `./scripts/prepare_windows_plugins.ps1` después de `flutter pub get`. El script crea junctions dentro del proyecto, sin cambiar opciones del sistema.
 
 ### Linux
@@ -163,7 +165,7 @@ Las canciones de YouTube las reproduce el sitio oficial dentro de Aurora: no hay
 
 1. Obtén el JSON de playlists con la [descarga de tus datos de Spotify](https://support.spotify.com/article/understanding-your-data/) o un CSV de canciones. Aurora admite columnas como `Track Name`, `Artist Name(s)`, `Album Name` y `Track URI`; si el CSV no tiene `PlaylistName`, usa el nombre del archivo.
 2. Abre **Biblioteca → Importar de Spotify → Elegir archivo**, revisa las listas y pulsa **Importar**. Cancelar la vista previa no cambia la biblioteca.
-3. Abre la lista y toca una canción pendiente para elegir su versión de YouTube. **Guardar** la vincula sin reproducir; **Guardar y reproducir** inicia el audio elegido.
+3. Aurora busca la versión de YouTube Music. Al reproducir una canción pendiente de la cola o pedir su descarga, vuelve a buscar aunque un intento anterior haya fallado. Si no hay una coincidencia fiable, elige la versión en la biblioteca. **Guardar** la vincula sin reproducir; **Guardar y reproducir** inicia el audio elegido.
 
 Todo el archivo se procesa localmente, sin claves de API ni pagos. Se conservan los nombres, artistas, álbumes, referencias Spotify, orden y repeticiones. No se transfieren audio descargado de Spotify, credenciales ni estadísticas de escucha. El límite por archivo es 20 MB y 20 000 canciones; podcasts y archivos locales de Spotify se omiten con un aviso.
 
@@ -208,7 +210,7 @@ Las claves y contraseñas están excluidas de Git. Para emuladores x64 usa
 
 GitHub Actions recibe los cuatro secretos Android mediante el contexto seguro,
 restaura la keystore en un directorio temporal protegido y la elimina al terminar.
-PR y ejecuciones manuales debug no necesitan secretos de release. Consulta
+El APK debug de una ejecución manual recibe la configuración de cuenta de Aurora. El APK de un PR no la recibe. Ninguno necesita las claves de firma de release. Consulta
 [firma y CI](docs/ci_signing.md) para nombres y configuración; no compartas claves
 ni contraseñas en el chat. El ZIP Windows no tiene firma Authenticode.
 

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:aurora_music/core/models.dart';
 import 'package:aurora_music/features/fmtracker/application/fmtracker_service.dart';
 import 'package:aurora_music/features/fmtracker/data/fmtracker_client.dart';
+import 'package:aurora_music/features/fmtracker/presentation/fmtracker_settings_panel.dart';
 import 'package:aurora_music/shared/widgets/undo_snackbar.dart';
 
 void offerFmTrackerSave(
@@ -34,7 +35,26 @@ Future<void> showFmTrackerSave(
   final messenger = ScaffoldMessenger.maybeOf(context);
   final result = await showDialog<String>(
     context: context,
-    builder: (_) => _SaveDialog(service, track),
+    builder: (_) => ListenableBuilder(
+      listenable: service,
+      builder: (context, _) {
+        if (service.connected) return _SaveDialog(service, track);
+        return AlertDialog(
+          scrollable: true,
+          title: const Text('Conectar FMTracker'),
+          content: SizedBox(
+            width: 400,
+            child: FmTrackerSettingsPanel(service: service),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar'),
+            ),
+          ],
+        );
+      },
+    ),
   );
   if (result != null && messenger != null && messenger.mounted) {
     showUndoSnackBar(messenger, Text(result));

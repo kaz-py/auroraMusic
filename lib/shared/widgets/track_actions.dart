@@ -257,7 +257,7 @@ class TrackActions {
           run: () => app.downloadTrack(track),
           disabledReason: downloading ? 'La descarga ya está en curso.' : null,
         ),
-      if (app.fmtracker case final fm? when fm.connected)
+      if (app.fmtracker case final fm?)
         (
           label: 'FMTracker',
           icon: Icons.library_add_outlined,

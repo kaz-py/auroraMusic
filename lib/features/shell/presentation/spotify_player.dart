@@ -243,7 +243,7 @@ class SpotifyPlayerState extends State<SpotifyPlayer> {
                 ),
                 if (item?.track case final track?
                     when state?.privateSession != true &&
-                        widget.fmtracker?.connected == true)
+                        widget.fmtracker != null)
                   IconButton(
                     tooltip: 'Guardar en FMTracker',
                     icon: const Icon(Icons.library_add_outlined),
