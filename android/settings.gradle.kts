@@ -24,3 +24,21 @@ plugins {
 }
 
 include(":app")
+
+gradle.beforeProject {
+    if (path == ":app" && rootProject.file("../.env").isFile) {
+        val sdk = java.util.Properties().apply {
+            rootProject.file("local.properties").inputStream().use { load(it) }
+        }.getProperty("flutter.sdk")
+        val dart = if (File.separatorChar == '\\') "dart.exe" else "dart"
+        val existing = findProperty("dart-defines")?.toString().orEmpty()
+        val local = providers.exec {
+            commandLine("$sdk/bin/cache/dart-sdk/bin/$dart",
+                rootProject.file("../scripts/cloud_defines.dart"), existing)
+        }.standardOutput.asText.get().trim()
+        if (local.isNotEmpty()) {
+            extensions.extraProperties["dart-defines"] =
+                listOf(existing, local).filter { it.isNotEmpty() }.joinToString(",")
+        }
+    }
+}

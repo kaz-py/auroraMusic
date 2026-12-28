@@ -51,6 +51,85 @@ Future<(FmTrackerService, FakeTokenStore)> _service({
 void main() {
   group('FmTrackerService', () {
     test(
+      'like retries a transient error but never unlikes a loved track',
+      () async {
+        var writes = 0;
+        final (service, _) = await _service(
+          transport: (r) async {
+            if (r.uri.path == '/v1/me') {
+              return const FmResponse(200, '{"username":"ana"}');
+            }
+            if (r.uri.path == '/v1/tracks') {
+              return FmResponse(
+                200,
+                '{"id":12,"you":{"loved":${writes == 2}}}',
+              );
+            }
+            expect(r.method, 'PUT');
+            expect(r.uri.path, '/v1/me/loves/tracks/12');
+            return FmResponse(++writes == 1 ? 503 : 204, '');
+          },
+        );
+        addTearDown(service.dispose);
+        await service.connect(sk);
+        const track = Track(
+          id: 'yt:abcdefghijk',
+          title: 'Song',
+          artist: 'Band',
+        );
+        await service.loveTrack(track);
+        await service.loveTrack(track);
+        expect(writes, 2);
+      },
+    );
+
+    test(
+      'playlist skips missing and duplicate songs in one temporary session',
+      () async {
+        final writes = <String>[];
+        final (service, _) = await _service(
+          transport: (r) async {
+            if (r.method != 'GET') writes.add(r.uri.path);
+            return switch (r.uri.path) {
+              '/v1/me' => const FmResponse(200, '{"username":"ana"}'),
+              '/v1/auth/login' => const FmResponse(
+                200,
+                '{"token":"temp","user":{"username":"ana"}}',
+              ),
+              '/v1/me/playlists' => const FmResponse(
+                200,
+                '{"items":[{"id":4,"title":"Trip","has":null}]}',
+              ),
+              '/v1/tracks' when r.uri.queryParameters['title'] == 'Missing' =>
+                const FmResponse(404, ''),
+              '/v1/tracks' => const FmResponse(200, '{"id":12}'),
+              _ => const FmResponse(204, ''),
+            };
+          },
+        );
+        addTearDown(service.dispose);
+        await service.connect(sk);
+        const song = Track(id: 'yt:abcdefghijk', title: 'Song', artist: 'Band');
+        final result = await service.addToPlaylist(
+          null,
+          'test-only',
+          (lists) async => lists.single,
+          tracks: const [
+            Track(id: 'missing', title: 'Missing', artist: 'Band'),
+            song,
+            song,
+          ],
+        );
+        expect(result, contains('1 sin coincidencia'));
+        expect(writes, [
+          '/v1/auth/login',
+          '/v1/playlists/4/tracks/12',
+          '/v1/auth/logout',
+        ]);
+      },
+    );
+
+    test(
       'library lookup rejects unknown or invalid songs without writes',
       () async {
         final calls = <FmRequest>[];

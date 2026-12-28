@@ -24,7 +24,13 @@ class FmResponse {
 typedef FmTransport = Future<FmResponse> Function(FmRequest request);
 
 class FmTrackerException implements Exception {
-  const FmTrackerException(this.message, {this.status, this.retryAfter});
+  const FmTrackerException(
+    this.message, {
+    this.status,
+    this.retryAfter,
+    this.transportFailure = false,
+  });
+  final bool transportFailure;
   final String message;
   final int? status;
   final Duration? retryAfter;
@@ -130,7 +136,10 @@ class FmTrackerClient {
       throw const FmTrackerException('Respuesta no válida de FMTracker.');
     } on Object {
       // Do not forward transport errors: they may contain request headers.
-      throw const FmTrackerException('No se pudo conectar con FMTracker.');
+      throw const FmTrackerException(
+        'No se pudo conectar con FMTracker.',
+        transportFailure: true,
+      );
     }
   }
 

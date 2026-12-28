@@ -275,6 +275,21 @@ class FmTrackerService extends ChangeNotifier {
     return token;
   }
 
+  // Only replay idempotent library operations, never login or scrobbles.
+  Future<T> _libraryRequest<T>(String user, Future<T> Function() send) async {
+    try {
+      return await send();
+    } on FmTrackerException catch (e) {
+      if (!e.transportFailure && !const {502, 503, 504}.contains(e.status)) {
+        rethrow;
+      }
+      if (e.retryAfter != null) rethrow;
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      _checkAccount(user);
+      return send();
+    }
+  }
+
   // Explicit saves are independent of the listening-history preference.
   Future<FmSong> librarySong(Track track) async {
     final user = username ?? '';
@@ -286,10 +301,14 @@ class FmTrackerService extends ChangeNotifier {
       );
     }
     try {
-      final data = await client.request(
-        'tracks',
-        await _libraryToken(user),
-        query: {'artist': artist, 'title': title},
+      final token = await _libraryToken(user);
+      final data = await _libraryRequest(
+        user,
+        () => client.request(
+          'tracks',
+          token,
+          query: {'artist': artist, 'title': title},
+        ),
       );
       _checkAccount(user);
       if (data case {'id': final int id} when id > 0) {
@@ -301,31 +320,44 @@ class FmTrackerService extends ChangeNotifier {
       if (e.status != 404) rethrow;
       throw const FmTrackerException(
         'FMTracker aún no tiene esta canción en su catálogo.',
+        status: 404,
       );
     }
   }
 
   Future<void> setLoved(FmSong song, bool loved) async {
-    await client.request(
-      'me/loves/tracks/${song.id}',
-      await _libraryToken(song.user),
-      method: loved ? 'PUT' : 'DELETE',
+    final token = await _libraryToken(song.user);
+    await _libraryRequest(
+      song.user,
+      () => client.request(
+        'me/loves/tracks/${song.id}',
+        token,
+        method: loved ? 'PUT' : 'DELETE',
+      ),
     );
+  }
+
+  Future<void> loveTrack(Track track) async {
+    final song = await librarySong(track);
+    if (!song.loved) await setLoved(song, true);
   }
 
   // Only a first-party login session can edit playlists. Never persist it
   // or replace the player token used for scrobbling.
   Future<String?> addToPlaylist(
-    FmSong song,
+    FmSong? song,
     String password,
-    Future<FmPlaylist?> Function(List<FmPlaylist>) choose,
-  ) async {
-    _checkAccount(song.user);
+    Future<FmPlaylist?> Function(List<FmPlaylist>) choose, {
+    List<Track> tracks = const [],
+    bool Function(int completed)? onProgress,
+  }) async {
+    final account = song?.user ?? username ?? '';
+    _checkAccount(account);
     final login = await client.request(
       'auth/login',
       null,
       method: 'POST',
-      body: {'username': song.user, 'password': password},
+      body: {'username': account, 'password': password},
     );
     final token = login['token'];
     if (token is! String || token.isEmpty) {
@@ -335,15 +367,18 @@ class FmTrackerService extends ChangeNotifier {
     }
     String? added;
     try {
-      _checkAccount(song.user);
+      _checkAccount(account);
       final user = login['user'];
-      if (user is! Map || user['username'] != song.user) {
+      if (user is! Map || user['username'] != account) {
         throw const FmTrackerException('La sesión no corresponde a tu cuenta.');
       }
-      final data = await client.request(
-        'me/playlists',
-        token,
-        query: {'track': '${song.id}'},
+      final data = await _libraryRequest(
+        account,
+        () => client.request(
+          'me/playlists',
+          token,
+          query: song == null ? null : {'track': '${song.id}'},
+        ),
       );
       final items = data['items'];
       if (items is! List) {
@@ -351,26 +386,66 @@ class FmTrackerService extends ChangeNotifier {
       }
       final playlists = <FmPlaylist>[];
       for (final item in items) {
-        if (item case {
-          'id': final int id,
-          'title': final String title,
-          'has': final bool has,
-        } when id > 0 && title.trim().isNotEmpty) {
-          playlists.add((id: id, title: title, hasTrack: has));
+        if (item case {'id': final int id, 'title': final String title}
+            when id > 0 &&
+                title.trim().isNotEmpty &&
+                (song == null || item['has'] is bool)) {
+          playlists.add((
+            id: id,
+            title: title,
+            hasTrack: song != null && item['has'] == true,
+          ));
         } else {
           throw const FmTrackerException('Playlist de FMTracker no válida.');
         }
       }
-      _checkAccount(song.user);
+      _checkAccount(account);
       final list = await choose(playlists);
       if (list != null && !list.hasTrack && playlists.contains(list)) {
-        _checkAccount(song.user);
-        await client.request(
-          'playlists/${list.id}/tracks/${song.id}',
-          token,
-          method: 'PUT',
-        );
-        added = list.title;
+        Future<void> put(int id) async {
+          _checkAccount(account);
+          await _libraryRequest(
+            account,
+            () => client.request(
+              'playlists/${list.id}/tracks/$id',
+              token,
+              method: 'PUT',
+            ),
+          );
+        }
+
+        if (song != null) {
+          await put(song.id);
+          added = list.title;
+        } else {
+          final saved = <int>{};
+          var skipped = 0;
+          for (final (index, track) in tracks.indexed) {
+            if (onProgress?.call(index) == false) break;
+            _checkAccount(account);
+            if (listenArtist(track.artist) == null ||
+                listenTitle(track.title) == null) {
+              skipped++;
+              continue;
+            }
+            try {
+              final match = await librarySong(track);
+              if (saved.contains(match.id)) continue;
+              await put(match.id);
+              saved.add(match.id);
+            } on FmTrackerException catch (e) {
+              if (e.status != 404) {
+                throw FmTrackerException(
+                  '${saved.length} en la lista. ${e.message}',
+                  status: e.status,
+                );
+              }
+              skipped++;
+            }
+          }
+          added =
+              '${list.title}: ${saved.length} en la lista, $skipped sin coincidencia';
+        }
       }
     } finally {
       try {

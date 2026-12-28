@@ -46,7 +46,9 @@ Detalles y límites: [docs/youtube_music_audio_engine.md](docs/youtube_music_aud
 - **FMTracker**: cada usuario conecta su cuenta para registrar lo que escucha (scrobbling), ver sus estadísticas en Perfil y alimentar el DJ. En Ajustes → Cuenta → FMTracker, pega un token de reproductor y activa el envío. El token se guarda en el almacén seguro del sistema. Para recomendaciones y perfiles privados, elige «Usar OAuth con código», introduce el ID público de una [aplicación de FMTracker](https://github.com/fmtracker/femme#readme) registrada sin URI de redirección y autoriza el código en el navegador.
 - **Discord y Duvet**: muestran «Escuchando Aurora Music» con canción, artista, tiempo y portada (Windows y Linux); en una Jam indica que escuchas en grupo.
 
-En YouTube Music y Spotify, elige **FMTracker** en el menú de una canción o en el aviso al guardarla en favoritos o en una lista. Si aún no tienes sesión, puedes conectar la cuenta ahí mismo. Después, elige **Me gusta** o una playlist de FMTracker. Solo se envía si lo pides. Para editar playlists se necesita una [sesión temporal de FMTracker](docs/spotify_metadata.md#fmtracker).
+Con FMTracker conectado, al marcar **Me gusta** en Spotify o añadir una canción de YouTube Music a favoritos desde Aurora, también se marca en FMTracker. Quitar el favorito en Aurora no lo borra de FMTracker. Esto no activa el envío del historial. Si falla, el aviso permite volver a intentarlo desde **FMTracker**. La canción debe existir en su catálogo.
+
+Para copiar una lista de Aurora, abre su menú y elige **Enviar a FMTracker**. Selecciona una playlist de destino existente. Las canciones que ya contiene no se duplican. También puedes guardar una sola canción desde su menú. La edición de playlists requiere una [sesión temporal de FMTracker](docs/spotify_metadata.md#fmtracker): Aurora no guarda la contraseña.
 
 En la tarjeta de una canción o en su menú, **Descargar audio** guarda ese tema para escucharlo sin conexión. Las listas recibidas de amigos conservan la fuente de audio, no los archivos del remitente.
 
@@ -196,6 +198,8 @@ Requiere NDK 28.2.13676358 y CMake 3.22.1 instalados en el SDK. Descarga WebP 1.
 ## Compilar y distribuir
 
 Para incluir cuenta, amigos y Jam por Internet, configura `AURORA_CLOUD_URL` y `AURORA_DISCORD_CLIENT_ID` en el `.env` de la raíz según [la guía del servidor](docs/cloud.md). Ejecuta `flutter pub get` y luego el comando de tu plataforma. `build_release.dart` valida y pasa solo esos dos valores públicos a Flutter. Si cambian, vuelve a compilar. No distribuyas el `.env`.
+
+Los comandos directos `flutter build linux`, `flutter build windows` y `flutter build apk` también usan esos dos valores del `.env` local. Si indicas la configuración de nube con `--dart-define` o `--dart-define-from-file`, tiene prioridad sobre `.env`. Sin configuración, el comando directo permite compilar sin cuenta. Cierra la instancia anterior antes de abrir el nuevo ejecutable.
 
 **Windows:**
 

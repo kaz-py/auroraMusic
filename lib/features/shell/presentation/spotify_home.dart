@@ -453,7 +453,7 @@ class _CollectionState extends State<_Collection> {
           if (liked) {
             _liked.add(item.uri);
             if (fm != null) {
-              offerFmTrackerSave(
+              syncFmTrackerLike(
                 context,
                 fm,
                 item.track!,

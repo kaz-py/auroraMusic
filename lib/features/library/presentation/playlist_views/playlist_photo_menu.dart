@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:aurora_music/app/app_controller.dart';
 import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/features/fmtracker/presentation/fmtracker_save.dart';
 import 'package:aurora_music/features/friends/application/friends_providers.dart';
 import 'package:aurora_music/features/friends/application/friends_service.dart';
 import 'package:aurora_music/features/friends/presentation/friends_page.dart';
@@ -68,6 +69,7 @@ Future<void> showPlaylistPhotoMenu(
       playlist;
   final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
   final friends = _signedInFriends(context);
+  final fm = controller.fmtracker;
   final choice = await showMenu<String>(
     context: context,
     position: RelativeRect.fromRect(
@@ -90,6 +92,14 @@ Future<void> showPlaylistPhotoMenu(
             title: Text('Quitar foto'),
           ),
         ),
+      if (fm != null && latest.trackIds.isNotEmpty)
+        const PopupMenuItem(
+          value: 'fmtracker',
+          child: ListTile(
+            leading: Icon(Icons.playlist_add),
+            title: Text('Enviar a FMTracker'),
+          ),
+        ),
       if (friends != null)
         const PopupMenuItem(
           value: 'send',
@@ -105,6 +115,13 @@ Future<void> showPlaylistPhotoMenu(
     await changePlaylistPhoto(context, controller, latest);
   } else if (choice == 'remove') {
     await controller.setPlaylistPhoto(latest, null);
+  } else if (choice == 'fmtracker' && fm != null) {
+    await showFmTrackerPlaylist(
+      context,
+      fm,
+      latest.name,
+      playlistTracksOf(controller, latest),
+    );
   } else if (choice == 'send' && friends != null) {
     await showSendPlaylistSheet(
       context,

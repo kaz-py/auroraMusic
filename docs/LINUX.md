@@ -151,9 +151,10 @@ el código de Aurora se compila para x86-64 básico.
 El resultado queda en `build/linux/x64/release/bundle/`. Usa Flutter 3.38.8, la misma
 versión que la CI.
 
-Para compilar sin esos servicios, usa `flutter build linux --release` en lugar
-del script. Flutter no lee `.env` automáticamente. Si cambias la configuración,
-vuelve a compilar; no copies `.env` al paquete.
+`flutter build linux --release` también lee esos dos valores si existe `.env`.
+Sin ellos, el comando directo permite una compilación local sin cuenta.
+Si cambias la configuración, vuelve a compilar y cierra la instancia anterior.
+No copies `.env` al paquete.
 
 ## Requisitos
 

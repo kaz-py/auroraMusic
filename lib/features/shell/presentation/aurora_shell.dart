@@ -179,12 +179,16 @@ class _AuroraShellState extends ConsumerState<AuroraShell>
     _syncOwner = app;
     app.onTrackSaved = (track, playlist) {
       if (app.fmtracker case final fm? when mounted) {
-        offerFmTrackerSave(
-          context,
-          fm,
-          track,
-          playlist == null ? 'Añadida a favoritos' : 'Añadida a «$playlist»',
-        );
+        if (playlist == null && !track.isLocal) {
+          syncFmTrackerLike(context, fm, track, 'Añadida a favoritos');
+        } else {
+          offerFmTrackerSave(
+            context,
+            fm,
+            track,
+            playlist == null ? 'Añadida a favoritos' : 'Añadida a «$playlist»',
+          );
+        }
       }
     };
     _lyricsSyncService = LyricsService();

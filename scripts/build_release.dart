@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:aurora_music/core/cloud_config.dart';
+import 'cloud_defines.dart';
 
 Future<void> main(List<String> args) async {
   if (args.length != 1 ||
@@ -12,29 +12,8 @@ Future<void> main(List<String> args) async {
   }
 
   Directory.current = File.fromUri(Platform.script).parent.parent;
-  final env = File('.env');
-  final defines = <String, String>{};
-  if (env.existsSync()) {
-    for (final line in env.readAsLinesSync()) {
-      final separator = line.indexOf('=');
-      if (separator < 0) continue;
-      final key = line.substring(0, separator).trim();
-      if (key != 'AURORA_CLOUD_URL' && key != 'AURORA_DISCORD_CLIENT_ID') {
-        continue;
-      }
-      var value = line.substring(separator + 1).trim();
-      if (value.length >= 2 &&
-          (value.startsWith('"') || value.startsWith("'")) &&
-          value.endsWith(value[0])) {
-        value = value.substring(1, value.length - 1);
-      }
-      defines[key] = value;
-    }
-  }
-  final problem = CloudConfig.validate(
-    defines['AURORA_CLOUD_URL'] ?? '',
-    defines['AURORA_DISCORD_CLIENT_ID'] ?? '',
-  );
+  final defines = localCloudDefines(File('.env'));
+  final problem = cloudProblem(defines);
   if (problem != null) {
     stderr.writeln('.env: $problem');
     exitCode = 78;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/features/fmtracker/presentation/fmtracker_save.dart';
 import 'package:aurora_music/features/library/presentation/playlist_download_button.dart';
 import 'package:aurora_music/features/library/presentation/playlist_views/playlist_photo_menu.dart';
 import 'package:aurora_music/features/shell/presentation/library_page_data.dart';
@@ -219,6 +220,7 @@ String _asSentence(String text) =>
     RegExp(r'[.!?…]$').hasMatch(text) ? text : '$text.';
 
 enum _MoreAction {
+  fmtracker,
   tools,
   queue,
   jam,
@@ -247,6 +249,16 @@ class _MoreMenu extends StatelessWidget {
     final c = data.controller;
     final p = playlist;
     switch (action) {
+      case _MoreAction.fmtracker:
+        final fm = c.fmtracker;
+        if (p != null && fm != null) {
+          await showFmTrackerPlaylist(
+            context,
+            fm,
+            p.name,
+            playlistTracksOf(c, p),
+          );
+        }
       case _MoreAction.tools:
         onShowTools();
       case _MoreAction.jam:
@@ -320,6 +332,11 @@ class _MoreMenu extends StatelessWidget {
             ),
         ],
         if (p != null) ...[
+          if (data.controller.fmtracker != null && p.trackIds.isNotEmpty)
+            const PopupMenuItem(
+              value: _MoreAction.fmtracker,
+              child: Text('Enviar a FMTracker'),
+            ),
           const PopupMenuItem(
             key: ValueKey('data.playlist-change-photo'),
             value: _MoreAction.photo,

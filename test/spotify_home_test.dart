@@ -8,6 +8,7 @@ import 'package:aurora_music/features/playback/presentation/mini_player/song_car
 import 'package:aurora_music/features/fmtracker/application/fmtracker_service.dart';
 import 'package:aurora_music/features/fmtracker/data/fmtracker_client.dart';
 import 'package:aurora_music/features/fmtracker/data/fmtracker_storage.dart';
+import 'package:aurora_music/features/library/presentation/playlist_views/playlist_photo_menu.dart';
 import 'package:aurora_music/features/shell/presentation/shell_nav.dart';
 import 'package:aurora_music/features/shell/presentation/spotify_home.dart';
 import 'package:aurora_music/features/sources/application/spotify_connect.dart';
@@ -110,7 +111,7 @@ void main() {
 
   for (final spotify in [true, false]) {
     testWidgets(
-      '${spotify ? 'Spotify' : 'YouTube Music'} saves to FMTracker only on request',
+      '${spotify ? 'Spotify' : 'YouTube Music'} syncs likes only when connected and playlists on request',
       (tester) async {
         final http = OfflineSpotify()
           ..onQuery = (call) => switch (call.uri.path) {
@@ -275,6 +276,50 @@ void main() {
         );
         expect(await tracker.tokenStore.read(), 'player');
         expect(find.text('Añadida a «Road trip» en FMTracker'), findsOneWidget);
+        requests.clear();
+        if (spotify) {
+          await tester.tap(find.byTooltip('Quitar de Me gusta'));
+          await tester.pumpAndSettle();
+          expect(requests, isEmpty);
+          await tester.tap(find.byTooltip('Añadir a Me gusta'));
+        } else {
+          await tester.runAsync(() => c.toggleFavorite(track));
+          expect(requests, isEmpty);
+          await tester.runAsync(() => c.toggleFavorite(track));
+          await tester.pump();
+          await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        }
+        await tester.pumpAndSettle();
+        expect(requests.map((r) => '${r.method} ${r.uri.path}'), [
+          'GET /v1/tracks',
+          'PUT /v1/me/loves/tracks/42',
+        ]);
+        expect(find.byType(AlertDialog), findsNothing);
+        if (!spotify) {
+          showPlaylistPhotoMenu(
+            tester.element(find.byType(ShellNav)),
+            c,
+            c.playlists.single,
+            const Offset(24, 64),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Enviar a FMTracker'));
+          await tester.pumpAndSettle();
+          expect(find.text('Ver playlists'), findsOneWidget);
+          await _capture(tester, 'fmtracker-playlist');
+          await tester.enterText(find.byType(TextField).last, 'test-only');
+          await tester.tap(find.text('Ver playlists'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Road trip'));
+          await tester.pumpAndSettle();
+          expect(requests.skip(2).map((r) => r.uri.path), [
+            '/v1/auth/login',
+            '/v1/me/playlists',
+            '/v1/tracks',
+            '/v1/playlists/7/tracks/42',
+            '/v1/auth/logout',
+          ]);
+        }
         if (!spotify) {
           showSongCard(
             tester.element(find.byType(ShellNav)),
