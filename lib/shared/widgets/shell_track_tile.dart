@@ -107,8 +107,11 @@ class ShellTrackTile extends StatelessWidget {
           ),
           onTap: t.isPendingSpotifyMatch
               ? () => onSelectMatch(t)
-              : () =>
-                    c.playTrack(t, context: items, replaceQueue: !searchResult),
+              : () => c.playTrack(
+                  t,
+                  context: searchResult ? null : items,
+                  replaceQueue: !searchResult,
+                ),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [

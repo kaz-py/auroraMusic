@@ -44,11 +44,7 @@ class ModernSearchResults extends StatelessWidget {
           itemCount: c.searchResults.length,
           itemBuilder: (_, i) => _VideoCard(
             track: c.searchResults[i],
-            onTap: () => c.playTrack(
-              c.searchResults[i],
-              context: c.searchResults,
-              replaceQueue: false,
-            ),
+            onTap: () => c.playTrack(c.searchResults[i], replaceQueue: false),
           ),
         );
       case SearchKind.albums:

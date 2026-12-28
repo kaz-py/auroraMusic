@@ -138,7 +138,7 @@ class _ModernTrackRowState extends State<ModernTrackRow> {
               ? () => widget.onSelectMatch(t)
               : () => c.playTrack(
                   t,
-                  context: widget.items,
+                  context: widget.searchResult ? null : widget.items,
                   replaceQueue: !widget.searchResult,
                 ),
           child: Container(

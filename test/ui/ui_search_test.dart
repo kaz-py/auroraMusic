@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:aurora_music/core/models.dart';
+import 'package:aurora_music/shared/theme/modern_track_row.dart';
+import 'package:aurora_music/shared/widgets/shell_track_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -18,6 +20,52 @@ void main() {
   tearDown(() async {
     await harness.dispose();
   });
+
+  for (final modern in [false, true]) {
+    testWidgets(
+      'search tap seeds autoplay without queuing matches (modern: $modern)',
+      (tester) async {
+        final c = harness.controller;
+        final selected = c.tracks.first;
+        final matches = [
+          selected,
+          const Track(
+            id: 'unrelated',
+            title: 'Other result',
+            artist: 'Other artist',
+          ),
+        ];
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: modern
+                  ? ModernTrackRow(
+                      controller: c,
+                      track: selected,
+                      items: matches,
+                      searchResult: true,
+                      onSelectMatch: (_) {},
+                    )
+                  : ShellTrackTile(
+                      controller: c,
+                      track: selected,
+                      items: matches,
+                      searchResult: true,
+                      onSelectMatch: (_) {},
+                    ),
+            ),
+          ),
+        );
+        await tester.runAsync(
+          () => tester.tap(find.text(selected.title).first),
+        );
+        await tester.pumpAndSettle();
+        expect(c.currentTrack?.id, selected.id);
+        expect(c.queue.map((t) => t.id), isNot(contains('unrelated')));
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
 
   testWidgets(
     'typing never searches; a newer submission supersedes the pending one',

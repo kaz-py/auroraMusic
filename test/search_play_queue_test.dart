@@ -28,13 +28,11 @@ void main() {
   test('search result drops the old playlist but keeps manual queue', () async {
     final c = await start();
     await c.playNext(all[3]);
-    final results = [all[4], all[5], _t('x')];
-    await c.playTrack(results[0], context: results, replaceQueue: false);
+    await c.playTrack(all[4], replaceQueue: false);
     expect(c.currentTrack?.id, 'e');
     expect(ids(c).take(3), ['a', 'e', 'd']);
     expect(ids(c).contains('b'), isFalse);
     expect(ids(c).contains('c'), isFalse);
-    expect(ids(c).skip(3).take(2), ['f', 'x']);
   });
 
   test('tapped track already queued is not duplicated', () async {
@@ -45,7 +43,7 @@ void main() {
     expect(ids(c).take(2), ['a', 'c']);
   });
 
-  test('last result wraps to earlier results without duplicates', () async {
+  test('explicit context wraps to earlier tracks without duplicates', () async {
     final c = await createTestController(tracks: all);
     addTearDown(() => closeTestController(c));
     await c.playTrack(
