@@ -116,7 +116,7 @@ class LoopbackCallbackServer {
     }
     if (!_stateMatches(state)) {
       await _respond(request, HttpStatus.badRequest, 'Solicitud no válida.');
-      _fail('La respuesta de Discord no es válida (state).');
+      _fail('La respuesta de autorización no es válida (state).');
       return;
     }
     await _respond(request, HttpStatus.ok, 'Listo, ya puedes volver a Aurora');
@@ -143,6 +143,10 @@ class LoopbackCallbackServer {
       '<title>Aurora</title><p>$text</p>',
     );
     await request.response.close();
+  }
+
+  void cancel() {
+    if (!_done.isCompleted) _fail('El inicio de sesión se canceló.');
   }
 
   void _fail([String message = 'El inicio de sesión no se completó.']) {

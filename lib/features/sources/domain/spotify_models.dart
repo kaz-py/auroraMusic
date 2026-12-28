@@ -79,23 +79,7 @@ String normalizeSpotifyUri(String value, SpotifyEntityType type) {
 }
 
 String? spotifyArtwork(Map<String, dynamic> data) {
-  final sources = spotifyItems(spotifyMap(data['coverArt'])['sources']);
-
-  return _artworkFrom(
-    sources.isNotEmpty
-        ? sources
-        : [
-            ...spotifyItems(
-              spotifyMap(spotifyMap(data['visuals'])['avatarImage'])['sources'],
-            ),
-            ...spotifyItems(
-              spotifyMap(data['images'])['items'],
-            ).expand((image) => spotifyItems(spotifyMap(image)['sources'])),
-          ],
-  );
-}
-
-String? _artworkFrom(List<dynamic> sources) {
+  final sources = spotifyItems(data['images']);
   for (final source in sources) {
     final value = spotifyMap(source)['url'];
     final uri = value is String ? Uri.tryParse(value) : null;
@@ -109,27 +93,15 @@ String? _artworkFrom(List<dynamic> sources) {
   return null;
 }
 
-String spotifyArtists(Map<String, dynamic> data) =>
-    spotifyItems(spotifyMap(data['artists'])['items'])
-        .map((artist) {
-          final raw = spotifyMap(artist);
-          return spotifyMap(raw['profile'])['name'] ??
-              spotifyMap(spotifyMap(raw['data'])['profile'])['name'];
-        })
-        .whereType<String>()
-        .join(', ');
+String spotifyArtists(Map<String, dynamic> data) => spotifyItems(
+  data['artists'],
+).map((artist) => spotifyMap(artist)['name']).whereType<String>().join(', ');
 
 SpotifyMetadataEntity? mapSpotifyEntity(Object? raw, SpotifyEntityType type) {
-  var data = spotifyMap(raw);
-  if (data.containsKey('item')) data = spotifyMap(data['item']);
-  if (data.containsKey('data')) data = spotifyMap(data['data']);
-  if (data['__typename'] == 'NotFound' || data['__typename'] == 'PreRelease') {
-    return null;
-  }
+  final data = spotifyMap(raw);
+  if (data['is_local'] == true || data['is_playable'] == false) return null;
   final uriValue = data['uri'];
-  final name = type == SpotifyEntityType.artist
-      ? spotifyMap(data['profile'])['name']
-      : data['name'];
+  final name = data['name'];
   if (uriValue is! String || name is! String || name.trim().isEmpty) {
     return null;
   }
@@ -139,21 +111,19 @@ SpotifyMetadataEntity? mapSpotifyEntity(Object? raw, SpotifyEntityType type) {
   } on SpotifyMetadataException {
     return null;
   }
-  final album = spotifyMap(data['albumOfTrack']);
+  final album = spotifyMap(data['album']);
   final artwork = spotifyArtwork(
     type == SpotifyEntityType.track ? album : data,
   );
   final artist = spotifyArtists(data);
-  final duration = spotifyMap(
-    data['duration'] ?? data['trackDuration'],
-  )['totalMilliseconds'];
+  final duration = data['duration_ms'];
+  final owner = spotifyMap(data['owner'])['display_name'];
   return SpotifyMetadataEntity(
     type: type,
     uri: uri,
     name: name,
-    subtitle: type == SpotifyEntityType.playlist
-        ? (spotifyMap(spotifyMap(data['ownerV2'])['data'])['name'] as String? ??
-              '')
+    subtitle: type == SpotifyEntityType.playlist && owner is String
+        ? owner
         : artist,
     artworkUrl: artwork,
     track: type == SpotifyEntityType.track

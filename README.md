@@ -19,7 +19,7 @@ Detalles y límites: [docs/youtube_music_audio_engine.md](docs/youtube_music_aud
 - Inicio, búsqueda, importación de enlaces/listas de YouTube y archivos locales.
 - Favoritos, playlists editables, historial y cola reordenable; aleatorio, repetición, volumen, avance y temporizador.
 - Importación gratuita de playlists de Spotify desde JSON/CSV local o pegando el enlace de una playlist, álbum, artista o canción públicos (sin iniciar sesión; hasta 100 canciones por lista sin cuenta), con vista previa y elección explícita de la versión en YouTube; sin configurar claves de API. Lee la página pública de incrustación de Spotify, que no es una API estable: si cambia, la importación por enlace avisa y las demás vías siguen funcionando.
-- Búsqueda de canciones, artistas, álbumes y playlists de Spotify mediante el proveedor de metadatos adaptado de Nuclear, sin cuenta personal ni Premium.
+- En Ajustes, elige YouTube Music o Spotify como servicio predeterminado. Conecta Spotify Premium para buscar, gestionar playlists y Me gusta, y controlar un dispositivo Spotify Connect. [Configuración y límites](docs/spotify_metadata.md).
 - Descargas locales MP3 con progreso, cancelación, reintento y eliminación; carpeta de destino configurable en Windows y biblioteca disponible sin conexión.
 - Interfaz Atelier Sonoro reconstruida en Flutter a partir de los originales de `diseñoidea/`: Newsreader normal e italic, Plus Jakarta Sans, símbolos locales y navegación adaptable.
 - Biblioteca en cuadrícula, cola con vista propia y ajustes por secciones. **Modo Vinilo** gira durante la reproducción y permite desplazar la posición arrastrando el disco.
@@ -52,11 +52,10 @@ género conocido.
 
 ### Explorar Spotify y personalizar el DJ
 
-Abre **Buscar → Metadatos · Spotify**, escribe el nombre y elige canciones,
-artistas, álbumes o playlists. Las colecciones muestran sus canciones y permiten
-cargar más resultados. **Añadir a la cola** abre la búsqueda de coincidencias de
-YouTube: elige una fuente y confirma **Añadir a la cola** o **Reproducir**.
-La cola elimina duplicados por canción, URL canónica y referencia de Spotify.
+En **Ajustes · Reproducción**, activa **Usar Spotify por defecto** y autoriza
+tu cuenta en el navegador. Abre **Buscar**, **Playlists** o **Me gusta** para
+reproducir con Spotify Connect. Desactiva el interruptor para volver a YouTube
+Music. **Desconectar Spotify** elimina también la sesión guardada.
 
 En **DJ**, desliza a la izquierda para omitir una tarjeta y a la derecha para guardar el favorito y añadirla a la cola; también hay botones equivalentes. Estas omisiones son elecciones de la sesión, no un historial de saltos de reproducción.
 
@@ -66,9 +65,9 @@ restablece. Los géneros solo se ofrecen cuando existen en los datos. Las
 recomendaciones explican sus señales y se actualizan con favoritos, playlists e
 historial reciente. Los filtros afectan incorporaciones nuevas del DJ.
 
-El método de Spotify depende de interfaces privadas que pueden cambiar. La
-adaptación conserva la licencia AGPL-3.0 y sus avisos. Consulta
-[metadatos](docs/spotify_metadata.md), [DJ](docs/dj.md) e
+Spotify Connect usa la Web API oficial y requiere un dispositivo de reproducción.
+La adaptación de metadatos conserva la licencia AGPL-3.0 y sus avisos. Consulta
+[Spotify](docs/spotify_metadata.md), [DJ](docs/dj.md) e
 [interfaz](docs/music_ui.md) para detalles y límites.
 
 ### Compartir una Jam local

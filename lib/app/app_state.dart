@@ -159,6 +159,10 @@ class AppState {
   bool recovering = false;
   bool playIntent = false;
   bool jamPlaybackActive = false;
+  bool spotifyEnabled = false;
+  bool switchingToSpotify = false;
+  bool get localPlaybackBlocked =>
+      jamPlaybackActive || spotifyEnabled || switchingToSpotify;
   bool usingRemote = false;
   String? recoveryTrackId;
   String? recoverableRemoteTrackId;

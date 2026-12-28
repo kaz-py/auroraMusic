@@ -24,7 +24,7 @@ Cada tarea tuvo un worktree y una rama propios. Se revisaron los cambios antes d
 
 ## Funciones
 
-**Spotify** permite buscar canciones, artistas, álbumes y playlists, consultar detalles y paginar. Usa el mecanismo del plugin Nuclear: autenticación anónima del reproductor web, TOTP y consultas Pathfinder. Tiene caché, concurrencia limitada, deduplicación, renovación y reintento controlado. Los tokens no se muestran. Para reproducir una canción se selecciona una coincidencia del proveedor de audio existente; Spotify solo aporta metadatos. Los endpoints privados pueden cambiar. Licencia y atribución AGPL-3.0 del código de referencia están en `third_party/nuclear_spotify/`. Detalles en [spotify_metadata.md](spotify_metadata.md).
+**Spotify** es opcional. En Ajustes puedes conectar tu cuenta y elegirlo en vez de YouTube Music. Usa la Web API oficial para búsquedas, playlists, Me gusta y control de Spotify Connect. La reproducción requiere Premium y un dispositivo Spotify disponible. Antes de distribuir, comprueba el nivel de acceso y las condiciones de Spotify. Consulta [configuración y límites](spotify_metadata.md).
 
 **DJ** aparece inmediatamente debajo de Buscar. Deslizar a la izquierda omite y avanza; a la derecha guarda interés mediante favoritos, agrega a la cola y avanza. También hay botones, bloqueo contra acciones repetidas y movimiento reducido. Puntúa artistas y géneros presentes en favoritos, pertenencia a playlists y recencia del historial; penaliza repeticiones y limita la diversidad de artistas. No inventa frecuencia, omisiones ni finalizaciones, porque no existen esos registros. Los filtros incluyen/excluyen artistas, canciones y géneros. Detalles en [dj.md](dj.md) y [dj_discovery.md](dj_discovery.md).
 

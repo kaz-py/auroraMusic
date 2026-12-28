@@ -33,6 +33,7 @@ import 'package:aurora_music/features/playback/data/upstream_network.dart';
 import 'package:aurora_music/features/terms/data/terms_acceptance.dart';
 import 'package:aurora_music/features/terms/presentation/terms_screen.dart';
 import 'package:aurora_music/features/shell/presentation/aurora_shell.dart';
+import 'package:aurora_music/features/shell/presentation/spotify_home.dart';
 
 /// Registro de cierres en `<soporte>/logs`; null si no se pudo abrir.
 CrashLog? _crashLog;
@@ -242,6 +243,7 @@ class AuroraApp extends ConsumerWidget {
           controller.accentColor,
           controller.reducedMotion,
           controller.themeKind,
+          controller.spotifyEnabled,
         ),
       ),
     );
@@ -282,7 +284,7 @@ class AuroraApp extends ConsumerWidget {
             ),
           );
         },
-        home: const AuroraShell(),
+        home: settings.$5 ? const SpotifyHome() : const AuroraShell(),
       ),
     );
   }

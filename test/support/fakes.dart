@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:aurora_music/app/app_controller.dart';
+import 'package:aurora_music/features/sources/application/spotify_connect.dart';
 import 'package:aurora_music/features/playback/domain/eq_model.dart';
 import 'package:aurora_music/core/audio_backend.dart';
 import 'package:aurora_music/core/models.dart';
@@ -203,6 +204,7 @@ class FakeSource extends SourceBackend {
 
 Future<AppController> createTestController({
   List<Track> tracks = const [],
+  SpotifyConnect? spotifyConnect,
   List<MusicPlaylist> playlists = const [],
   AudioBackend? audio,
   SourceBackend? source,
@@ -226,6 +228,7 @@ Future<AppController> createTestController({
   final controller = AppController(
     audio: audio ?? FakeAudio(),
     source: source ?? FakeSource(),
+    spotifyConnect: spotifyConnect,
     database: database,
     preferences: prefs,
     supportDirectory: directory,

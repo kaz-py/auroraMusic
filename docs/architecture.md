@@ -76,10 +76,10 @@ los importadores ni el motor de reproducción para construir las nuevas pantalla
 proveedores no dependen de los widgets. `WindowControls` encapsula el canal nativo
 para arrastrar, minimizar, maximizar y cerrar la ventana.
 
-Spotify se mantiene separado de `sources/`: aporta canciones, artistas, álbumes,
-playlists y portadas. Antes de encolar metadatos, el usuario elige una coincidencia
-de un proveedor de audio existente. Las referencias Spotify se conservan para
-reconocer duplicados, pero no se usan como entradas de audio.
+Spotify usa la Web API oficial para la biblioteca y la búsqueda. En modo Spotify,
+Aurora controla un dispositivo Connect y suspende la reproducción local. Las
+referencias de Spotify nunca se usan como entradas de audio local. La importación
+de listas en modo YouTube Music sigue siendo independiente de Spotify Connect.
 
 Jam tiene su propio controlador y servidor/cliente WebSocket, sin base de datos
 ni cola personal duplicada. El anfitrión valida las acciones y conserva la cola

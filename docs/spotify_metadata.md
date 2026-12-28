@@ -1,62 +1,20 @@
-# Metadatos de Spotify
+# Spotify en Aurora
 
-`lib/metadata/spotify/` adapta el proveedor de Nuclear
-[plugin-something](https://github.com/NuclearPlayer/nuclear-plugin-something),
-commit `d0229207d27c998a8ca63a05c09329396a673828`.
+YouTube Music es el servicio inicial. En **Ajustes · Reproducción**, activa **Usar Spotify por defecto**. El navegador abre el consentimiento de Spotify. Vuelve a Aurora al terminar. La selección se conserva al reiniciar.
 
-- `spotify_auth.dart`: HTTP con TLS del sistema, sin cookies, redirecciones ni logs;
-  autorización anónima con TOTP SHA-1, período local de 30 segundos y servidor de
-  900 segundos. Descarga el diccionario de rotaciones público usado por Nuclear;
-  no incluye secretos codificados ni credenciales personales en el repositorio.
-- `spotify_metadata_provider.dart`: consultas persistidas Pathfinder de Nuclear,
-  búsqueda de canciones, artistas, álbumes y playlists, detalles y páginas.
-- `spotify_models.dart`: entidades, mapeo de portadas/duración/artistas/álbum y
-  canciones pendientes de coincidencia con una fuente de audio existente.
-- `spotify_browser_controller.dart`: búsqueda, páginas, detalle y estados de UI;
-  descarta respuestas de búsquedas antiguas y evita duplicados entre páginas.
+- **Buscar**: canciones, artistas, álbumes y playlists. El icono del campo cambia el tipo de búsqueda. La vista de artista muestra resultados de búsqueda, no una clasificación de popularidad.
+- **Playlists**: abre tus listas, crea una privada, añade canciones o quítalas desde el menú de cada canción. Spotify decide qué listas puedes consultar y editar. Quitar una canción de una lista elimina todas sus apariciones.
+- **Me gusta**: el corazón guarda o quita canciones de tu biblioteca de Spotify.
+- **Reproductor**: elige un dispositivo Spotify Connect, reproduce, pausa, salta o cambia de posición. Si no aparece ningún dispositivo, abre Spotify en el teléfono o el ordenador e inicia la reproducción. La Web API controla ese dispositivo: no proporciona audio para reproducir o descargar directamente en Aurora.
 
-## Uso y límites
+Para volver a YouTube Music, desactiva el interruptor en **Ajustes**. **Desconectar Spotify** también elimina la sesión guardada en este dispositivo. Para retirar el permiso de la aplicación, usa [las aplicaciones de tu cuenta de Spotify](https://www.spotify.com/account/apps/).
 
-`search(query, type:, limit:, offset:)` devuelve `SpotifyMetadataPage`;
-`details(entity, offset:, limit:)` devuelve `SpotifyMetadataDetails`. Las páginas
-exponen `nextOffset`/`hasMore`; no descargan automáticamente toda una playlist.
-Una página vacía finaliza la navegación aunque el servidor anuncie más elementos.
-Los detalles de artistas consultan biografía y canciones principales; no recorren
-su discografía completa. Las canciones conservan título, artista, álbum, portada,
-duración y URI de Spotify, con `spotifyMatchPending=true`, sin URL de audio.
-La interfaz exige elegir una coincidencia del proveedor de audio de Aurora antes
-de agregar/reproducir. Spotify no reproduce ni descarga audio.
+## Configuración
 
-El caché de respuestas dura cinco minutos y conserva como máximo 128 consultas;
-las consultas idénticas en vuelo se comparten. Hay hasta tres solicitudes HTTP
-concurrentes y cien consultas pendientes. El token anónimo se renueva antes de
-vencer y una respuesta HTTP 401 permite un solo reintento con token renovado.
-El diccionario de rotaciones se conserva una hora; los intentos están limitados
-a cinco versiones por pase, con una sola recarga del diccionario. Las peticiones
-tienen un límite de veinte segundos y las respuestas de cuatro MiB. Los errores
-expuestos son genéricos y nunca incluyen respuestas HTTP, tokens o URLs TOTP.
+1. Crea una aplicación con Web API en el [panel de Spotify for Developers](https://developer.spotify.com/dashboard). Registra exactamente esta URI de redirección: `http://127.0.0.1:53683/callback`. No sustituyas la IP por `localhost`.
+2. Autoriza la cuenta de prueba en el panel si tu nivel de acceso lo exige. La reproducción requiere Spotify Premium.
+3. Introduce el **Client ID** público cuando Aurora lo solicite. Para compilar con un identificador predeterminado, añade `--dart-define=SPOTIFY_CLIENT_ID=…` a `flutter run` o `flutter build`. No introduzcas un **Client Secret**, una clave de Soloist ni un token de usuario. Aurora usa OAuth con PKCE y guarda el token de renovación en el almacén seguro del sistema.
 
-Este mecanismo usa endpoints privados del reproductor web y los hashes de
-consultas de Nuclear; Spotify puede cambiar autenticación, esquema o hashes sin
-aviso. No requiere API oficial, cuenta del usuario ni Premium. La disponibilidad
-regional, las restricciones del servicio y la correspondencia entre catálogos
-pueden producir datos ausentes o ninguna coincidencia de audio. No se infieren
-géneros, historial, favoritos ni estadísticas personales desde este proveedor.
+Una cuenta Premium no da acceso automático a cualquier aplicación. El [nivel Personal](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers) limita los usuarios autorizados. Antes de distribuir, revisa la [política de Spotify](https://developer.spotify.com/policy), incluidas las restricciones sobre otros servicios de streaming y la sustitución de la experiencia de Spotify. Un interruptor no concede autorización de distribución.
 
-## Licencia y pruebas
-
-La adaptación conserva AGPL-3.0-only, atribución y texto completo en
-`third_party/nuclear_spotify/NOTICE` y `LICENSE`, también incluidos como assets
-para distribución. El código correspondiente está en este repositorio. Conservar
-los avisos y cumplir la licencia al distribuir la adaptación.
-
-`flutter test test/spotify_metadata_test.dart` utiliza transporte HTTP inyectado
-con respuestas inventadas; no realiza llamadas a Spotify ni usa tokens reales.
-Las pruebas cubren autenticación, expiración/401, cache, concurrencia, mapeo,
-paginación, entradas inválidas, errores y estados obsoletos del controlador.
-El 2026-10-12 se hizo una comprobación real aislada, fuera de la suite: las
-búsquedas de canciones, artistas, álbumes y playlists devolvieron tres elementos
-por tipo, y los detalles de artista, álbum y playlist devolvieron canciones con
-paginación disponible. No se reprodujo ni descargó audio, ni se registraron
-tokens o parámetros de autenticación. Es una comprobación puntual; no garantiza
-la disponibilidad futura de los endpoints privados.
+La importación de archivos de playlists y la lectura de enlaces públicos en el modo YouTube Music son independientes de Connect. La adaptación de modelos y caché conserva la licencia y atribución de `third_party/nuclear_spotify/NOTICE` y `LICENSE`.

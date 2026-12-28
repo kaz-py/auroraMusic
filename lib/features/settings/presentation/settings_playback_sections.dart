@@ -7,6 +7,7 @@ import 'package:aurora_music/features/studio/presentation/equalizer_panel.dart';
 import 'package:aurora_music/shared/widgets/shell_chip.dart';
 import 'package:aurora_music/shared/widgets/shell_sheets.dart';
 import 'package:aurora_music/features/settings/presentation/settings_context.dart';
+import 'package:aurora_music/features/settings/presentation/spotify_settings_tile.dart';
 
 /// Only offered when the source and platform support progressive playback.
 SettingsSection? experimentalPlaybackSection(ShellSettingsContext ctx) {
@@ -41,6 +42,8 @@ SettingsSection playbackSection(ShellSettingsContext ctx) {
     subtitle: 'Cola y reproducción automática',
     tab: 1,
     builder: () => [
+      SpotifySettingsTile(controller: c),
+      const Divider(),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: const Text('Autoplay: rellenar la cola automáticamente'),

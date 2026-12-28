@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:aurora_music/features/account/data/account_service.dart';
+import 'package:aurora_music/features/sources/application/spotify_connect.dart';
 import 'package:aurora_music/features/account/application/sync_service.dart';
 import 'package:aurora_music/app/app_context.dart';
 import 'package:aurora_music/app/app_state.dart';
@@ -57,8 +58,10 @@ class AppController extends ChangeNotifier {
     required this.preferences,
     required this.supportDirectory,
     this.fmtracker,
-  }) {
-    _state = AppState();
+    SpotifyConnect? spotifyConnect,
+  }) : spotifyConnect = spotifyConnect ?? SpotifyConnect() {
+    _state = AppState()
+      ..spotifyEnabled = preferences.getBool('spotifyEnabled') ?? false;
     _context = AppContext(
       state: _state,
       audio: audio,
@@ -140,6 +143,7 @@ class AppController extends ChangeNotifier {
   final SourceBackend source;
   final LibraryDatabase database;
   final SharedPreferences preferences;
+  final SpotifyConnect spotifyConnect;
   final Directory supportDirectory;
 
   /// Aligns lyrics with the audio; the desktop interface connects it.
@@ -348,6 +352,41 @@ class AppController extends ChangeNotifier {
 
   /// Jam owns the audio backend temporarily, without persisting its queue.
   bool get jamPlaybackActive => _state.jamPlaybackActive;
+
+  bool get spotifyEnabled => _state.spotifyEnabled;
+
+  Future<void> setSpotifyEnabled(
+    bool enabled, {
+    bool disconnect = false,
+    bool leavePlaying = false,
+  }) async {
+    if (!enabled) {
+      await spotifyConnect.release(leavePlaying: leavePlaying);
+      if (disconnect) await spotifyConnect.session.disconnect();
+    }
+    if (enabled == spotifyEnabled || _state.switchingToSpotify) return;
+    if (enabled) {
+      await spotifyConnect.checkAccount();
+      if (jamPlaybackActive) {
+        throw const SpotifyException(
+          'Sal de la Jam antes de cambiar a Spotify.',
+        );
+      }
+    }
+    _state.switchingToSpotify = enabled;
+    try {
+      if (enabled) await _playback.stopPlayback(keepPosition: true);
+      if (!await preferences.setBool('spotifyEnabled', enabled)) {
+        throw const SpotifyException(
+          'No se pudo guardar el servicio predeterminado.',
+        );
+      }
+      _state.spotifyEnabled = enabled;
+    } finally {
+      _state.switchingToSpotify = false;
+    }
+    _notify();
+  }
 
   /// Track playing in the Jam (null until the first one loads).
   Track? get jamNowPlaying => _state.jamNowPlaying;

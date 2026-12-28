@@ -51,7 +51,7 @@ class PlaybackController {
     List<Track>? context,
     bool replaceQueue = true,
   }) async {
-    if (state.jamPlaybackActive) return;
+    if (state.localPlaybackBlocked) return;
     // Manually picking a single track (replaceQueue false) does not turn the
     // DJ off or replace its queue; only replacing the queue stops it.
     if (state.personalDjActive && replaceQueue) dj.stopPersonalDj();
@@ -142,7 +142,7 @@ class PlaybackController {
   }
 
   Future<void> playQueueAt(int index) async {
-    if (state.jamPlaybackActive) return;
+    if (state.localPlaybackBlocked) return;
     if (index < 0 || index >= state.queue.length) return;
     state.playIntent = true;
     state.expiryRetries = 0;
@@ -158,7 +158,7 @@ class PlaybackController {
   Future<void> playCurrent({bool fromRecovery = false}) async {
     final autoAdvance = state.autoAdvance;
     state.autoAdvance = false;
-    if (state.jamPlaybackActive) return;
+    if (state.localPlaybackBlocked) return;
     if (!state.audioInitialized) {
       state.playIntent = false;
       ctx.report(
@@ -334,7 +334,7 @@ class PlaybackController {
 
   /// Suspend personal playback before Jam starts using [audio].
   Future<void> beginJamPlayback() async {
-    if (state.jamPlaybackActive) return;
+    if (state.localPlaybackBlocked) return;
     if (state.loadedTrackId != null) {
       state.resumePosition = ctx.audio.position;
     }
@@ -369,7 +369,7 @@ class PlaybackController {
   }
 
   Future<void> resumePlayback() async {
-    if (state.jamPlaybackActive) return;
+    if (state.localPlaybackBlocked) return;
     if (currentTrack == null) return;
     state.playIntent = true;
     if (state.loadedTrackId != currentTrack!.id ||
@@ -479,7 +479,7 @@ class PlaybackController {
   }
 
   Future<void> togglePlayback() async {
-    if (state.jamPlaybackActive) return;
+    if (state.localPlaybackBlocked) return;
     if (state.playIntent &&
         (ctx.audio.isPlaying || state.busy || state.recovering)) {
       await pausePlayback();
@@ -490,7 +490,7 @@ class PlaybackController {
   }
 
   Future<void> pausePlayback() async {
-    if (state.jamPlaybackActive) return;
+    if (state.localPlaybackBlocked) return;
     state.playIntent = false;
     cancelRecovery();
     cancelPendingResolution();
@@ -508,9 +508,17 @@ class PlaybackController {
     await stopPlayback(keepDj: true);
   }
 
-  Future<void> stopPlayback({bool keepDj = false}) async {
-    if (state.jamPlaybackActive) return;
+  Future<void> stopPlayback({
+    bool keepDj = false,
+    bool keepPosition = false,
+  }) async {
+    if (state.jamPlaybackActive || state.spotifyEnabled) return;
     if (!keepDj) dj.stopPersonalDj();
+    final position = keepPosition
+        ? (state.loadedTrackId == null
+              ? state.resumePosition
+              : ctx.audio.position)
+        : Duration.zero;
     ++state.playGeneration;
     state.sleepAtTrackEnd = false;
     state.pendingPlay = null;
@@ -523,13 +531,13 @@ class PlaybackController {
     state.loadedAudioInput = null;
     lifecycle.clearControlsTrack();
     state.loadedTrackId = null;
-    state.resumePosition = Duration.zero;
+    state.resumePosition = position;
     await store.saveQueue();
     ctx.notify();
   }
 
   Future<void> seek(Duration position) async {
-    if (state.jamPlaybackActive) return;
+    if (state.localPlaybackBlocked) return;
     if (state.loadedTrackId == null) return;
     try {
       await ctx.audio.seek(position);
@@ -540,7 +548,7 @@ class PlaybackController {
   }
 
   Future<void> onCompleted() async {
-    if (state.jamPlaybackActive) return;
+    if (state.localPlaybackBlocked) return;
     if (!state.playIntent || state.disposed) return;
     final duration = ctx.audio.duration;
     if (duration > Duration.zero &&
@@ -583,7 +591,7 @@ class PlaybackController {
 
   Future<void> next({bool fromCompletion = false}) async {
     state.autoAdvance = fromCompletion;
-    if (state.jamPlaybackActive) return;
+    if (state.localPlaybackBlocked) return;
     if (state.queue.isEmpty) return;
     final heard = state.loadedTrackId == currentTrack?.id;
     // Every manual advance is a skip signal with the fraction heard, even
@@ -681,7 +689,7 @@ class PlaybackController {
   }
 
   Future<void> previous() async {
-    if (state.jamPlaybackActive) return;
+    if (state.localPlaybackBlocked) return;
     if (ctx.audio.position > const Duration(seconds: 3)) {
       await seek(Duration.zero);
       return;

@@ -11,8 +11,9 @@ spotify_metadata_provider.dart adapt the auth.ts, totp.ts, client.ts, mappers.ts
 index.ts and types.ts implementation to Dart. Modifications made 2026-10-12:
 anonymous remote-secret rotation, bounded transport/cache/concurrency, explicit
 pagination, sanitized errors, Aurora models, and injectable offline tests.
-The remote secret dictionary is fetched from the same publicly referenced
-source as upstream; no upstream encoded secrets are embedded in Aurora.
+The current adaptation keeps the metadata models and bounded catalog cache.
+Aurora has removed the anonymous authentication, remote secret dictionary
+and private queries in favor of Spotify's official Web API.
 
 The adapted source remains available in Aurora's source distribution under
 AGPL-3.0-only. Preserve this notice, LICENSE, and the corresponding source when

@@ -56,7 +56,9 @@ abstract class CloudHttpTransport {
 /// Small [HttpClient]-based transport. Redirects are not followed: the OAuth
 /// and Worker endpoints must not move credentials to another host.
 class IoCloudHttpTransport implements CloudHttpTransport {
-  const IoCloudHttpTransport();
+  const IoCloudHttpTransport({this.maxResponseBytes});
+
+  final int? maxResponseBytes;
 
   @override
   Future<CloudHttpResponse> send(
@@ -107,6 +109,10 @@ class IoCloudHttpTransport implements CloudHttpTransport {
       });
       final chunks = BytesBuilder(copy: false);
       await for (final chunk in response.timeout(timeout)) {
+        if (maxResponseBytes != null &&
+            chunks.length + chunk.length > maxResponseBytes!) {
+          throw const HttpException('Response size limit exceeded.');
+        }
         chunks.add(chunk);
       }
       final responseBytes = chunks.takeBytes();
