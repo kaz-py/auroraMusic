@@ -33,8 +33,13 @@ extension JamServiceHandoff on JamService {
   Future<void> claimAbandoned() async {
     hostLostTimer = null;
     final transport = this.transport, room = this.room;
-    if (transport == null || room == null || isHost || stopRetry || handingOff)
+    if (transport == null ||
+        room == null ||
+        isHost ||
+        stopRetry ||
+        handingOff) {
       return;
+    }
     handingOff = true;
     final epoch = generation;
     try {

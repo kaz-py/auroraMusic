@@ -137,7 +137,7 @@ class _Listens {
         owner = device;
       }
     }
-    if (extra.isNotEmpty)
+    if (extra.isNotEmpty) {
       items['listenTracks:tracks'] = SnapshotItem(
         kind: 'listenTracks',
         id: 'tracks',
@@ -146,5 +146,6 @@ class _Listens {
         deleted: false,
         payload: extra,
       );
+    }
   }
 }

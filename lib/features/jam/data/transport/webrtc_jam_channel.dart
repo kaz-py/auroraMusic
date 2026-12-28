@@ -124,8 +124,9 @@ class WebRtcJamChannel implements JamChannel {
           !jamIdPattern.hasMatch(host) ||
           limit < 1 ||
           limit > 14 ||
-          rows.length > 15)
+          rows.length > 15) {
         return;
+      }
       final roles = <String, ({JamRole role, bool muted})>{};
       for (final row in rows) {
         if (row case {

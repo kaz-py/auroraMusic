@@ -23,7 +23,7 @@ class GreetingArt extends StatelessWidget {
             .ceil()
             .clamp(1, 1200),
       );
-      if (stack)
+      if (stack) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -31,6 +31,7 @@ class GreetingArt extends StatelessWidget {
             Align(alignment: Alignment.centerRight, child: image),
           ],
         );
+      }
       return Row(
         children: [
           Expanded(child: child),

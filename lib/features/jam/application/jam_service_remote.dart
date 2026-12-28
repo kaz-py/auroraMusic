@@ -74,8 +74,12 @@ extension JamServiceRemote on JamService {
     if (channel is WebRtcJamChannel) {
       rules = rules.copyWith(maxGuests: rules.maxGuests.clamp(1, 14));
       channel.onAuthority = (previous, host, present) {
-        if (disposed || !isHost || host != uid || this.hub?.channel != channel)
+        if (disposed ||
+            !isHost ||
+            host != uid ||
+            this.hub?.channel != channel) {
           return;
+        }
         rules = rules.copyWith(
           open: channel.open,
           maxGuests: channel.maxGuests,

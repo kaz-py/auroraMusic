@@ -300,8 +300,9 @@ extension JamServiceJoin on JamService {
       channel.onAuthority = (previous, host, present) {
         if (disposed ||
             generation != sessionGeneration ||
-            this.transport != transport)
+            this.transport != transport) {
           return;
+        }
         if (host == uid && !handingOff && participantId.isNotEmpty) {
           receiveHandoffNotice(uid, previous ?? this.room!.hostUid);
         } else if (host != uid) {

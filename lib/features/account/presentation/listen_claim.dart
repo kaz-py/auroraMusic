@@ -19,9 +19,9 @@ class ListenClaim {
     WidgetsBinding.instance.endOfFrame.then((_) async {
       var retry = false;
       final context = this.context;
-      while (context.mounted) {
+      while (true) {
         final request = controller.listenClaim.value;
-        if (request == null) break;
+        if (request == null || !context.mounted) break;
         final accept = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(

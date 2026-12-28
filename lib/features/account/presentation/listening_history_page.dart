@@ -78,12 +78,13 @@ class _ListensState extends State<_Listens> {
         offset: rows.length,
       );
       final end = page.length < 50;
-      if (end && !widget.top && scope.isEmpty)
+      if (end && !widget.top && scope.isEmpty) {
         previous = await c.database.readListens(
           scope,
           top: false,
           previous: true,
         );
+      }
       if (!mounted || scope != (c.accounts?.profile?.id ?? '')) return;
       rows.addAll(page);
       done = end;
@@ -99,11 +100,12 @@ class _ListensState extends State<_Listens> {
     padding: const EdgeInsets.only(bottom: 24),
     itemCount: 2 + rows.length + (previous.isEmpty ? 0 : previous.length + 1),
     itemBuilder: (context, i) {
-      if (i == 0)
+      if (i == 0) {
         return const Padding(
           padding: EdgeInsets.all(16),
           child: Text('Los conteos empiezan con esta versión.'),
         );
+      }
       final index = i - 1;
       if (index < rows.length) return _tile(rows[index], index);
       if (index == rows.length) {
@@ -122,7 +124,7 @@ class _ListensState extends State<_Listens> {
           ),
         );
       }
-      if (index == rows.length + 1)
+      if (index == rows.length + 1) {
         return Padding(
           padding: const EdgeInsets.all(16),
           child: Text(
@@ -130,6 +132,7 @@ class _ListensState extends State<_Listens> {
             style: Theme.of(context).textTheme.titleMedium,
           ),
         );
+      }
       return _tile(previous[index - rows.length - 2], index);
     },
   );

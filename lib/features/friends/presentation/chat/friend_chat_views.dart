@@ -106,8 +106,9 @@ class _FriendChatThreadState extends State<FriendChatThread> {
   void didUpdateWidget(FriendChatThread oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.peer.id == widget.peer.id &&
-        oldWidget.friends == widget.friends)
+        oldWidget.friends == widget.friends) {
       return;
+    }
     _seenTimer?.cancel();
     _expiryTimer?.cancel();
     _expiryAt = null;

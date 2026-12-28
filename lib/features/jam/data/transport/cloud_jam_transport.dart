@@ -178,8 +178,9 @@ class CloudJamTransport implements JamTransport {
   Future<JamRoomInfo> claimHost(String code) async {
     final channel = _active;
     await channel.request('claim');
-    if (channel.authority != _uid || channel != _channel)
+    if (channel.authority != _uid || channel != _channel) {
       throw JamRemoteException('forbidden');
+    }
     _asHost = true;
     return JamRoomInfo(
       code: code,

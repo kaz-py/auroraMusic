@@ -58,13 +58,15 @@ class CloudFriendsData implements FriendsData {
     if (saved != null) {
       final values = jsonDecode(saved) as Map;
       for (final entry in values.entries) {
-        if (entry.value is int && entry.value > now)
+        if (entry.value is int && entry.value > now) {
           _seen[entry.key as String] = entry.value as int;
+        }
       }
     }
     _seen.removeWhere((_, expiry) => expiry <= now);
-    if (saved != null && jsonEncode(_seen) != saved)
+    if (saved != null && jsonEncode(_seen) != saved) {
       await prefs.setString(_seenKey, jsonEncode(_seen));
+    }
   }
 
   @override
@@ -231,7 +233,7 @@ class CloudFriendsData implements FriendsData {
       peer == null ? '/messages' : '/messages/$peer',
       query: {
         'limit': '$limit',
-        if (beforeId != null) 'beforeId': beforeId,
+        'beforeId': ?beforeId,
         if (before != null)
           'before': '${before.toUtc().millisecondsSinceEpoch}',
       },

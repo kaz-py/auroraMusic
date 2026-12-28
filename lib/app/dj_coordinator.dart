@@ -585,7 +585,12 @@ class DjCoordinator {
         return;
       }
       if (state.error == null && state.loadedTrackId == seedTracks[index].id) {
-        return; // playCurrent already starts the background refill.
+        if (engine.upcomingCount < djRefillThreshold) {
+          return; // playCurrent already starts the background refill.
+        }
+        // A full seed batch is above the normal low-water mark.
+        unawaited(refillPersonalDjQueue(force: true));
+        return;
       }
     }
     state.playIntent = false;
