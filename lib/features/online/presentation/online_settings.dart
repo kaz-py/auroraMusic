@@ -1,26 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:aurora_music/core/online_status.dart';
 
 /// Ajustes → servicios en línea: usar el servidor (cuenta, amigos, Jam en línea)
 /// o quedarse en modo local. Muestra si el servidor responde ahora.
-class OnlineSettings extends StatefulWidget {
+class OnlineSettings extends StatelessWidget {
   const OnlineSettings({super.key, required this.status});
 
   final OnlineStatus status;
-
-  @override
-  State<OnlineSettings> createState() => _OnlineSettingsState();
-}
-
-class _OnlineSettingsState extends State<OnlineSettings> {
-  bool _checking = false;
-
-  Future<void> _check() async {
-    setState(() => _checking = true);
-    await widget.status.available(force: true);
-    if (mounted) setState(() => _checking = false);
-  }
 
   String _text(OnlineStatus s) {
     if (!s.enabled) {
@@ -45,9 +34,8 @@ class _OnlineSettingsState extends State<OnlineSettings> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.status,
+    listenable: status,
     builder: (context, _) {
-      final status = widget.status;
       if (!status.enabled) {
         return Text(_text(status), key: const ValueKey('online-status'));
       }
@@ -78,15 +66,143 @@ class _OnlineSettingsState extends State<OnlineSettings> {
           if (status.mode == OnlineMode.auto)
             Align(
               alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                key: const ValueKey('online-check'),
-                onPressed: _checking ? null : _check,
-                icon: const Icon(Icons.refresh, size: 18),
-                label: Text(_checking ? 'Comprobando…' : 'Comprobar ahora'),
-              ),
+              child: _ServerCheckButton(status),
             ),
         ],
       );
     },
   );
+}
+
+enum _CheckPhase { ready, checking, online, unreachable, retry }
+
+class _ServerCheckButton extends StatefulWidget {
+  const _ServerCheckButton(this.status);
+
+  final OnlineStatus status;
+
+  @override
+  State<_ServerCheckButton> createState() => _ServerCheckButtonState();
+}
+
+class _ServerCheckButtonState extends State<_ServerCheckButton> {
+  bool _pressed = false;
+  _CheckPhase _phase = _CheckPhase.ready;
+  Timer? _reset;
+
+  @override
+  void dispose() {
+    _reset?.cancel();
+    super.dispose();
+  }
+
+  void _release(PointerEvent event) {
+    if (_pressed) setState(() => _pressed = false);
+  }
+
+  Future<void> _check() async {
+    if (_phase == _CheckPhase.checking) return;
+    _reset?.cancel();
+    setState(() => _phase = _CheckPhase.checking);
+    final ok = await widget.status.available(force: true);
+    if (!mounted) return;
+    setState(() => _phase = ok ? _CheckPhase.online : _CheckPhase.unreachable);
+    _reset = Timer(const Duration(milliseconds: 1600), () {
+      setState(() => _phase = ok ? _CheckPhase.ready : _CheckPhase.retry);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final still = MediaQuery.disableAnimationsOf(context);
+    final duration = still ? Duration.zero : const Duration(milliseconds: 160);
+    final phase = _phase == _CheckPhase.retry && widget.status.lastKnown == true
+        ? _CheckPhase.ready
+        : _phase;
+    final busy = phase == _CheckPhase.checking;
+    final (label, icon) = switch (phase) {
+      _CheckPhase.ready => ('Comprobar ahora', Icons.refresh_rounded),
+      _CheckPhase.checking => ('Comprobando…', Icons.hourglass_top_rounded),
+      _CheckPhase.online => (
+        'Servidor en línea',
+        Icons.check_circle_outline_rounded,
+      ),
+      _CheckPhase.unreachable => ('Sin respuesta', Icons.error_outline_rounded),
+      _CheckPhase.retry => ('Reintentar', Icons.refresh_rounded),
+    };
+    final ink = switch (phase) {
+      _CheckPhase.online =>
+        theme.brightness == Brightness.dark
+            ? const Color(0xff84e3bb)
+            : const Color(0xff156445),
+      _CheckPhase.unreachable || _CheckPhase.retry => colors.error,
+      _ => colors.primary,
+    };
+    return Listener(
+      onPointerDown: still || busy
+          ? null
+          : (_) => setState(() => _pressed = true),
+      onPointerUp: _release,
+      onPointerCancel: _release,
+      child: AnimatedScale(
+        scale: _pressed && !still ? .965 : 1,
+        duration: still ? Duration.zero : const Duration(milliseconds: 110),
+        curve: Curves.easeOut,
+        child: SizedBox(
+          width: 72 + MediaQuery.textScalerOf(context).scale(150),
+          child: TextButton(
+            key: const ValueKey('online-check'),
+            onPressed: busy ? null : _check,
+            style: ButtonStyle(
+              animationDuration: duration,
+              minimumSize: const WidgetStatePropertyAll(Size(0, 50)),
+              padding: const WidgetStatePropertyAll(
+                EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              ),
+              foregroundColor: WidgetStatePropertyAll(ink),
+              backgroundColor: WidgetStatePropertyAll(
+                ink.withValues(alpha: .1),
+              ),
+              side: WidgetStatePropertyAll(
+                BorderSide(color: ink.withValues(alpha: .4)),
+              ),
+              overlayColor: WidgetStatePropertyAll(ink.withValues(alpha: .14)),
+              splashFactory: still
+                  ? NoSplash.splashFactory
+                  : InkRipple.splashFactory,
+            ),
+            child: Semantics(
+              liveRegion: true,
+              label: label,
+              excludeSemantics: true,
+              child: AnimatedSwitcher(
+                duration: duration,
+                child: Row(
+                  key: ValueKey(phase),
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (busy && !still)
+                      SizedBox.square(
+                        dimension: 19,
+                        child: CircularProgressIndicator(
+                          color: ink,
+                          strokeWidth: 2.4,
+                          strokeCap: StrokeCap.round,
+                        ),
+                      )
+                    else
+                      Icon(icon, color: ink, size: 22),
+                    const SizedBox(width: 9),
+                    Flexible(child: Text(label, textAlign: TextAlign.center)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
